@@ -23,7 +23,7 @@
   const RW = ['match', ['get', 'kind'], 'motorway', 2.2, 'trunk', 2, 'primary', 1.7, 'secondary', 1.4, 'tertiary', 1.15, 1];
 
   // What the user chose to see. Tracks for vehicles are always drawn; the rest can be switched off, so a 4X4 driver sees a 4X4 map.
-  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, her: true };
+  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, her: true, herq: true, herDrive: true };
   const HIDE = { hike: ['mk-case', 'mk', 'mk2'], paths: ['rd-path'], mil: ['mil-f', 'mil-h', 'mil-l'], res: ['prot-f', 'prot-l'], oslo: ['oslo-f', 'oslo-l', 'oslo-name'], poi: ['poi'] };
   window.MAP_DEFAULTS = DEFAULTS;
   function vectorLayers(P, theme, O) {
@@ -116,13 +116,15 @@
   // The more verses name a place, the sooner it shows; a land (the Negev, the Arabah) is a name alone, set above the spot.
   function heritageLayers(P, theme) {
     const F = ['RubikRegular'], M = ['RubikMedium'], halo = { 'text-halo-color': P.halo, 'text-halo-width': 1.5 };
+    // a place whose identification is not certain carries a question mark, as in a Bible atlas, and is drawn a little fainter
+    const NAME = ['case', ['==', ['get', 'c'], 0], ['concat', ['get', 'n'], ' (?)'], ['get', 'n']], DIM = ['case', ['==', ['get', 'c'], 0], 0.8, 1];
     const pt = (cls, minzoom) => ({ id: 'her-' + cls, type: 'symbol', source: 'heritage', minzoom, filter: ['all', ['!=', ['get', 't'], 'r'], ['==', ['get', 'cls'], cls]],
-      layout: { 'icon-image': 'poi-' + theme + '-her', 'icon-size': z(7, 0.34, 12, 0.46), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['-', 0, ['get', 'm']],
-        'text-field': ['get', 'n'], 'text-font': cls ? F : M, 'text-size': z(8, 10.5, 14, 13), 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true, 'text-max-width': 7 },
-      paint: { 'text-color': P.her, ...halo } });
+      layout: { 'icon-image': 'poi-' + theme + '-her', 'icon-size': z(7, 0.4, 12, 0.54), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['-', 0, ['get', 'm']],
+        'text-field': NAME, 'text-font': cls > 1 ? F : M, 'text-size': z(8, 11, 14, 14), 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true, 'text-max-width': 7 },
+      paint: { 'text-color': P.her, 'text-opacity': DIM, 'icon-opacity': DIM, ...halo } });
     return [
       { id: 'her-r', type: 'symbol', source: 'heritage', minzoom: 7, filter: ['==', ['get', 't'], 'r'],
-        layout: { 'text-field': ['get', 'n'], 'text-font': M, 'text-size': z(7, 11.5, 12, 15.5), 'text-letter-spacing': 0.12, 'text-variable-anchor': ['bottom', 'top', 'right', 'left'], 'text-radial-offset': 1.1, 'text-justify': 'auto', 'text-max-width': 8, 'symbol-sort-key': ['-', 0, ['get', 'm']] },
+        layout: { 'text-field': NAME, 'text-font': M, 'text-size': z(7, 11.5, 12, 15.5), 'text-letter-spacing': 0.12, 'text-variable-anchor': ['bottom', 'top', 'right', 'left'], 'text-radial-offset': 1.1, 'text-justify': 'auto', 'text-max-width': 8, 'symbol-sort-key': ['-', 0, ['get', 'm']] },
         paint: { 'text-color': P.her, ...halo } },
       pt(3, 11.5), pt(2, 10.5), pt(1, 9.5), pt(0, 7.5)
     ];

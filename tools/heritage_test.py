@@ -139,7 +139,7 @@ async def main():
         ids = await ev("[...document.querySelectorAll('#view [data-her]')].map(b => b.dataset.her)")
         want = [x['id'] for x in sorted(H, key=lambda x: math.hypot((x['p'][0] - 34.95) * math.cos(math.radians(31.25)), x['p'][1] - 31.25))[:40]]
         ok('the list: how many places there are, and the 40 nearest to the middle of the map', f'{len(H)} מקומות' in v and len(ids) == 40 and set(ids[:12]) == set(want[:12]) and ids[0] == want[0], (ids[:3], want[:3]))
-        ok('each row: the name with its vowels, and the reference', await ev("document.querySelector('#view [data-her] b').textContent") == next(x for x in H if x['id'] == ids[0])['h'] and next(x for x in H if x['id'] == ids[0])['r'] in v)
+        ok('each row: the name with its vowels, and the reference', (await ev("document.querySelector('#view [data-her] b').textContent")).replace(' (?)', '') == next(x for x in H if x['id'] == ids[0])['h'] and next(x for x in H if x['id'] == ids[0])['r'] in v)
         await pg.screenshot(path='build/shots/her-list.png')
         await pg.click('#view [data-her] >> nth=1'); await pg.wait_for_timeout(1600)
         ok('from the list: the card, and "back to the list"', 'חזרה לרשימה' in await text() and await ev("document.querySelector('#view .hername').textContent") == next(x for x in H if x['id'] == ids[1])['h'])

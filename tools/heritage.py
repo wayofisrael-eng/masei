@@ -14,7 +14,7 @@ import sys, os, re, json, math, collections, datetime, unicodedata
 
 OB, TIPNR, MAM, INSIDE, SEARCH, OUT = sys.argv[1:7]
 GEOM = sys.argv[7] if len(sys.argv) > 7 else None      # shapes of rivers, seas and lands, copied from the geocoding data: geometry/<id>.geojson
-MIN_SCORE, SURE = 500, 700
+MIN_SCORE, FAIR, SURE = 300, 500, 700          # under 300 a place is left out; 300 to 499 comes in marked "not certain"; 500 and up is the accepted identification
 
 # ---------------------------------------------------------------- the text
 BOOKS = [  # MAM id, STEP id, Hebrew name; in the order of the Hebrew Bible
@@ -293,11 +293,11 @@ KIND = {'settlement': 's', 'fortification': 's', 'campsite': 's',
         'spring': 'w', 'well': 'w', 'pool': 'w',
         'river': 'v', 'wadi': 'v', 'valley': 'v',
         'mountain pass': 'p', 'road': 'p',
-        'region': 'r', 'natural area': 'r', 'body of water': 'r',
+        'region': 'r', 'natural area': 'o', 'body of water': 'r',
         'tree': 'o', 'field': 'o', 'cave': 'o', 'stone heap': 'o'}
 # a wide land of a people or a kingdom is not a place on a trip map; a natural land is. By the English id of the source.
 LANDS = {'Arabah', 'Negeb', 'Shephelah', 'Sharon', 'Galilee', 'Engedi', 'Salt Sea', 'Sea of Galilee', 'Paran', 'Zin'}
-SKIP = {'Jeshua'}                              # a town of Nehemiah 11:26 whose name reads today as a person's name
+SKIP = {'Jeshua', 'Harod 2', 'Esek'}                              # a town of Nehemiah 11:26 whose name reads today as a person's name
 ENG_GENERIC = re.compile(r'^(Valley|Wilderness|Brook|Sea|Waters|Ascent|Plain|Plains|Forest|Pool|Field|Oak|Rock|Stone|Hill|Tower|Wadi|Desert) of ')
 LISTS = {('Josh', c) for c in (12, 13, 15, 16, 17, 18, 19, 21)} | {('Num', 33), ('Num', 34), ('Ezra', 2), ('Neh', 3), ('Neh', 7), ('Neh', 11), ('Neh', 12)} | {('1Chr', c) for c in range(1, 10)}
 def vkey(ref):
@@ -335,7 +335,7 @@ for r in rows:
         q = shapely.ops.nearest_points(G['served'], pt)[0]
         dkm = math.hypot((q.x - lon) * 111.32 * math.cos(math.radians(lat)), (q.y - lat) * 110.57)
         new = None
-        if kind in ('r', 'v') and sc >= MIN_SCORE and dkm <= 40:
+        if kind in ('r', 'v') and sc >= FAIR and dkm <= 40:
             gf = os.path.join(GEOM, r.get('geojson_file') or '-') if GEOM else None
             if gf and os.path.exists(gf):
                 want = {v['id'] for k_, v in (best[5] or {}).items() if k_ in ('geometry', 'precise')}
@@ -454,7 +454,7 @@ by_spot = collections.defaultdict(list)
 for c in cands: by_spot[(round(c['lon'], 3), round(c['lat'], 3), c['kind'] == 'r')].append(c)
 places = []
 for spot, grp in by_spot.items():
-    grp.sort(key=lambda c: (-c['m'], -c['sc'], c['en']))
+    grp.sort(key=lambda c: (-(c['sc'] >= FAIR), -c['m'], -c['sc'], c['en']))          # an accepted identification before a weak one on the same spot
     for c in grp[1:]: stat['on the same spot as another'] += 1; left.append((c['en'], 'on the same spot as another', grp[0]['en']))
     places.append(grp[0])
 
@@ -481,7 +481,7 @@ for p in places:
     p['n'] = ' '.join(raw)
     site = next((e[0] for d, e in near(p['lon'], p['lat'], 0.5) if re.match("(תל|חורבת|חרבת|ח'רבת|ח׳רבת|עיי|מצד|מצודת) [\u05d0-\u05ea]", e[0]) and e[0] != p['n']), None)      # the mound or the ruin that stands at the mark today
     if site: p['s'] = site
-    p['c'] = 2 if p['sc'] >= SURE else 1
+    p['c'] = 2 if p['sc'] >= SURE else 1 if p['sc'] >= FAIR else 0
     stat['in'] += 1
 print(dict(stat))
 if need_geom: print('shapes still to copy from the geocoding data:', ' '.join(sorted(need_geom)))

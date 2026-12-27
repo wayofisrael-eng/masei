@@ -29,7 +29,7 @@ async def screen(p, when, centre):
     await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');")
     await pg.goto(URL); await pg.wait_for_timeout(3500)
     await pg.evaluate(f"__map.jumpTo({{center: [{centre[0]}, {centre[1]}], zoom: 10}})"); await pg.wait_for_timeout(400)
-    await pg.click('#view [data-act=legend]'); await pg.wait_for_timeout(400); await pg.click('#view .back'); await pg.wait_for_timeout(500)      # the home screen is drawn again, for the new middle of the map
+    await pg.evaluate('__masei.redraw()'); await pg.wait_for_timeout(500)          # (the Shabbat screen of 0.9 lies over the home screen at these hours, so the redraw is asked for directly)      # the home screen is drawn again, for the new middle of the map
     line = await pg.evaluate("(document.querySelector('#view .skyline.shab') || {}).textContent || ''")
     greet = await pg.evaluate("document.querySelector('#view .hello h2').textContent")
     c = await pg.evaluate("__map.getCenter().toArray()")

@@ -22,6 +22,7 @@ async def main():
             await pg.click('#view [data-act=climbs]'); await pg.wait_for_timeout(1500); await audit(f'[{theme}] climbs'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=herlist]'); await pg.wait_for_timeout(1200); await audit(f'[{theme}] places from the Bible, the list')
             await pg.click('#view [data-her]'); await pg.wait_for_timeout(1800); await audit(f'[{theme}] a place from the Bible, with its verse'); await pg.click('#view .back'); await pg.wait_for_timeout(500); await pg.click('#view .back'); await pg.wait_for_timeout(400)
+            await pg.click('#view [data-act=around]'); await pg.wait_for_timeout(1500); await audit(f'[{theme}] what is around us'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=prayer]'); await pg.wait_for_timeout(900); await pg.click('#view [data-nusach]'); await pg.wait_for_timeout(300); await audit(f'[{theme}] prayer'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=howto]'); await pg.wait_for_timeout(400); await audit(f'[{theme}] how-to'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=newpt]'); await pg.wait_for_timeout(900); await audit(f'[{theme}] point form')
@@ -57,6 +58,16 @@ async def main():
                 await pg.click('#view [data-act=rtpt]'); await pg.wait_for_timeout(600); await audit(f'[{theme}] choose a place for a route point'); await pg.click('#view [data-act=pickx]'); await pg.wait_for_timeout(700)
                 await pg.click('#view [data-act=demo]'); await pg.wait_for_timeout(2500); await audit(f'[{theme}] demo drive with ride strip'); await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(600)
                 await pg.click('#view [data-act=home]'); await pg.wait_for_timeout(400)
+        # the Shabbat screen and the emergency board, on a Shabbat morning
+        import datetime as dt
+        from zoneinfo import ZoneInfo
+        for theme in ('day', 'night'):
+            ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
+            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
+            await pg.clock.install(time=dt.datetime(2027, 1, 2, 11, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
+            await audit(f'[{theme}] the Shabbat screen')
+            await pg.click('#btnEmg'); await pg.wait_for_timeout(600); await audit(f'[{theme}] the emergency board')
+            await ctx2.close()
         print('TOTAL VIOLATIONS', total)
         await b.close()
 asyncio.run(main())
