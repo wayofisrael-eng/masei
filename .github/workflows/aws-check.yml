@@ -38,3 +38,8 @@ jobs:
           if aws iam list-users >/dev/null 2>&1; then echo "FAIL the role can list users"; exit 1; else echo "OK   refused: users"; fi
           if aws ec2 describe-instances --max-items 1 >/dev/null 2>&1; then echo "FAIL a service outside the list answered"; exit 1; else echo "OK   refused: a service outside the list"; fi
           if aws dynamodb list-tables --region us-west-2 >/dev/null 2>&1; then echo "FAIL a region outside the list answered"; exit 1; else echo "OK   refused: a region outside the list"; fi
+      - name: The Tel Aviv region (off in a new account; the server will live there)
+        run: |
+          st=$(aws account get-region-opt-status --region-name il-central-1 --query RegionOptStatus --output text)
+          echo "::notice title=il-central-1::$st"
+          if [ "$st" = "DISABLED" ]; then aws account enable-region --region-name il-central-1 && echo "::notice title=il-central-1::switching on was requested"; fi
