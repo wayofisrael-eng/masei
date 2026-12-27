@@ -55,3 +55,8 @@ jobs:
           echo "::notice title=data::$(curl -sS -i -H "$O" $U/data | tr -d '\r' | tr '\n' ' ' | cut -c1-500)"
           echo "::notice title=refused::admin $(curl -sS -o /dev/null -w '%{http_code}' $U/admin), broken time $(curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{"rid":"x"}' $U/time)"
           echo "::notice title=mail::$(aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:il-central-1:223271593035:masei-notices --query 'Subscriptions[0].SubscriptionArn' --output text)"
+          for x in fix time count admin; do
+            c=$(curl -sS -o /dev/null -D /tmp/h -w '%{http_code}' -X OPTIONS -H "$O" -H 'access-control-request-method: POST' -H 'access-control-request-headers: content-type,authorization' $U/$x)
+            grep -qi '^access-control-allow-origin: https://wayofisrael-eng.github.io' /tmp/h && [ "$c" -lt 300 ] || { echo "::error title=preflight::$x answered $c"; exit 1; }
+          done
+          echo "::notice title=preflight::all four allowed"

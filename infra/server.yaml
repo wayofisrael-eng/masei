@@ -66,9 +66,25 @@ Resources:
   Integration:
     Type: AWS::ApiGatewayV2::Integration
     Properties: {ApiId: !Ref Api, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt Fn.Arn, PayloadFormatVersion: '2.0'}
-  Route:
+  # named routes only: with a catch-all route the browser's preflight would reach the function instead of the gateway
+  RData:
     Type: AWS::ApiGatewayV2::Route
-    Properties: {ApiId: !Ref Api, RouteKey: $default, Target: !Sub 'integrations/${Integration}'}
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /data', Target: !Sub 'integrations/${Integration}'}
+  RFix:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /fix', Target: !Sub 'integrations/${Integration}'}
+  RTime:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /time', Target: !Sub 'integrations/${Integration}'}
+  RCount:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /count', Target: !Sub 'integrations/${Integration}'}
+  RAdminGet:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /admin', Target: !Sub 'integrations/${Integration}'}
+  RAdminPost:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /admin', Target: !Sub 'integrations/${Integration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
