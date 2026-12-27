@@ -220,3 +220,10 @@ body.night .bd.g3{background:#4A3A12;color:#F0C56A}body.night .bd.g4{background:
 .pdot.plan{width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #14110F;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .navbar .stop.go{background:var(--ok);margin-inline-start:auto}.navbar .stop.go+.stop{margin-inline-start:0;background:var(--chip);color:var(--ink)}.navbar .stop[disabled],.navbar .rep[disabled]{opacity:.45}
 body.planning #map{cursor:crosshair}
+.seg.wrap{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}.seg small{font-size:11px;color:var(--soft);font-weight:400}
+.how p{margin:4px 0 10px}.how .two{margin:0}
+.stepsList{list-style:none;margin:6px 0 4px;padding:0}.stepsList .row.step .ki b{font:700 15px Rubik,system-ui,sans-serif}.stepsList .row.step.done b:first-child{opacity:.75}
+.fit{margin:8px 0;padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.45}.fit.ok{background:color-mix(in srgb,var(--ok) 13%,transparent)}.fit.no{background:color-mix(in srgb,var(--gold) 20%,transparent)}
+.fitline{display:block;margin-top:3px;font-size:12px}.fitline.ok{color:#1F5C42}.fitline.no{color:#7A4B00}body.night .fitline.ok{color:#7FD3A9}body.night .fitline.no{color:#F0C56A}
+.dot.foot{background:#2F8F4E}
+.fit.unk{background:var(--chip)}.fitline.unk{color:var(--soft)}

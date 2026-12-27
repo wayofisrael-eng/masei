@@ -1,0 +1,59 @@
+import asyncio, sys, json
+from playwright.async_api import async_playwright
+AXE = open('/home/claude/navapp/build/heb/node_modules/axe-core/axe.min.js', encoding='utf-8').read()
+URL = sys.argv[1]
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        pg = await b.new_page(viewport={'width': 390, 'height': 844})
+        await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','0');")
+        await pg.goto(URL); await pg.wait_for_timeout(3500)
+        total = 0
+        async def audit(name):
+            nonlocal total
+            await pg.evaluate(AXE)
+            res = await pg.evaluate("axe.run(document, {resultTypes: ['violations']}).then(r => r.violations.map(v => ({id: v.id, impact: v.impact, n: v.nodes.length, first: v.nodes[0].html.slice(0, 140), why: (v.nodes[0].any[0] || v.nodes[0].all[0] || v.nodes[0].none[0] || {}).message})))")
+            total += len(res)
+            print(f'{name}: {len(res)} violations' + ''.join(f'\n    {v["id"]} ({v["impact"]}, {v["n"]}): {v["first"]} | {v.get("why")}' for v in res), flush=True)
+        for theme in ('day', 'night'):
+            if theme == 'night': await pg.click('#btnTheme'); await pg.wait_for_timeout(900)
+            await audit(f'[{theme}] home')
+            await pg.click('#btnLayers'); await pg.wait_for_timeout(500); await audit(f'[{theme}] settings'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
+            await pg.click('#view [data-act=climbs]'); await pg.wait_for_timeout(1500); await audit(f'[{theme}] climbs'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
+            await pg.click('#view [data-act=prayer]'); await pg.wait_for_timeout(900); await pg.click('#view [data-nusach]'); await pg.wait_for_timeout(300); await audit(f'[{theme}] prayer'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
+            await pg.click('#view [data-act=howto]'); await pg.wait_for_timeout(400); await audit(f'[{theme}] how-to'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
+            await pg.click('#view [data-act=newpt]'); await pg.wait_for_timeout(900); await audit(f'[{theme}] point form')
+            await pg.fill('#ptName', 'בדיקה'); await pg.click('#view [data-act=ptsave]'); await pg.wait_for_timeout(500); await audit(f'[{theme}] saved point card')
+            await pg.click('#view [data-act=ptdel]'); await pg.wait_for_timeout(150); await pg.click('#view [data-act=ptdel]'); await pg.wait_for_timeout(500)
+            await pg.click('#view [data-act=plan]'); await pg.wait_for_timeout(500); await pg.mouse.click(200, 250); await pg.wait_for_timeout(300); await pg.mouse.click(260, 320); await pg.wait_for_timeout(300); await audit(f'[{theme}] planner bar')
+            await pg.click('#view [data-act=plandone]'); await pg.wait_for_timeout(300); await audit(f'[{theme}] plan save form')
+            await pg.click('#view [data-act=planback]'); await pg.wait_for_timeout(200); await pg.click('#view [data-act=planexit]'); await pg.wait_for_timeout(150)
+            if await pg.locator('#view [data-act=planexit]').count(): await pg.click('#view [data-act=planexit]'); await pg.wait_for_timeout(300)
+            await pg.click('#view [data-act=record]'); await pg.wait_for_timeout(400); await audit(f'[{theme}] recording explainer'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
+            # the beginner's guide, "what suits me", and the routes from the open map
+            await pg.click('#view [data-act=start]'); await pg.wait_for_timeout(500); await audit(f'[{theme}] beginner guide')
+            await pg.click('#view .step[data-act=me]'); await pg.wait_for_timeout(500)
+            if theme == 'day':
+                for sel in ('exp:2', 'veh:4', 'len:45', 'likes:view'):
+                    await pg.click(f'#view [data-me="{sel}"]'); await pg.wait_for_timeout(150)
+            await audit(f'[{theme}] what suits me')
+            if not await pg.evaluate("document.querySelector('#view [data-act=mesave]').disabled"):
+                await pg.click('#view [data-act=mesave]'); await pg.wait_for_timeout(1800)
+            title = lambda: pg.evaluate("(document.querySelector('#view h2') || {textContent: ''}).textContent")
+            for _ in range(3):
+                if await title() == 'כל המסלולים': break
+                if await pg.locator('#view .back').count(): await pg.click('#view .back'); await pg.wait_for_timeout(400)
+                if await pg.locator('#view [data-act=routes]').count(): await pg.click('#view [data-act=routes]'); await pg.wait_for_timeout(1500)
+            await audit(f'[{theme}] all routes, filtered')
+            await pg.click('#view [data-rt=road]'); await pg.wait_for_timeout(500); await pg.click('#view .list .row'); await pg.wait_for_timeout(1800); await audit(f'[{theme}] route from the open map')
+            await pg.click('#view .back'); await pg.wait_for_timeout(500); await pg.click('#view [data-act=routes]'); await pg.wait_for_timeout(900)
+            await pg.click('#view [data-rt=trail]'); await pg.wait_for_timeout(500); await audit(f'[{theme}] walking trails tab')
+            await pg.evaluate("[...document.querySelectorAll('#view .list .row')].find(b => b.querySelector('b').textContent === 'שביל ישראל').click()"); await pg.wait_for_timeout(2800); await audit(f'[{theme}] walking trail')
+            await pg.click('#view .back'); await pg.wait_for_timeout(600); await audit(f'[{theme}] home with a profile')
+            if await pg.locator('#view [data-route]').count():
+                await pg.click('#view [data-route]'); await pg.wait_for_timeout(1200); await audit(f'[{theme}] route with grades')
+                await pg.click('#view [data-act=demo]'); await pg.wait_for_timeout(2500); await audit(f'[{theme}] demo drive with ride strip'); await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(600)
+                await pg.click('#view [data-act=home]'); await pg.wait_for_timeout(400)
+        print('TOTAL VIOLATIONS', total)
+        await b.close()
+asyncio.run(main())

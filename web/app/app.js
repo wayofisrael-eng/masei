@@ -9,7 +9,7 @@
   };
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.5';
+  const APP_V = '0.6';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
   const NO_PERM = 'אין הרשאה למיקום. מאשרים למסעי גישה למיקום בהגדרות הדפדפן, ומנסים שוב.';
@@ -273,7 +273,10 @@
     cur = home;
     const s = sky(), total = state.routes.reduce((a, r) => a + r.km, 0);
     const know = (act, icon, t, sub, href) => `<li><${href ? `a href="${href}" target="_blank" rel="noopener"` : `button data-act="${act}"`} class="row"><i class="ki"><svg viewBox="0 0 24 24">${G[icon]}</svg></i><span><b>${t}</b><small>${sub}</small></span><span class="chev">‹</span></${href ? 'a' : 'button'}></li>`;
-    const tour = LS.get('masei.how', 0) ? '' : `<div class="how"><b>פעם ראשונה כאן?</b><ul>${HOW.slice(0, 4).map(h => `<li>${h}</li>`).join('')}</ul><button class="mini" data-act="howok">הבנתי</button></div>`;
+    const st = startSteps(), stDone = st.filter(x => x.done).length;
+    const tour = LS.get('masei.how', 0) || stDone === st.length ? '' : `<div class="how"><b>${stDone ? 'ממשיכים מאיפה שעצרתם' : 'פעם ראשונה כאן?'}</b><p>${stDone ? `עשיתם ${stDone} מתוך ${st.length} צעדים. הבא: ${st.find(x => !x.done).t}.` : 'שבעה צעדים קצרים, מהיכרות עם המפה ועד היציאה לשטח.'}</p>
+      <div class="two"><button class="cta" data-act="start">מתחילים כאן</button><button class="btn2" data-act="howok">לא עכשיו</button></div></div>`;
+    const me = state.me, order = state.routes.map(r => ({ r, f: fit(entryOf(r), me) })).sort((p, q) => !me ? 0 : (q.f.ok - p.f.ok) || (q.f.hits - p.f.hits));
     view.innerHTML = `<div class="hello"><img src="${emblem()}" alt=""><div><h2>${s.greet}</h2><p class="sub">${s.heb} · ${s.now.toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}${s.par ? ' · פרשת ' + s.par : ''}</p></div></div>
       <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
       <p class="skyline">${s.moon}. השעות לפי האזור שבמרכז המפה.</p>${tour}
@@ -283,12 +286,11 @@
       ${state.routes.length ? '' : '<p class="note"><b>עוד אין כאן מסלולים משלכם.</b> "הקלטת מסלול" שומרת את הדרך שאתם נוסעים בה. "מסלול מקובץ" מוסיף מסלול מקובץ GPX שקיבלתם. שניהם נשמרים במכשיר, עם בדיקה של שטחי אש, שמורות ודירוג הדרכים.</p>'}
       <ul class="list">${know('climbs', 'hill', 'מעלות וצירים', 'דרכי עפר עם שם, והדירוג שלהן במפה')}</ul>
       ${state.pts.length ? `<h3>הנקודות שלי <small>${plural(state.pts.length, 'נקודה אחת', 'נקודות')}</small></h3><ul class="list">${state.pts.slice(0, 6).map(x => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה שלי')}</b><small>${esc((x.note || '').slice(0, 60)) || new Date(x.t).toLocaleDateString('he-IL')}${x.media && x.media.length ? ' · ' + plural(x.media.length, 'קובץ אחד', 'קבצים') : ''}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>${state.pts.length > 6 ? '<button class="btn2 quiet" data-act="allpts">כל הנקודות שלי</button>' : ''}` : ''}
-      <ul class="list">${state.routes.map(r => `<li><button class="row${r.id === state.sel ? ' sel' : ''}" data-route="${esc(r.id)}"><span class="dot"></span><span><b>${esc(r.name)}</b>
-      <small>${fmtKm(r.km)} ק"מ · ${r.near ? nearTxt(r.near) : 'עלייה ' + r.asc + " מ'"} · ${r.mineKind === 'plan' ? 'תכנון שלי' : r.rec ? 'הקלטה שלי' : r.imported ? 'יובא מקובץ' : r.planned ? 'מתוכנן' : 'הקלטה'}</small>
-      ${(r.zones && (r.zones.mil >= 1 || r.zones.res >= 1)) || (r.gr && r.gr.max >= 3) ? `<span class="bds">${r.gr && r.gr.max >= 3 ? `<i class="bd g${r.gr.max}">עד דירוג ${r.gr.max}</i>` : ''}${r.zones && r.zones.mil >= 1 ? '<i class="bd mil">שטח צבאי</i>' : ''}${r.zones && r.zones.res >= 1 ? '<i class="bd res">שמורה</i>' : ''}</span>` : ''}</span><span class="chev">‹</span></button></li>`).join('')}</ul>
+      <ul class="list">${order.filter(x => !x.r.cat || x.r.id === state.sel).map(x => rowHTML(entryOf(x.r), x.f)).join('')}</ul>
+      <ul class="list">${know('routes', 'line', 'כל המסלולים', 'גם דרכי עפר, דרכי נוף ושבילים ארוכים מהמפה הפתוחה') + know('me', 'point', 'מה מתאים לי', me ? meText(me) : 'ניסיון, רכב וזמן: מסעי מסננת לפיהם')}</ul>
       <h3>המפה והשטח</h3><ul class="list">${know('settings', 'layers', 'הגדרות מפה', 'רקע בהיר או כהה, ומה רואים במפה') + (FRAMED ? '' : know('offline', 'down', 'מפות בלי קליטה', 'מורידים לפני שיוצאים, ונוסעים בלי רשת')) +
         know('legend', 'legend', 'מקרא המפה', 'מה כל קו, צבע וסימן אומרים') + know('guide', 'check', 'לפני שיוצאים', 'רשימה קצרה: מסמנים ויוצאים') + know('prayer', 'book', 'תפילת הדרך', 'שלושה נוסחים, גם בלי קליטה') +
-        know('howto', 'point', 'איך משתמשים במסעי', 'כמה שורות, וזה הכול') + know('about', 'info', 'על מסעי', 'מה יש, ומה עוד בדרך')}</ul>
+        know('start', 'check', 'מתחילים כאן', 'סדר פעולות מומלץ, מההיכרות עד היציאה') + know('howto', 'point', 'איך משתמשים במסעי', 'כמה שורות, וזה הכול') + know('about', 'info', 'על מסעי', 'מה יש, ומה עוד בדרך')}</ul>
       <h3>העמותה</h3><ul class="list">${know('', 'line', 'הטיולים הקרובים', 'טיולי שטח ומורשת, עם הצוות של העמותה', SITE + '/' + encodeURI('טיולים-קרובים')) +
         know('', 'place', 'מטמון הדרך', 'משחק לכל המשפחה: 12 שבטים, 12 אבנים, דרך אחת', 'https://matmon.wayofisrael.co.il/?2027')}</ul>
       <input type="file" id="gpxFile" accept=".gpx,.xml,application/gpx+xml,text/xml" hidden>`;
@@ -310,17 +312,18 @@
     if (!still) map.fitBounds(r.bbox, { padding: pad(), duration: 900, maxZoom: 14 });
     const s = r.flat[0];
     view.innerHTML = `<button class="back" data-act="home">› כל המסלולים</button><h2>${esc(r.name)}</h2>
-      <div class="chips"><span class="chip">${r.mineKind === 'plan' ? 'תכנון שלי, בקווים ישרים' : r.rec ? 'הקלטה שלי' : r.imported ? 'יובא מקובץ' : r.planned ? 'מסלול מתוכנן, לא הקלטה' : 'הקלטה של נסיעה'}</span><span class="chip">לא נבדק</span>${r.near ? `<span class="chip">${nearTxt(r.near)}</span>` : ''}</div>
-      <div class="stats"><div class="stat"><div class="num">${fmtKm(r.km)}</div><span>ק"מ</span></div><div class="stat"><div class="num">${r.asc}</div><span>מ' עלייה</span></div>
-      <div class="stat"><div class="num">${r.desc}</div><span>מ' ירידה</span></div><div class="stat"><div class="num">${r.emax ?? '–'}</div><span>גובה מרבי</span></div></div>
+      <div class="chips"><span class="chip${r.cat === 'trail' ? ' warn' : ''}">${r.cat === 'trail' ? 'שביל הליכה: לא לרכב' : r.cat === 'scenic' ? 'דרך נוף, מהמפה הפתוחה' : r.cat === 'road' ? 'דרך עפר, מהמפה הפתוחה' : r.mineKind === 'plan' ? 'תכנון שלי, בקווים ישרים' : r.rec ? 'הקלטה שלי' : r.imported ? 'יובא מקובץ' : r.planned ? 'מסלול מתוכנן, לא הקלטה' : 'הקלטה של נסיעה'}</span><span class="chip">לא נבדק</span>${r.near ? `<span class="chip">${nearTxt(r.near)}</span>` : ''}</div>
+      <div class="stats"><div class="stat"><div class="num">${fmtKm(r.km)}</div><span>ק"מ</span></div><div class="stat"><div class="num">${r.asc ?? '–'}</div><span>מ' עלייה</span></div>
+      <div class="stat"><div class="num">${r.desc ?? '–'}</div><span>מ' ירידה</span></div><div class="stat"><div class="num">${r.emax ?? '–'}</div><span>גובה מרבי</span></div></div>
       ${profileSVG(r)}
-      ${FRAMED ? '<button class="cta" data-act="demo">נסיעת הדגמה במסלול</button>' : '<button class="cta" data-act="go">ניווט במסלול</button>'}
-      <div class="two" style="margin-top:8px"><a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">להתחלה ב-Waze</a>${FRAMED ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
-      ${FRAMED && !r.mine ? '' : `<div class="two" style="margin-top:8px">${FRAMED ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>'}${r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : ''}</div>`}
+      ${fitHTML(fit(entryOf(r), state.me))}
+      ${r.cat === 'trail' ? (FRAMED ? '' : '<button class="cta" data-act="go">הליכה לאורך השביל</button>') : FRAMED ? '<button class="cta" data-act="demo">נסיעת הדגמה במסלול</button>' : '<button class="cta" data-act="go">ניווט במסלול</button>'}
+      <div class="two" style="margin-top:8px"><a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">להתחלה ב-Waze</a>${FRAMED || r.cat === 'trail' ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
+      ${(() => { const g = FRAMED || r.cat === 'trail' ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>', x = r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : ''; return g || x ? `<div class="two" style="margin-top:8px">${g}${x}</div>` : ''; })()}
       ${routeNotes(r)}
-      <p class="note">${FRAMED ? 'ניווט לפי המיקום האמיתי שלכם עובד בכתובת של מסעי עצמה. כאן אפשר לראות איך זה נראה. ' : 'בזמן הניווט המסך נשאר דולק, והחץ מראה את הפנייה הבאה. אם יורדים מהמסלול, מסעי אומרת ומראה לאן לחזור. '}המסלול לא נבדק, והנסיעה באחריות הנהג.</p>
+      <p class="note">${FRAMED ? 'ניווט לפי המיקום האמיתי שלכם עובד בכתובת של מסעי עצמה. כאן אפשר לראות איך זה נראה. ' : 'בזמן הניווט המסך נשאר דולק, והחץ מראה את הפנייה הבאה. אם יורדים מהמסלול, מסעי אומרת ומראה לאן לחזור. '}${r.cat ? 'הקו נלקח מהמפה הפתוחה כמו שהוא, וייתכנו בו קטעים חסרים או שגויים. ' : ''}${r.cat === 'trail' ? 'השביל לא נבדק, וההליכה באחריות ההולך.' : 'המסלול לא נבדק, והנסיעה באחריות הנהג.'}</p>
       ${r.mine ? '<button class="btn2 quiet" data-act="del">מחיקת המסלול מהמכשיר</button>' : ''}`;
-    bindProfile(r);
+    did('route'); bindProfile(r);
     snap('half'); view.scrollTop = 0;
   }
   function reportView() {
@@ -335,6 +338,7 @@
     return `חילוץ\nמיקום: https://maps.google.com/?q=${c[1].toFixed(5)},${c[0].toFixed(5)}\nמה קרה: ${resc.what}\nאנשים ברכב: ${resc.people === 5 ? '5 ויותר' : resc.people}${resc.car.trim() ? '\nרכב: ' + resc.car.trim() : ''}\n(נשלח מאפליקציית מסעי)`;
   }
   function rescueView() {
+    did('rescue');
     cur = rescueView;
     const c0 = state.pos || map.getCenter().toArray(), g0 = GEO.toITM(c0[0], c0[1]).map(Math.round);
     view.innerHTML = `${backTo()}<h2>חילוץ</h2>
@@ -628,16 +632,18 @@
   }
   // The places, the fuel and the points along the way come from the search index, which is on the device too.
   const ALONG_W = { spring: 0, waterfall: 0, well: 1, water: 1, camp: 2, hut: 2, view: 3, pass: 3, cave: 4, fort: 5, ruins: 5, tomb: 6, memorial: 6, peak: 7, picnic: 8 };
-  function enrichMine(r) {
-    if (!IDX || !r.mine || r.idx === IDX) return r;
+  const enrichAny = r => enrichMine(r, true);
+  function enrichMine(r, any) {
+    if (!IDX || !(r.mine || any) || r.idx === IDX) return r;
     const K = IDX.k, E = IDX.e, s = r.flat[0], e = r.flat[r.flat.length - 1], [[bw, bs], [be, bn]] = r.bbox, m = 0.004;
-    const place = pt => { let best = null, bd = Infinity; for (const x of E) { const k = K[x[1]]; if (k !== 'city' && k !== 'town' && k !== 'village') continue; const d = hav(pt, [x[2], x[3]]) / (k === 'village' ? 1 : 1.6); if (d < bd) { bd = d; best = x; } } return best ? [best[0], +(hav(pt, [best[2], best[3]]) / 1000).toFixed(1)] : null; };
+    const place = pt => { let best = null, bd = Infinity; for (const x of E) { const k = K[x[1]]; if ((k !== 'city' && k !== 'town' && k !== 'village') || !/[א-ת]/.test(x[0])) continue; const d = hav(pt, [x[2], x[3]]) / (k === 'village' ? 1 : 1.6); if (d < bd) { bd = d; best = x; } } return best ? [best[0], +(hav(pt, [best[2], best[3]]) / 1000).toFixed(1)] : null; };
     const fuel = pt => { let best = null, bd = Infinity; for (const x of E) { if (K[x[1]] !== 'fuel') continue; const d = hav(pt, [x[2], x[3]]); if (d < bd) { bd = d; best = x; } } return best ? [best[0] || '', +(bd / 1000).toFixed(1), best[2], best[3]] : null; };
     r.near = place(s); r.nearEnd = place(e);
     const fs = fuel(s), fe = fuel(e); r.fuel = fs && fe ? { s: fs, e: fe } : null;
-    const along = [], names = new Set();
+    const along = [], names = new Set(), G5 = 0.005, cells = new Set();
+    for (const q of r.flat) { const cx = Math.floor(q[0] / G5), cy = Math.floor(q[1] / G5); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) cells.add((cx + dx) * 100000 + cy + dy); }
     for (const x of E) {
-      const k = K[x[1]]; if (!(k in ALONG_W) || !x[0] || !/[א-ת]/.test(x[0]) || x[2] < bw - m || x[2] > be + m || x[3] < bs - m || x[3] > bn + m || names.has(x[0])) continue;
+      const k = K[x[1]]; if (!(k in ALONG_W) || !x[0] || !/[א-ת]/.test(x[0]) || x[2] < bw - m || x[2] > be + m || x[3] < bs - m || x[3] > bn + m || names.has(x[0]) || !cells.has(Math.floor(x[2] / G5) * 100000 + Math.floor(x[3] / G5))) continue;
       const pr = project(r, [x[2], x[3]]); if (pr.d >= 250 || r.gapSeg[pr.i]) continue;
       names.add(x[0]); along.push([+(pr.s / 1000).toFixed(1), k, x[0], x[2], x[3], ALONG_W[k]]);
     }
@@ -753,6 +759,122 @@
     openPlace({ name, kind: 'point', p: [lon, lat], from: 'home' }); return true;
   }
   window.addEventListener('hashchange', openLink);
+
+  // ---------- everything the user has done so far, for the beginner's guide ----------
+  const didAll = () => LS.get('masei.did', {}) || {};
+  function did(k) { const d = didAll(); if (!d[k]) { d[k] = 1; LS.set('masei.did', d); } }
+  function startSteps() {
+    const d = didAll(), packs = !FRAMED && Object.keys(state.packs || {}).some(k => k !== 'base' && state.packs[k]);
+    return [
+      { k: 'map', t: 'מכירים את המפה', s: 'מה כל קו וצבע אומרים, ואיך קובעים מה רואים. דרך כתומה או אדומה היא דרך שהמפה מדרגת כקשה.', act: 'legend', done: !!d.map },
+      { k: 'me', t: 'מגדירים מה מתאים לי', s: 'ניסיון, רכב וכמה זמן יש. מסעי תסנן לפיהם את המסלולים.', act: 'me', done: !!state.me },
+      { k: 'route', t: 'בוחרים מסלול ראשון', s: 'למתחילים: מסלול קצר, בדירוג נמוך, קרוב לבית. פותחים אותו וקוראים מה יש בדרך.', act: 'routes', done: !!d.route },
+    ].concat(FRAMED ? [] : [{ k: 'pack', t: 'מורידים את מפת האזור', s: 'בבית, עם Wi-Fi. בשטח אין קליטה, והמפה חייבת להיות בטלפון.', act: 'offline', done: packs }]).concat([
+      { k: 'guide', t: 'עוברים על "לפני שיוצאים"', s: 'שני רכבים לפחות, מים, דלק, ציוד חילוץ, ומישהו שיודע לאן נסעתם.', act: 'guide', done: !!d.guide },
+      { k: 'demo', t: 'מנסים נסיעת הדגמה', s: 'רואים איך נראים הניווט, פס הגובה וההתראה לפני דרך קשה, עוד לפני שיוצאים.', act: 'demostart', done: !!d.demo },
+      { k: 'rescue', t: 'יודעים מה עושים כשנתקעים', s: 'קודם חילוץ עצמי, ואז בקשת חילוץ מהעמותה בוואטסאפ.', act: 'rescue', done: !!d.rescue }]);
+  }
+  const BASICS = ['לא יוצאים לבד. שני רכבים לפחות, ומישהו בבית שיודע לאן נסעתם ומתי אתם חוזרים.', 'מתחילים בדרכים בדירוג 1 ו-2, ומתקדמים בהדרגה. דירוג 4 ו-5 הם לנהגים עם ניסיון, ועם רכב שמתאים.',
+    'לפני עלייה או ירידה תלולה עוצרים, יורדים מהרכב ומסתכלים על הדרך ברגל.', 'בחול מורידים לחץ אוויר בגלגלים, ומנפחים חזרה לפני הכביש.',
+    'הילוך כוח משלבים לפני הקטע הקשה, ולא באמצע שלו.', 'נשארים על הדרך. מחוץ לה פוגעים בשטח, ואין שם דרך שמישהו עבר.', 'בחורף בודקים תחזית והתרעות שיטפונות, ולא נכנסים לנחל כשיש התרעה.'];
+  function startView() {
+    cur = startView;
+    const st = startSteps(), n = st.filter(x => x.done).length;
+    view.innerHTML = backTo() + `<h2>מתחילים כאן</h2><p class="sub">${n === st.length ? 'עברתם על כל הצעדים. דרך צלחה.' : `סדר פעולות מומלץ למי שחדש במסעי או בשטח. ${n ? `עשיתם ${n} מתוך ${st.length}.` : 'כל צעד לוקח דקה או שתיים.'}`}</p>
+      <ol class="stepsList">${st.map((x, i) => `<li><button class="row step${x.done ? ' done' : ''}" data-act="${x.act}"><i class="ki${x.done ? ' on' : ''}">${x.done ? `<svg viewBox="0 0 24 24">${G.check}</svg>` : `<b>${i + 1}</b>`}</i><span><b>${x.t}</b><small>${x.s}</small></span><span class="chev">‹</span></button></li>`).join('')}</ol>
+      <h3>יסודות לנהג שטח מתחיל</h3><ul class="facts">${BASICS.map(b => `<li>${b}</li>`).join('')}</ul>
+      <p class="note">אלה כללים כלליים, ולא הדרכת נהיגה. מסעי מציגה מידע ומסננת אותו. היא לא בודקת מסלולים, ולא קובעת שמסלול מתאים לכם או בטוח. ההחלטה והאחריות על הנהג.</p>`;
+    snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
+  }
+
+  // ---------- "what suits me": a few answers, by which the routes are filtered and sorted ----------
+  state.me = (() => { const m = LS.get('masei.me', null); return m && m.exp && m.veh ? m : null; })();
+  const ME_Q = { exp: [['1', 'מתחיל'], ['2', 'יש לי ניסיון'], ['3', 'מנוסה']], veh: [['3', '4X4 בלי הילוך כוח'], ['4', 'עם הילוך כוח'], ['5', 'הילוך כוח, נעילות והגבהה']],
+    len: [['20', 'כשעתיים'], ['45', 'חצי יום'], ['90', 'יום שלם'], ['0', 'לא משנה']], likes: [['water', 'מים'], ['view', 'תצפיות'], ['ruins', 'עתיקות ומורשת'], ['camp', 'חניון לילה'], ['tech', 'נהיגה טכנית']] };
+  const meCap = me => Math.min(+me.veh || 5, { 1: 3, 2: 4, 3: 5 }[me.exp] || 5);
+  const meText = me => [ME_Q.exp.find(x => x[0] === String(me.exp))[1], ME_Q.veh.find(x => x[0] === String(me.veh))[1], (ME_Q.len.find(x => x[0] === String(me.len || 0)) || ['', ''])[1]].filter(Boolean).join(' · ');
+  let meDraft = null;
+  function meView() {
+    cur = meView; meDraft = meDraft || Object.assign({ exp: 0, veh: 0, len: 45, likes: [] }, state.me || {});
+    const d = meDraft, seg = (k, cur_) => `<div class="seg wrap" role="radiogroup">${ME_Q[k].map(o => `<button role="radio" aria-checked="${String(cur_) === o[0]}" class="${String(cur_) === o[0] ? 'on' : ''}" data-me="${k}:${o[0]}">${o[1]}</button>`).join('')}</div>`;
+    view.innerHTML = backTo() + `<h2>מה מתאים לי</h2><p class="sub">ארבע שאלות. מסעי מסננת וממיינת לפיהן את המסלולים, וכותבת ליד כל מסלול למה.</p>
+      <h3>הניסיון שלי בנהיגת שטח</h3>${seg('exp', d.exp)}
+      <h3>הרכב</h3>${seg('veh', d.veh)}
+      <h3>כמה זמן יש לי</h3>${seg('len', d.len || 0)}
+      <h3>מה אני מחפש <small>אפשר כמה</small></h3><div class="seg wrap">${ME_Q.likes.map(o => `<button role="switch" aria-checked="${d.likes.includes(o[0])}" class="${d.likes.includes(o[0]) ? 'on' : ''}" data-me="likes:${o[0]}">${o[1]}</button>`).join('')}</div>
+      <button class="cta" data-act="mesave"${d.exp && d.veh ? '' : ' disabled'} style="margin-top:14px">שמירה, ולמסלולים</button>
+      ${state.me ? '<button class="btn2 quiet" data-act="meclear">מחיקת מה שסימנתי</button>' : ''}
+      <p class="note">הסינון לפי הדירוג שבמפה הפתוחה: מתחיל עד דירוג 3, עם ניסיון עד 4, מנוסה עד 5, והרכב קובע תקרה משלו. הדירוג חלקי, ואף אחד לא בדק אותו. "מתאים למה שסימנתם" אינו המלצה, ואינו אישור שהמסלול מתאים לכם או בטוח.</p>`;
+    snap(wide() ? 'half' : 'full');
+  }
+  const HAS = { spring: 'water', waterfall: 'water', well: 'water', water: 'water', view: 'view', pass: 'view', peak: 'view', ruins: 'ruins', fort: 'ruins', tomb: 'ruins', memorial: 'ruins', cave: 'ruins', camp: 'camp', hut: 'camp', picnic: 'camp' };
+  // One shape for every route in a list: the nonprofit's, the user's own, and the catalogue's.
+  function attrsOf(r) {
+    const has = {}; for (const a of r.along || []) { const k = HAS[a[1]]; if (k) has[k] = (has[k] || 0) + 1; }
+    return { km: r.km, max: r.gr ? r.gr.max : 0, graded: r.gr ? r.gr.graded : 0, solid: r.gr ? r.gr.solid : r.km, mil: r.zones ? r.zones.mil : 0, res: r.zones ? r.zones.res : 0, near: r.near || null, has, c: r.flat[Math.floor(r.flat.length / 2)] };
+  }
+  const entryOf = r => ({ id: r.id, name: r.name, t: r.cat || (r.mine ? 'mine' : 'team'), a: attrsOf(r), r });
+  const T_HE = { team: r => r.planned ? 'מתוכנן' : 'הקלטה', mine: r => r.mineKind === 'plan' ? 'תכנון שלי' : r.rec ? 'הקלטה שלי' : 'יובא מקובץ', road: () => 'דרך עפר מהמפה', scenic: () => 'דרך נוף', trail: () => 'שביל הליכה' };
+  function fit(e, me) {
+    const a = e.a, why = [], no = [];
+    if (!me) return { ok: 1, hits: 0, why, no, off: 1 };
+    if (e.t === 'trail') return { ok: 0, hits: 0, why, no: ['שביל הליכה, לא לרכב'], foot: 1 };
+    // Three answers, not two: a route whose roads the map mostly does not grade is "not known", never "suits".
+    const known = a.solid > 0 && a.graded / a.solid >= 0.5;
+    if (a.max > meCap(me)) no.push(`דירוג ${a.max} במפה, מעל מה שסימנתם`);
+    else if (known) why.push(`עד דירוג ${a.max} במפה`);
+    if (+me.len && a.km > +me.len) no.push(`${fmtKm(a.km)} ק"מ, ארוך ממה שסימנתם`);
+    const L = { water: 'מים בדרך', view: 'תצפית בדרך', ruins: 'עתיקות בדרך', camp: 'חניון בדרך', tech: 'נהיגה טכנית' }; let hits = 0;
+    for (const k of me.likes || []) if (k === 'tech' ? a.max >= 4 : a.has && a.has[k]) { hits++; why.push(L[k]); }
+    return { ok: no.length ? 0 : known ? 1 : 0.5, hits, why, no };
+  }
+  const fitWord = f => f.ok === 1 ? 'מתאים למה שסימנתם' + (f.why.length ? ': ' + f.why.join(', ') : '') : f.ok ? 'רוב המסלול בלי דירוג במפה, ולכן לא ידוע' + (f.why.length ? '. ' + f.why.join(', ') : '') : f.no.join(', ');
+  const fitHTML = f => !f || f.off || f.foot ? '' : `<p class="fit ${f.ok === 1 ? 'ok' : f.ok ? 'unk' : 'no'}">${f.ok ? '' : '<b>לא לפי מה שסימנתם:</b> '}${fitWord(f)}.</p>`;
+  function rowHTML(e, f) {
+    const a = e.a, r = e.r;
+    return `<li><button class="row${e.id === state.sel ? ' sel' : ''}" ${e.cat ? `data-cat-id="${esc(e.id)}"` : `data-route="${esc(e.id)}"`}><span class="dot${e.t === 'trail' ? ' foot' : ''}"></span><span><b>${esc(e.name)}</b>
+      <small>${fmtKm(a.km)} ק"מ${a.near ? ' · ' + nearTxt(a.near) : ''} · ${T_HE[e.t](r || {})}</small>
+      ${(a.mil >= 1 || a.res >= 1 || a.max >= 3) ? `<span class="bds">${a.max >= 3 && e.t !== 'trail' ? `<i class="bd g${a.max}">עד דירוג ${a.max}</i>` : ''}${a.mil >= 1 ? '<i class="bd mil">שטח צבאי</i>' : ''}${a.res >= 1 ? '<i class="bd res">שמורה</i>' : ''}</span>` : ''}
+      ${f && !f.off && !f.foot ? `<small class="fitline ${f.ok === 1 ? 'ok' : f.ok ? 'unk' : 'no'}">${fitWord(f)}</small>` : ''}</span><span class="chev">‹</span></button></li>`;
+  }
+  // ---------- the catalogue: routes that the open map itself holds ----------
+  let CAT = null, catP = null;
+  const ensureCat = () => catP || (catP = getJSON(BASE + 'catalog.json').then(j => { CAT = j && j.items ? j.items : []; return CAT; }));
+  const decPart = a => { const o = []; let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; o.push([x / 1e5, y / 1e5]); } return o; };
+  function catRoute(it) {                            // a catalogue entry as a route the app can show, study and follow
+    const parts = it.p.map(decPart), gaps = []; let gapM = 0;
+    for (let i = 1; i < parts.length; i++) { const g = [parts[i - 1][parts[i - 1].length - 1], parts[i][0]]; gaps.push(g); gapM += hav(g[0], g[1]); }
+    return finish({ id: it.id, name: it.name, km: it.km, asc: null, desc: null, emin: null, emax: null, planned: true, cat: it.t, gapKm: +(gapM / 1000).toFixed(1), nGaps: gaps.length, parts, gaps, prof: [] });
+  }
+  function catOpen(id) {
+    const it = (CAT || []).find(x => x.id === id); if (!it) return;
+    state.routes = state.routes.filter(r => !r.cat || r.id === id);              // one catalogue route on the map at a time
+    let r = state.routes.find(x => x.id === id);
+    if (!r) { r = catRoute(it); state.routes.push(r); study(r); try { enrichAny(r); } catch (e) { /* the index may not be here yet */ } }
+    refreshData(); openRoute(id);
+    if (!IDX) ensureIdx().then(() => { try { enrichAny(r); } catch (e) { /* stays without the list */ } if (state.sel === id && /openRoute/.test(String(cur))) cur(); });
+  }
+  function routesView() {
+    cur = routesView; const head = backTo() + '<h2>כל המסלולים</h2>';
+    if (!CAT) { view.innerHTML = head + '<p class="sub">טוען…</p>'; snap(wide() ? 'half' : 'full'); return ensureCat().then(() => { if (cur === routesView) routesView(); }); }
+    const me = state.me, tab = state.rtTab || 'all', only = !!state.rtOnly && !!me && tab !== 'trail', c = map.getCenter().toArray();   // the walking trails are never hidden in their own tab
+    const all = state.routes.filter(r => !r.cat).map(entryOf).concat(CAT.map(it => ({ id: it.id, name: it.name, t: it.t, a: Object.assign({ km: it.km, max: 0, has: {}, mil: 0, res: 0, c: it.c }, it.a || {}), cat: 1 })));
+    const TABS = [['all', 'הכול'], ['team', 'של העמותה'], ['road', 'דרכי עפר'], ['trail', 'שבילי הליכה'], ['mine', 'שלי']];
+    const inTab = e => tab === 'all' ? true : tab === 'road' ? (e.t === 'road' || e.t === 'scenic') : e.t === tab;
+    let list = all.filter(inTab).map(e => ({ e, f: fit(e, me), d: hav(c, e.a.c || c) }));
+    if (only) list = list.filter(x => x.f.ok);
+    list.sort((p, q) => (me ? (q.f.ok - p.f.ok) || (q.f.hits - p.f.hits) : 0) || ((p.e.t === 'trail') - (q.e.t === 'trail')) || (p.d - q.d));
+    const cnt = k => all.filter(e => k === 'all' ? true : k === 'road' ? (e.t === 'road' || e.t === 'scenic') : e.t === k).length;
+    view.innerHTML = head + `<p class="sub">הקרובים למרכז המפה מופיעים ראשונים. מה שמגיע מהמפה הפתוחה מוצג כמו שהוא שם.</p>
+      <button class="btn2" data-act="me">${me ? 'מה מתאים לי: ' + esc(meText(me)) : 'מגדירים מה מתאים לי'}</button>
+      <div class="seg wrap" role="radiogroup" aria-label="סוג המסלול" style="margin-top:8px">${TABS.map(t => `<button role="radio" aria-checked="${tab === t[0]}" class="${tab === t[0] ? 'on' : ''}" data-rt="${t[0]}">${t[1]} <small>${cnt(t[0])}</small></button>`).join('')}</div>
+      ${me && tab !== 'trail' ? `<button class="sw" role="switch" aria-checked="${only}" data-act="rtonly"><span><b>בלי מה שמעל מה שסימנתי</b><small>מסתיר מסלולים בדירוג גבוה מדי או ארוכים מדי, ושבילי הליכה</small></span><i></i></button>` : ''}
+      ${tab === 'trail' ? '<p class="note">שבילי הליכה ארוכים, מהמפה הפתוחה. הם להולכי רגל, ולא לרכב. מוצגים כאן להתמצאות.</p>' : ''}
+      ${list.length ? `<ul class="list">${list.slice(0, 80).map(x => rowHTML(x.e, x.f)).join('')}</ul>` : `<p class="note">${only ? 'אין כאן מסלול בטווח של מה שסימנתם. אפשר לכבות את הסינון, או לשנות את מה שסימנתם.' : 'אין כאן מסלולים עדיין.'}</p>`}
+      ${me ? '<p class="note">"מתאים למה שסימנתם" נקבע רק לפי הדירוג שבמפה הפתוחה, האורך ומה שיש בדרך. זו לא המלצה, ולא אישור שהמסלול בטוח או מתאים לכם.</p>' : ''}
+      <div class="how" style="margin-top:14px"><b>יש לכם קובץ מסלול ממקום אחר?</b><p>קובץ GPX שהורדתם לעצמכם מאתר או מאפליקציה אחרת נפתח במסעי כמו כל מסלול: היא מציגה לאורכו את דירוג הדרכים שבמפה הפתוחה, שטחי אש, שמורות ומעברי מים. הקובץ נשאר במכשיר שלכם, ולא מתפרסם.</p><button class="btn2" data-act="import">ייבוא קובץ מסלול</button></div>`;
+    snap(wide() ? 'half' : 'full'); view.scrollTop = state.rtScroll || 0;
+  }
 
   // ---------- my points: saved on this device, with a name, a note and photos or a short video ----------
   state.pts = (LS.get('masei.pts', []) || []).filter(x => x && x.p && x.id);
@@ -888,7 +1010,8 @@
   const fuelName = f => !f[0] ? 'תחנת דלק' : /תחנ/.test(f[0]) ? f[0] : f[0] === 'דלק' ? 'תחנת דלק של חברת דלק' : 'תחנת ' + f[0];
   function routeNotes(r) {
     const z = r.zones, li = [], s = sky(r.flat[0]), drive = r.movH || r.km / 15, need = drive * 1.5 + 1, dayLen = (s.next.set - s.next.rise) / 36e5;
-    li.push(['sun', (r.movH ? `<b>${durHM(r.movH)} שעות בתנועה</b> בנסיעה שהוקלטה. עם העצירות, הקבוצה הייתה בשטח ${durHM(r.totH)} שעות. ` : `<b>כ-${durHM(drive)} שעות בתנועה</b>, לפי 15 קמ"ש בממוצע. `) +
+    if (r.cat === 'trail') li.push(['mil', '<b>שביל הליכה, לא מסלול לרכב.</b> ברוב השביל אין דרך לרכב, ובשמורות אסור לרדת מהדרכים המותרות. הוא מוצג כאן להתמצאות, ולמי שהולך ברגל.']);
+    else li.push(['sun', (r.movH ? `<b>${durHM(r.movH)} שעות בתנועה</b> בנסיעה שהוקלטה. עם העצירות, הקבוצה הייתה בשטח ${durHM(r.totH)} שעות. ` : `<b>כ-${durHM(drive)} שעות בתנועה</b>, לפי 15 קמ"ש בממוצע. `) +
       (need > dayLen - 0.5 ? 'עם עצירות זה יותר מיום אור אחד בעונה הזאת: מתכננים לינת שטח, או מקצרים.'
         : `כדי לסיים באור יוצאים לא אחרי <b>${HM(new Date(s.next.set - need * 36e5))}</b>: זמן הנסיעה, עוד חצי ממנו לעצירות, ושעה של רזרבה לפני השקיעה (${HM(s.next.set)}).`)]);
     if (z) {
@@ -897,7 +1020,7 @@
       for (const k of ['A', 'B']) if (z[k] >= 0.1) li.push(['mil', `<b>${fmtKm(z[k])} ק"מ בשטח ${k}</b> לפי המפה.`]);
       if (r.fords || r.gates) li.push(['ford', 'על המפה, לאורך המסלול: ' + [r.fords ? plural(r.fords, 'מעבר מים אחד', 'מעברי מים') : '', r.gates ? plural(r.gates, 'שער אחד', 'שערים') : ''].filter(Boolean).join(' ו-') + '.']);
     }
-    if (r.gr) {
+    if (r.gr && r.cat !== 'trail') {
       const g = r.gr, nm = k => { const ns = [...new Set(g.runs.filter(x => x[2] === k && x[3]).map(x => esc(x[3])))].slice(0, 3); return ns.length ? ' (' + ns.join(', ') + ')' : ''; };
       const hard = [5, 4, 3].filter(k => g.km[k] >= 0.1).map(k => `<b>${fmtKm(g.km[k])} ק"מ בדירוג ${k}</b>${nm(k)}`), easy = g.km[1] + g.km[2], rest = Math.max(0, g.solid - g.graded);
       if (g.graded >= 0.1) li.push(['grade g' + g.max, 'דירוג הדרכים, לפי המפה: ' + (hard.length ? hard.join(', ') + '. ' + `<span class="req">דירוג ${g.max}: ${GRADE[g.max]}.</span> ` : '') + (easy >= 0.1 ? `${fmtKm(easy)} ק"מ בדרך עפר טובה (דירוג 1–2). ` : '') +
@@ -932,7 +1055,7 @@
     ['hike', 'שבילי הליכה מסומנים', 'בצבע של סימון השבילים בשטח'], ['paths', 'שבילי הליכה בלי סימון', 'לא מיועדים לרכב'], ['mil', 'שטחים צבאיים ושטחי אש', ''],
     ['res', 'שמורות טבע וגנים לאומיים', ''], ['oslo', 'שטחי A ו-B', ''], ['poi', 'נקודות על המפה', 'מים, חניונים, תצפיות, עתיקות ודלק']];
   function settingsView() {
-    cur = settingsView;
+    cur = settingsView; did('map');
     const th = [['day', 'בהיר'], ['night', 'כהה'], ['auto', 'אוטומטי']];
     view.innerHTML = backTo() + `<h2>הגדרות מפה</h2>
       <h3>רקע המפה</h3><div class="seg" role="radiogroup" aria-label="רקע המפה">${th.map(t => `<button role="radio" aria-checked="${state.pref === t[0]}" class="${state.pref === t[0] ? 'on' : ''}" data-theme="${t[0]}">${t[1]}</button>`).join('')}</div>
@@ -945,7 +1068,7 @@
     snap(wide() ? 'half' : 'full');
   }
   function legendView() {
-    cur = legendView;
+    cur = legendView; did('map');
     const P = MASEI_PAL[state.theme];
     const ln = (c, w, dash) => `<svg class="sw" viewBox="0 0 60 16"><path d="M4 8H56" stroke="${c}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : 'stroke-linecap="round"'} fill="none"/></svg>`;
     const ar = (c, o, dash) => `<svg class="sw" viewBox="0 0 60 16"><rect x="3" y="2" width="54" height="12" rx="3" fill="${c}" fill-opacity="${o}" stroke="${c}" stroke-opacity=".75" ${dash ? `stroke-dasharray="${dash}"` : ''}/></svg>`;
@@ -968,7 +1091,7 @@
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
   }
   function guideView() {
-    cur = guideView;
+    cur = guideView; did('guide');
     const items = ['לא יוצאים לבד: שני רכבים לפחות.', 'מישהו בבית יודע לאן נסעתם, ומתי אתם חוזרים.',
       winter() ? 'תחזית והתרעות שיטפונות: בודקים בבוקר היציאה. כשיש התרעה, לא נכנסים לנחלים.' : 'תחזית: בודקים בבוקר היציאה. בימים חמים יוצאים מוקדם, ולוקחים יותר מים.',
       'שטחי אש ושמורות: מתאמים ובודקים מראש, מול הגורמים הרשמיים.', 'דלק מלא, ומים לכל הנוסעים עם רזרבה ליום נוסף.', 'גלגל חלופי תקין, ג\'ק, מד לחץ אוויר ומדחס.',
@@ -1108,7 +1231,7 @@
   const mSay = m => m >= 950 ? (m / 1000).toFixed(1).replace('.0', '') + ' קילומטר' : Math.max(50, Math.round(m / 50) * 50) + ' מטר';
   // A stretch that the map grades 4 or 5 is announced once, a little before it.
   function gradeAhead(n) {
-    const g = n.r.gr; if (!g) return;
+    const g = n.r.gr; if (!g || n.r.cat === 'trail') return;
     n.warned = n.warned || new Set();
     const x = g.runs.find(x => x[2] >= 4 && x[0] > n.s && x[0] - n.s < 300 && !n.warned.has(x[0])); if (!x) return;
     n.warned.add(x[0]);
@@ -1118,6 +1241,7 @@
   }
   const turnText = next => !next ? 'עד סוף המסלול' : (Math.abs(next.d) >= 110 ? 'פנייה חדה ' : 'פנייה ') + (next.d > 0 ? 'ימינה' : 'שמאלה');
   function startNav(r) {                             // the demo: a clock drives along the line
+    did('demo');
     navOpen(r, r.flat[0]);
     state.nav = { r, s: 0, t: performance.now(), brg: bearing(r.flat[0], r.flat[1]), still: matchMedia('(prefers-reduced-motion: reduce)').matches, last: 0 };
     toast('דרך צלחה.', 2600);
@@ -1406,7 +1530,10 @@
   }
 
   view.addEventListener('click', e => {
-    const t = e.target.closest('[data-act],[data-route],[data-rep],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-pack],[data-theme],[data-opt],[data-nusach],[data-pt],.check'); if (!t || t.disabled) return;
+    const t = e.target.closest('[data-act],[data-route],[data-rep],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-pack],[data-theme],[data-opt],[data-nusach],[data-pt],[data-me],[data-rt],[data-cat-id],.check'); if (!t || t.disabled) return;
+    if (t.dataset.catId) { state.rtScroll = view.scrollTop; return catOpen(t.dataset.catId); }
+    if (t.dataset.rt) { state.rtTab = t.dataset.rt; state.rtScroll = 0; return routesView(); }
+    if (t.dataset.me) { const [k, v] = t.dataset.me.split(':'), d = meDraft; if (!d) return; if (k === 'likes') d.likes = d.likes.includes(v) ? d.likes.filter(x => x !== v) : d.likes.concat([v]); else d[k] = +v; const y = view.scrollTop; meView(); view.scrollTop = y; return; }
     if (t.dataset.pt) return openPt(t.dataset.pt);
     if (t.dataset.theme) { setTheme(t.dataset.theme); return settingsView(); }
     if (t.dataset.opt === 'voice') { const y = view.scrollTop; state.opts.voice = !voiceOn(); LS.set('masei.opts', state.opts); settingsView(); view.scrollTop = y; if (voiceOn()) say('הנחיות בקול פועלות.', true); return; }
@@ -1444,6 +1571,13 @@
       case 'record': if (state.rec || LS.get('masei.recHow', 0)) record(); else recIntro(); break;
       case 'recgo': LS.set('masei.recHow', 1); record(); break;
       case 'climbs': climbsView(); break;
+      case 'routes': state.rtScroll = 0; routesView(); break;
+      case 'rtonly': state.rtOnly = !state.rtOnly; routesView(); break;
+      case 'me': meDraft = null; meView(); break;
+      case 'mesave': if (meDraft && meDraft.exp && meDraft.veh) { state.me = { exp: meDraft.exp, veh: meDraft.veh, len: meDraft.len || 0, likes: meDraft.likes || [] }; LS.set('masei.me', state.me); meDraft = null; state.rtOnly = true; state.rtScroll = 0; routesView(); toast('נשמר. המסלולים מסוננים לפי מה שסימנתם.'); } break;
+      case 'meclear': state.me = null; LS.set('masei.me', null); meDraft = null; state.rtOnly = false; meView(); break;
+      case 'start': startView(); break;
+      case 'demostart': { const r0 = state.routes.find(r => !r.cat && r.cat !== 'trail'); if (r0) { openRoute(r0.id); toast('זה מסלול לדוגמה. לוחצים "נסיעת הדגמה".', 5200); } else { state.rtScroll = 0; routesView(); toast('בוחרים מסלול, ואז "נסיעת הדגמה".', 5200); } break; }
       case 'allpts': ptsView(); break;
       case 'newpt': { const c = follow && state.pos ? state.pos : map.getCenter().toArray(); openPlace({ name: '', kind: 'point', p: [+c[0].toFixed(6), +c[1].toFixed(6)], form: true, stay: true, from: 'home' }); toast(follow && state.pos ? 'הנקודה היא המיקום שלכם.' : 'הנקודה היא מרכז המפה. אפשר גם להחזיק אצבע על כל מקום במפה.', 5200); break; }
       case 'ptform': if (state.place) { state.place.form = true; openPlace(state.place, true); const el = $('#ptName'); if (el) el.focus(); } break;
@@ -1523,6 +1657,9 @@
   ensureIdx();
   map.once('load', () => { map.fitBounds([[34.2, 29.9], [35.9, 32.2]], { padding: pad(), duration: 0 }); if (location.hash) setTimeout(openLink, 400); });
   booted = true; drawPts();
+  // for the build tool (tools/catalog_attrs.py): the catalogue's attributes are worked out by this same code
+  window.__masei.catAttrs = async () => { await Promise.all([ensureTerrain(), ensureIdx(), ensureCat()]);
+    return CAT.map(it => { const r = catRoute(it); analyse(r); enrichAny(r); const a = attrsOf(r); return { id: it.id, a: { max: a.max, graded: a.graded, solid: a.solid, mil: a.mil, res: a.res, near: a.near, has: a.has } }; }); };
   view.addEventListener('change', e => { if (e.target && e.target.id === 'ptFile' && e.target.files[0] && state.place) ptAddFile(state.place, e.target.files[0]); });
   ensureTerrain().then(() => { studyAll(); if (state.routes.some(r => r.mine)) ensureIdx().then(studyAll); });
 })();
