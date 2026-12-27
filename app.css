@@ -305,3 +305,8 @@ body.rest .search{visibility:hidden}body.rest #btnLayers{display:none}
 #wxBox h3 small{font-weight:400}
 .sub.dem{margin-top:6px}
 .how>.cta{width:100%}
+
+/* 0.13: closest to you */
+#nearBox{margin-bottom:10px}#nearBox h3{margin-top:4px}
+.near .nd{text-align:end;white-space:nowrap;margin-inline-start:auto}.near .nd b{display:block;font-variant-numeric:tabular-nums}.near .nd small{display:block}
+.near .first b{font-size:18px}

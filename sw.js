@@ -1,6 +1,6 @@
 // Masei service worker. It keeps the app's own files, so the app opens without reception.
 // Map files are not kept here: the app saves each region itself when the user asks, and reads it from the device.
-const VERSION = "758bfff8427e", CACHE = 'masei-shell-' + VERSION;
+const VERSION = "a888ee019e1c", CACHE = 'masei-shell-' + VERSION;
 const SHELL = ["app.css", "app.js", "catalog.json", "far.json", "fonts/karantina-hebrew-700-normal.woff2", "fonts/karantina-latin-700-normal.woff2", "fonts/rubik-hebrew-400-normal.woff2", "fonts/rubik-hebrew-500-normal.woff2", "fonts/rubik-hebrew-700-normal.woff2", "fonts/rubik-latin-400-normal.woff2", "fonts/rubik-latin-500-normal.woff2", "fonts/rubik-latin-700-normal.woff2", "geo.js", "glyphs.json", "heritage.json", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/og.png", "index.html", "licenses.txt", "logo-dark.svg", "logo.svg", "manifest.webmanifest", "map/manifest.json", "mapstyle.js", "prayer.json", "router.js", "routes.json", "search.json", "streets.json", "terms.js", "terrain.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js", "vendor/rtl-text.js"];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'].concat(SHELL).map(u => new Request(u, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('masei-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -10,6 +10,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url), scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const rel = url.pathname.slice(scope.pathname.length);
+  if (rel === 'admin.html') return;                  // the approval page always comes from the network
   if (req.mode === 'navigate') { e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(r => r || fetch(req))); return; }
   if (!SHELL.includes(rel)) return;                 // map files and everything else go straight to the network
   e.respondWith(caches.open(CACHE).then(c => c.match(rel)).then(r => r || fetch(req)));
