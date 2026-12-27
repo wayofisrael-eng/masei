@@ -25,7 +25,8 @@ from shapely.geometry import shape
 
 PBF, MAPDIR, INSIDE, OSLO = sys.argv[1:5]
 STATS = sys.argv[5] if len(sys.argv) > 5 else None
-CLASS = {'track': 0, 'unclassified': 1, 'residential': 1, 'living_street': 1, 'road': 1, 'service': 2, 'tertiary': 3, 'tertiary_link': 3, 'secondary': 4, 'secondary_link': 4,
+CLASS = {'track': 0, 'unclassified': 1, 'residential': 1, 'living_street': 1, 'service': 2,          # highway=road (a way nobody classified) stays out: the map does not draw it
+         'tertiary': 3, 'tertiary_link': 3, 'secondary': 4, 'secondary_link': 4,
          'primary': 5, 'primary_link': 5, 'trunk': 6, 'trunk_link': 6, 'motorway': 7, 'motorway_link': 7}
 NO = {'no', 'private', 'agricultural', 'forestry', 'delivery', 'customers', 'military', 'permit'}
 YES = {'yes', 'permissive', 'designated', 'destination', 'official'}

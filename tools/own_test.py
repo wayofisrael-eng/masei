@@ -42,7 +42,7 @@ async def main():
         hard = [x for x in r['gr']['runs'] if x[2] >= 3]
         ok('grade colour drawn on the route line', feats == len(hard), f'{feats} features, {len(hard)} runs of grade 3+')
         await pg.click('#view [data-act=home]'); await pg.wait_for_timeout(500)
-        row = await ev("(document.querySelector('#view [data-route]') || {innerText: ''}).innerText.replace(/\\n+/g, ' | ')")
+        row = await ev("(document.querySelector('#view .list:not(.near) [data-route]') || {innerText: ''}).innerText.replace(/\\n+/g, ' | ')")
         ok('home row shows the badges', (('עד דירוג' in row) if r['gr']['max'] >= 3 else True) and (('שמורה' in row) if r['zones']['res'] >= 1 else True), row)
         await pg.reload(); await pg.wait_for_timeout(4000)
         r2 = await ev("(() => { const r = __masei.state.routes.find(x => x.mine); return r && { zones: r.zones, max: r.gr && r.gr.max, near: r.near, along: (r.along || []).length }; })()")

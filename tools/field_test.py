@@ -50,7 +50,7 @@ async def main():
         await ctx.set_offline(True); logs.clear()
         await pg.reload(); await pg.wait_for_timeout(3500)
         ok('opens with no reception', 'המסלולים' in await txt('#view'), (await txt('#view h2'))[:30])
-        ok('the imported route is still there', await pg.locator('#view [data-route]').count() == 1)
+        ok('the imported route is still there', await pg.locator('#view .list:not(.near) [data-route]').count() == 1)
         await pg.evaluate("void __map.jumpTo({ center: [%f, %f], zoom: 12.5 })" % pts[0]); 
         for _ in range(30):
             await pg.wait_for_timeout(400)
@@ -70,7 +70,7 @@ async def main():
         ok('distance left goes down', left0 - left1 > 0.4, f'{left0} -> {left1} km')
         last = walk(pts, 40, 14)[-1]
         ok('the map follows the position', hav((st[0], st[1]), last) < 250 and st[2] > 30, f'{round(hav((st[0], st[1]), last))} m from the position, pitch {round(st[2])}')
-        ok('instruction is a turn or the end of the route', re.search('פנייה|סוף המסלול|קטע ישר', await txt('#navText')), await txt('#navText'))
+        ok('instruction is a turn or the end of the route', re.search('פנייה|סוף המסלול|חסר קטע', await txt('#navText')), await txt('#navText'))
         side = (last[0] + 0.0030, last[1] + 0.0020)                                   # about 350 m off the line
         await fix(side); await fix(side)
         ok('off the route is said plainly', 'מחוץ למסלול' in await txt('#navText') and await pg.evaluate("document.querySelector('#navTop').classList.contains('off')"), (await txt('#navText')) + ' / ' + (await txt('#navDist')))

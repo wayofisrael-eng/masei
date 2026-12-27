@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'heritage.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'search.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'heritage.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
@@ -16,7 +16,7 @@ html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
 html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>ידיעת דרך · מסעי: ניווט שטח 4X4</title>')
 URL = 'https://wayofisrael-eng.github.io/masei/'
 head = '''<meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob: https://api.open-meteo.com https://2aej9317wf.execute-api.il-central-1.amazonaws.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ידיעת דרך · מסעי">
@@ -49,6 +49,9 @@ for s in man['sources']:
 for g in (man.get('graph') or {}).get('bands', []):                 # the road network of each region, for the route planner (not part of the shell: fetched when planning)
     shutil.copyfile(os.path.join(mapdir, os.path.basename(g['url'])), os.path.join(out, g['url']))
     assert os.path.getsize(os.path.join(out, g['url'])) == g['bytes']
+shutil.copyfile(os.path.join(src, 'houses.json'), os.path.join(out, 'houses.json'))          # the house numbers: not part of the shell, fetched when a number is first searched for
+shutil.copyfile(os.path.join(src, 'admin.js'), os.path.join(out, 'admin.js'))                 # the approval page: not part of the app and not kept on phones
+open(os.path.join(out, 'admin.html'), 'w', encoding='utf-8').write(open(os.path.join(src, 'admin.html'), encoding='utf-8').read().replace('SERVER', 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'))
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
 SHELL_FILES.append('map/manifest.json')
 web = {"name": "ידיעת דרך · מסעי", "short_name": "ידיעת דרך", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F3EFE6", "theme_color": "#14110F",
@@ -76,6 +79,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url), scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const rel = url.pathname.slice(scope.pathname.length);
+  if (rel === 'admin.html') return;                  // the approval page always comes from the network
   if (req.mode === 'navigate') { e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(r => r || fetch(req))); return; }
   if (!SHELL.includes(rel)) return;                 // map files and everything else go straight to the network
   e.respondWith(caches.open(CACHE).then(c => c.match(rel)).then(r => r || fetch(req)));

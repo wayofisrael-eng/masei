@@ -268,7 +268,7 @@ async def sec_layout(b):
         async def check(name, shot=False):
             f = await pg.evaluate(FIT)
             ok(f'{label} {vw}x{vh}, {name}: nothing is cut and the page keeps its width', not f['out'], f['out'])
-            ok(f'{label} {vw}x{vh}, {name}: at least a quarter of the map stays in view', f['mapFree'] >= 25 or name in ('all routes', 'terms', 'map settings', 'prayer', 'start here', 'what suits me', 'drive log', 'drive summary'), f)   # reading screens fill an upright phone on purpose
+            ok(f'{label} {vw}x{vh}, {name}: at least a quarter of the map stays in view', f['mapFree'] >= 25 or name in ('all routes', 'terms', 'map settings', 'prayer', 'start here', 'what suits me', 'drive log', 'drive summary', 'found a mistake form'), f)   # reading screens fill an upright phone on purpose
             if shot: await pg.screenshot(path=f'/tmp/qa/shots/{vw}x{vh}-{name.replace(" ", "_")}.png')
         await check('home', shot=vw > vh or vw == 320)
         has = await pg.evaluate("__masei.state.routes.length")
@@ -288,6 +288,16 @@ async def sec_layout(b):
         ok(f'{label} {vw}x{vh}, route planner: the roads switch is on the screen and nothing lies over it', bool(sw) and sw['box'][0] >= -1 and sw['box'][1] >= -1 and sw['box'][2] <= sw['W'] + 1 and sw['box'][3] <= sw['H'] + 1 and sw['mine'], sw)
         await pg.evaluate("document.querySelector('#view [data-act=planexit]').click()"); await pg.wait_for_timeout(600)
         await pg.evaluate("(document.querySelector('[data-act=\"home\"]') || {click(){}}).click()"); await pg.wait_for_timeout(350)
+        # 0.11: the card of a street address, the "found a mistake?" form, and a route from here to an address
+        await pg.evaluate("__masei.addr.load().then(() => { const a = __masei.addr.find('הרצל 12 רחובות', [34.81, 31.89])[0]; localStorage.setItem('masei.home', JSON.stringify({ name: a.name, kind: 'addr', p: a.p, addr: a.addr })); })"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("__masei.redraw()"); await pg.wait_for_timeout(500); await check('home with the row "הביתה"', shot=vw == 320)
+        await pg.evaluate("document.querySelector('#view [data-act=gohome]').click()"); await pg.wait_for_timeout(1500); await check('address card', shot=vw > vh or vw == 320)
+        await pg.evaluate("document.querySelector('#view [data-act=fix]').click()"); await pg.wait_for_timeout(600); await check('found a mistake form', shot=vw > vh or vw == 320)
+        fk = await pg.evaluate("[...document.querySelectorAll('#view [data-act=fixk]')].map(e => { const b = e.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1 && b.width > 40; })")
+        ok(f'{label} {vw}x{vh}, found a mistake form: all five choices are on the screen', len(fk) == 5 and all(fk), fk)
+        await pg.evaluate("document.querySelector('#view [data-act=fixback]').click()"); await pg.wait_for_timeout(600)
+        await pg.evaluate("document.querySelector('#view [data-act=clearhome]').click()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("(document.querySelector('[data-act=\"home\"]') || document.querySelector('#view .back') || {click(){}}).click()"); await pg.wait_for_timeout(450)
         if has:
             rid = await pg.evaluate("__masei.state.routes[0].id")
             await pg.evaluate(f"document.querySelector('[data-route=\"{rid}\"]').click()"); await pg.wait_for_timeout(1500); await check('route', shot=vw > vh)

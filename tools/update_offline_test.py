@@ -47,14 +47,15 @@ async def main():
         ks = await pg.evaluate("caches.keys()")
         ok('the phone starts on the live version', ('masei-shell-' + v_old) in ks and 'גרסת ניסוי' in (await pg.evaluate("fetch('app.js').then(r => r.text()).then(t => (t.match(/APP_V = '([^']+)'/) || [])[1])") and 'גרסת ניסוי'), ks)
         v_app = await pg.evaluate("fetch('app.js').then(r => r.text()).then(t => (t.match(/APP_V = '([^']+)'/) || [])[1])")
-        ok('and that version is 0.9.1', v_app == '0.9.1', v_app)
+        v_old_app = (open(os.path.join(OLD, 'app.js'), encoding='utf-8').read().split("APP_V = '")[1].split("'")[0]); v_new_app = (open(os.path.join(NEW, 'app.js'), encoding='utf-8').read().split("APP_V = '")[1].split("'")[0])
+        ok('and that version is the live one, ' + v_old_app, v_app == v_old_app, v_app)
         await pg.click('#view [data-act=offline]'); await pg.wait_for_timeout(400)
         await pg.click('#view [data-pack="r5"]')
         for _ in range(160):
             await pg.wait_for_timeout(500)
             if await pg.evaluate("(() => { const k = JSON.parse(localStorage.getItem('masei.packs') || '{}'); return k.r5 && k.base ? 1 : 0; })()"): break
         kept = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys()).then(ks => ks.map(k => k.url.split('/').pop().split('?')[0]))")
-        ok('on 0.9.1 the Negev and the general map are saved, with no road network yet', sorted(kept) == ['base.pmtiles', 'r5.pmtiles'], kept)
+        ok('on the live version the Negev and the general map are saved', sorted(k for k in kept if k.endswith('.pmtiles')) == ['base.pmtiles', 'r5.pmtiles'], kept)
         await pg.click('#view .back'); await pg.wait_for_timeout(300)
         await pg.set_input_files('#gpxFile', GPX); await pg.wait_for_timeout(1500)
         mine0 = await pg.evaluate("localStorage.getItem('masei.mine')")
@@ -78,7 +79,7 @@ async def main():
         print('  taken after', t_upd, 's', flush=True)
         await wait_js(pg, 'window.__map && window.__masei && window.ROUTER', timeout=60000); await pg.wait_for_timeout(2500)
         await pg.click('#view [data-act=about]'); await pg.wait_for_timeout(500)
-        ok('the About screen says 0.10', 'גרסת ניסוי 0.10' in await txt(pg, '#view'), (await txt(pg, '#view'))[:200])
+        ok('the About screen says ' + v_new_app, ('גרסת ניסוי ' + v_new_app) in await txt(pg, '#view'), (await txt(pg, '#view'))[:200])
         await pg.evaluate("(document.querySelector('#view .back') || document.querySelector('[data-act=home]')).click()"); await pg.wait_for_timeout(400)
         ok('the terms are not asked again', await pg.evaluate("document.querySelector('#first').hidden") and await pg.evaluate("[localStorage.getItem('masei.terms'), localStorage.getItem('masei.termsAt')]") == terms0)
         m0 = json.loads(mine0)[0]; m1 = json.loads(await pg.evaluate("localStorage.getItem('masei.mine')") or '[]')
@@ -94,6 +95,12 @@ async def main():
             if 'g5.bin' in kept: break
             await pg.wait_for_timeout(500)
         ok('the road network of the region saved earlier comes down by itself, and nothing else', sorted(kept) == ['base.pmtiles', 'g5.bin', 'r5.pmtiles'], kept)
+        want = await pg.evaluate("__masei.state.manifest.graph.bands[4].bytes"); size = None
+        for _ in range(80):                              # a road network kept by the older version is of another build: with reception it is replaced by itself
+            size = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys().then(ks => { const k = ks.find(x => /g5\\.bin/.test(x.url)); return k ? c.match(k).then(r => r.blob()).then(b => b.size) : 0; }))")
+            if size == want: break
+            await pg.wait_for_timeout(500)
+        ok('the kept road network is the one of the new version', size == want, (size, want))
         ok('no errors while updating', not logs, logs[:3]); logs.clear()
         # ---- and now: no reception at all
         await ctx.set_offline(True)

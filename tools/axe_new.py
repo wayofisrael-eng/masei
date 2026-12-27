@@ -96,6 +96,40 @@ async def main():
             await pg.evaluate("document.querySelector('#view [data-act=tripopen]').click()"); await pg.wait_for_timeout(1500); await audit(f'[{theme}] the summary of a drive')
             await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(400); await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
             await pg.evaluate("document.querySelector('#view [data-act=plan]').click()"); await pg.wait_for_timeout(1200); await audit(f'[{theme}] the route planner with its switch')
+            await pg.evaluate("document.querySelector('#view [data-act=planexit]').click()"); await pg.wait_for_timeout(600)
+            await pg.evaluate("location.hash = '#r=' + __masei.link.pack('קו מפושט לבדיקה', [[34.99, 31.777], [35.0, 31.772], [35.01, 31.768], [35.02, 31.771]], '000', 0, 12)")
+            await wait_js(pg, "__masei.state.routes.some(r => r.simp)", timeout=20000); await pg.wait_for_timeout(1500); await audit(f'[{theme}] a route received in a link, as a thinned line')
+            await pg.evaluate("(document.querySelector('#view .back') || {click(){}}).click()"); await pg.wait_for_timeout(500)
+            await pg.evaluate("__masei.addr.load()"); await pg.click('#q'); await pg.fill('#q', 'הרצל 12 רחובות'); await wait_js(pg, "!!__masei.addr.houses() && [...document.querySelectorAll('#view .list .row small')].some(s => s.textContent.startsWith('כתובת'))", timeout=30000); await pg.wait_for_timeout(400)
+            await audit(f'[{theme}] search results with a street address')
+            await pg.evaluate("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1500); await audit(f'[{theme}] the card of a street address')
+            await pg.evaluate("document.querySelector('#view [data-act=fix]').click()"); await pg.wait_for_timeout(600); await audit(f'[{theme}] the "found a mistake?" form')
+            await pg.evaluate("document.querySelector('#view [data-act=fixback]').click()"); await pg.wait_for_timeout(500)
+            await pg.click('#q'); await pg.fill('#q', 'זזזקקקק 5 רחובות'); await pg.wait_for_timeout(700); await audit(f'[{theme}] an address that the map does not hold')
+            # 0.12: the weather along a route, with a forecast from a played service; and a profile drawn from model heights
+            import datetime as _dt, json as _js
+            from zoneinfo import ZoneInfo as _Z
+            _t = _dt.datetime.now(_Z('Asia/Jerusalem')).date(); _days = [(_t + _dt.timedelta(days=k)).isoformat() for k in (-1, 0, 1, 2)]
+            async def _wx(route):
+                u = route.request.url
+                if 'elevation' in u:
+                    n = len(u.split('latitude=')[1].split('&')[0].split(','))
+                    return await route.fulfill(status=200, content_type='application/json', body=_js.dumps({'elevation': [300 + (k * 37) % 140 for k in range(n)]}))
+                d = {'time': _days, 'temperature_2m_max': [18, 19, 17, 16], 'temperature_2m_min': [9, 10, 8, 7], 'precipitation_sum': [2.5, 0, 6.4, 0.1], 'precipitation_probability_max': [0, 5, 80, 10], 'wind_speed_10m_max': [20, 22, 35, 18], 'wind_gusts_10m_max': [30, 35, 62, 28]}
+                await route.fulfill(status=200, content_type='application/json', body=_js.dumps([{'daily': d}] * 3))
+            await ctx2.route('https://api.open-meteo.com/**', _wx)
+            await pg.fill('#q', ''); await pg.evaluate("(document.querySelector('#view .back') || document.querySelector('[data-act=home]') || {click(){}}).click()"); await pg.wait_for_timeout(500)
+            await pg.evaluate("location.hash = '#x'"); await pg.wait_for_timeout(300)
+            await pg.evaluate("location.hash = '#r=' + __masei.link.pack('קו מפושט לבדיקה', [[34.99, 31.777], [35.0, 31.772], [35.01, 31.768], [35.02, 31.771]], '000', 0, 12)"); await wait_js(pg, "!!document.querySelector('#wxBox [data-act=wxget]')", timeout=20000)
+            await audit(f'[{theme}] a route screen before a forecast was asked for')
+            await pg.evaluate("document.querySelector('#wxBox [data-act=wxget]').click()"); await wait_js(pg, "document.querySelectorAll('#wxBox .wxd').length === 3 && !!document.querySelector('#statBox .profile')", timeout=20000); await pg.wait_for_timeout(300)
+            await audit(f'[{theme}] a route screen with a three-day forecast and a profile from model heights')
+            await ctx2.close()
+        for theme in ('day', 'night'):
+            ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
+            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
+            await pg.goto(URL); await wait_js(pg, "!!(window.__map && window.__masei)", timeout=60000); await pg.wait_for_timeout(2500)
+            await audit(f'[{theme}] the home screen of a first visit, with the half-minute drive')
             await ctx2.close()
         print('TOTAL VIOLATIONS', total)
         await b.close()
