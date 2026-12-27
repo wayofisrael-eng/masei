@@ -3,9 +3,11 @@ Description: >-
   Masei: the one way into the account of the nonprofit. The GitHub Actions of one repository, on one branch,
   may deploy the Masei server there. No users, no passwords, no stored keys.
 Parameters:
+  # As GitHub writes it in the token: the names with their permanent numbers, so that a renamed
+  # or re-registered account or repository can never pass for this one.
   Repo:
     Type: String
-    Default: wayofisrael-eng/masei
+    Default: wayofisrael-eng@374053325/masei@1513108018
   Branch:
     Type: String
     Default: main
