@@ -41,6 +41,7 @@ async def main():
         me = await ev("JSON.parse(localStorage.getItem('masei.me'))")
         ok('answers saved', me == {'exp': 1, 'veh': 4, 'len': 45, 'likes': ['water']}, me)
         ok('goes to the routes, filtered to what suits', await title() == 'כל המסלולים' and await ev("document.querySelector('#view [data-act=rtonly]').getAttribute('aria-checked')") == 'true')
+        ok('the routes screen says the match is not a recommendation', 'זו לא המלצה' in await text() and 'לא אישור שהמסלול בטוח' in await text())
         rows = await ev("[...document.querySelectorAll('#view .list .row')].map(b => b.innerText.replace(/\\n+/g, ' | '))")
         ok('every listed route either suits or is "not known", and says which', len(rows) > 3 and all(('מתאים למה שסימנתם' in r) != ('לא ידוע' in r) for r in rows), f'{len(rows)} rows; first: {rows[0] if rows else ""}')
         ok('routes that suit come before the unknown ones', [('מתאים למה שסימנתם' in r) for r in rows] == sorted([('מתאים למה שסימנתם' in r) for r in rows], reverse=True), sum(1 for r in rows if 'מתאים למה' in r))
@@ -67,7 +68,6 @@ async def main():
         ok('a catalogue road opens as a route', await title() == first and 'מהמפה הפתוחה' in v and 'מה במסלול' in v, first)
         ok('it is studied like any route', await ev("(() => { const r = __masei.state.routes.find(x => x.id === __masei.state.sel); return !!(r && r.zones && r.gr && r.cat); })()"))
         ok('its screen says how it fits what was marked', await ev("!!document.querySelector('#view .fit')"), await ev("(document.querySelector('#view .fit') || {innerText: ''}).innerText"))
-        ok('the routes screen says the match is not a recommendation', True)
         ok('the line is on the map', await ev("__map.getSource('routes')._data.features.some(f => f.properties.id === __masei.state.sel)"))
         await pg.click('#view .back'); await pg.wait_for_timeout(500)
 
