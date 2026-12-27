@@ -88,6 +88,7 @@
     gaps: fc(state.routes.flatMap(r => r.gaps.map(g => ({ type: 'Feature', properties: { id: r.id }, geometry: { type: 'LineString', coordinates: g } })))),
     reports: fc(state.reports.map(x => ({ type: 'Feature', properties: { kind: x.kind }, geometry: { type: 'Point', coordinates: x.p } }))),
     km: kmData(state.routes.find(r => r.id === state.sel)),
+    grade: gradeData(state.routes.find(r => r.id === state.sel)),
     opts: state.opts,
     rec: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: state.rec && state.rec.pts.length > 1 ? state.rec.pts.map(q => [q[0], q[1]]) : [] } },
     far: state.far
@@ -105,7 +106,8 @@
     LS.set('masei.mine', mine);
     return (LS.get('masei.mine', []) || []).length === mine.length;      // false when the device refused to keep it
   }
-  function addMine(r, pts, rec) { r.mine = true; r.rec = !!rec; r.imported = !rec; r.src = pts; state.routes.unshift(r); return saveMine(); }
+  let booted = false;                                // set once the map and the data are up: only then can a new route be studied on the spot
+  function addMine(r, pts, rec) { r.mine = true; r.rec = !!rec; r.imported = !rec; r.src = pts; state.routes.unshift(r); if (booted) { study(r); if (!IDX) ensureIdx().then(() => { enrichMine(r); if (!state.nav && !state.rec && cur !== home && /openRoute/.test(String(cur))) cur(); }); } return saveMine(); }
   for (const m of (LS.get('masei.mine', []) || []).slice().reverse()) {
     try { if (m && m.pts && m.pts.length > 1) { const r = makeRoute(m.id, m.name, m.pts); r.mine = true; r.rec = !!m.rec; r.imported = !m.rec; r.src = m.pts; state.routes.unshift(r); } } catch (e) { /* a saved route that no longer reads is skipped */ }
   }
@@ -169,13 +171,14 @@
   let map;
   try { map = new maplibregl.Map({ container: 'map', style: style(), center: [35.0, 31.2], zoom: 6.8, minZoom: 5, maxZoom: 18, maxBounds: [[31.5, 28.6], [38.2, 34.4]], attributionControl: false, maxPitch: 70, locale: { 'ScaleControl.Kilometers': 'ק"מ', 'ScaleControl.Meters': "מ'" } }); }
   catch (e) {                                           // no WebGL: an old device, or a browser that has it switched off
+    try { console.error('MAPERR map did not open:', e && e.message); } catch (x) { /* nothing */ }
     for (const q of ['#first', '#fabs', '#status', '.search', '#btnTheme']) { const el = $(q); if (el) el.style.display = 'none'; }
     $('#sheet').className = 'full';
     $('#view').innerHTML = '<h2>המפה לא נפתחה</h2><p class="lead2">הדפדפן הזה לא מאפשר להציג מפה (חסר בו WebGL). אפשר לפתוח את מסעי בדפדפן אחר, או לעדכן את הדפדפן.</p><p class="note">נתקעתם בשטח? כותבים "חילוץ" ללירי, הבוט של העמותה בוואטסאפ. פצועים או סכנה מיידית: 100, 101 או 102.</p><a class="cta" target="_blank" rel="noopener" href="https://wa.me/' + LIRI + '?text=' + encodeURIComponent('חילוץ') + '">וואטסאפ מול לירי</a>';
     return;
   }
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: 'metric' }), 'top-right');
-  window.__map = map;
+  window.__map = map; window.__masei = { state };   // for the test scripts
   let offNote = 0;
   map.on('error', e => {
     const msg = String((e.error && e.error.message) || e);
@@ -246,14 +249,15 @@
     for (const l of ['rt-idle-case', 'rt-idle', 'rt-idle-gap']) if (map.getLayer(l)) map.setFilter(l, no);
     for (const l of ['rt-sel-case', 'rt-sel', 'rt-sel-gap']) if (map.getLayer(l)) map.setFilter(l, yes);
     pins.forEach(p => p.remove()); pins = [];
-    const r = state.routes.find(x => x.id === id), ks = map.getSource('km');
+    const r = state.routes.find(x => x.id === id), ks = map.getSource('km'), gs = map.getSource('grade');
     if (ks) ks.setData(kmData(r));
+    if (gs) gs.setData(gradeData(r));
     if (!r) return;
     for (const [p, cls] of [[r.flat[0], 'pin'], [r.flat[r.flat.length - 1], 'pin end']]) {
       const d = document.createElement('div'); d.className = cls; pins.push(mark(d, p, cls === 'pin' ? 'תחילת המסלול' : 'סוף המסלול'));
     }
   }
-  function refreshData() { const d = mapData(); for (const k of ['routes', 'gaps', 'reports', 'km', 'rec']) { const s = map.getSource(k); if (s) s.setData(d[k]); } }
+  function refreshData() { const d = mapData(); for (const k of ['routes', 'gaps', 'reports', 'km', 'grade', 'rec']) { const s = map.getSource(k); if (s) s.setData(d[k]); } }
 
   // ---------- UI ----------
   const sheet = $('#sheet'), view = $('#view');
@@ -273,13 +277,14 @@
     view.innerHTML = `<div class="hello"><img src="${emblem()}" alt=""><div><h2>${s.greet}</h2><p class="sub">${s.heb} · ${s.now.toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}${s.par ? ' · פרשת ' + s.par : ''}</p></div></div>
       <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
       <p class="skyline">${s.moon}. השעות לפי האזור שבמרכז המפה.</p>${tour}
-      <div class="actions"><button class="act" data-act="import">${I.imp}<span>ייבוא GPX</span></button><button class="act" data-act="record">${I.rec}<span>הקלטה</span></button>
+      <div class="actions"><button class="act" data-act="record">${I.rec}<span>הקלטת מסלול</span></button><button class="act" data-act="import">${I.imp}<span>מסלול מקובץ</span></button>
       <button class="act" data-act="report">${I.rep}<span>דיווח</span></button><button class="act sos" data-act="rescue">${I.sos}<span>חילוץ</span></button></div>
       <h3>המסלולים${state.routes.length ? ` <small>${plural(state.routes.length, 'מסלול אחד', 'מסלולים')} · ${Math.round(total)} ק"מ</small>` : ''}</h3>
-      ${state.routes.length ? '' : '<p class="note">עוד אין כאן מסלולים. מייבאים קובץ GPX, או מקליטים נסיעה, והמסלול נשמר במכשיר.</p>'}
+      ${state.routes.length ? '' : '<p class="note"><b>עוד אין כאן מסלולים משלכם.</b> "הקלטת מסלול" שומרת את הדרך שאתם נוסעים בה. "מסלול מקובץ" מוסיף מסלול מקובץ GPX שקיבלתם. שניהם נשמרים במכשיר, עם בדיקה של שטחי אש, שמורות ודירוג הדרכים.</p>'}
+      <ul class="list">${know('climbs', 'hill', 'מעלות וצירים', 'דרכי עפר עם שם, והדירוג שלהן במפה')}</ul>
       <ul class="list">${state.routes.map(r => `<li><button class="row${r.id === state.sel ? ' sel' : ''}" data-route="${esc(r.id)}"><span class="dot"></span><span><b>${esc(r.name)}</b>
       <small>${fmtKm(r.km)} ק"מ · ${r.near ? nearTxt(r.near) : 'עלייה ' + r.asc + " מ'"} · ${r.rec ? 'הקלטה שלי' : r.imported ? 'יובא מקובץ' : r.planned ? 'מתוכנן' : 'הקלטה'}</small>
-      ${r.zones && (r.zones.mil >= 1 || r.zones.res >= 1) ? `<span class="bds">${r.zones.mil >= 1 ? '<i class="bd mil">שטח צבאי</i>' : ''}${r.zones.res >= 1 ? '<i class="bd res">שמורה</i>' : ''}</span>` : ''}</span><span class="chev">‹</span></button></li>`).join('')}</ul>
+      ${(r.zones && (r.zones.mil >= 1 || r.zones.res >= 1)) || (r.gr && r.gr.max >= 3) ? `<span class="bds">${r.gr && r.gr.max >= 3 ? `<i class="bd g${r.gr.max}">עד דירוג ${r.gr.max}</i>` : ''}${r.zones && r.zones.mil >= 1 ? '<i class="bd mil">שטח צבאי</i>' : ''}${r.zones && r.zones.res >= 1 ? '<i class="bd res">שמורה</i>' : ''}</span>` : ''}</span><span class="chev">‹</span></button></li>`).join('')}</ul>
       <h3>המפה והשטח</h3><ul class="list">${know('settings', 'layers', 'הגדרות מפה', 'רקע בהיר או כהה, ומה רואים במפה') + (FRAMED ? '' : know('offline', 'down', 'מפות בלי קליטה', 'מורידים לפני שיוצאים, ונוסעים בלי רשת')) +
         know('legend', 'legend', 'מקרא המפה', 'מה כל קו, צבע וסימן אומרים') + know('guide', 'check', 'לפני שיוצאים', 'רשימה קצרה: מסמנים ויוצאים') + know('prayer', 'book', 'תפילת הדרך', 'שלושה נוסחים, גם בלי קליטה') +
         know('howto', 'point', 'איך משתמשים במסעי', 'כמה שורות, וזה הכול') + know('about', 'info', 'על מסעי', 'מה יש, ומה עוד בדרך')}</ul>
@@ -293,8 +298,9 @@
     const W = 300, H = 70, max = pr[pr.length - 1][0] || 1, lo = Math.min(...pr.map(p => p[1])), hi = Math.max(...pr.map(p => p[1])), span = (hi - lo) || 1;
     const pts = pr.map(p => [(p[0] / max * W).toFixed(1), (H - 4 - (p[1] - lo) / span * (H - 10)).toFixed(1)]);
     const line = 'M' + pts.map(p => p.join(',')).join('L');
-    return `<svg class="profile" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="פרופיל גובה לאורך המסלול"><path class="a" d="${line}L${W},${H}L0,${H}Z"/><path class="l" d="${line}"/></svg>
-      <div class="profends"><span>התחלה</span><span>סוף</span></div><p id="profOut">גוררים אצבע על הפרופיל, ורואים את הנקודה על המפה.</p>`;
+    const P = MASEI_PAL[state.theme], strip = !r.gr ? '' : r.gr.runs.filter(x => x[2] >= 3).map(x => `<rect x="${(x[0] / 1000 / max * W).toFixed(1)}" y="${H - 4}" width="${Math.max(1.5, (x[1] - x[0]) / 1000 / max * W).toFixed(1)}" height="4" fill="${P['g' + x[2]]}"/>`).join('');
+    return `<svg class="profile" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="פרופיל גובה לאורך המסלול"><path class="a" d="${line}L${W},${H}L0,${H}Z"/><path class="l" d="${line}"/>${strip}</svg>
+      <div class="profends"><span>התחלה</span><span>סוף</span></div><p id="profOut">גוררים אצבע על הפרופיל, ורואים את הנקודה על המפה.${strip ? ' הפס הצבעוני שלמטה: דרך בדירוג 3 עד 5.' : ''}</p>`;
   }
   function openRoute(id, still) {
     const r = state.routes.find(x => x.id === id); if (!r) return;
@@ -487,6 +493,22 @@
     for (const e of IDX.e) if (set.has(e[1])) out.push({ name: e[0], kind: K[e[1]], p: [e[2], e[3]], x: e[4], d: hav(from, [e[2], e[3]]) / 1000 });
     return out.sort((a, b) => a.d - b.d).slice(0, n);
   }
+  // Named dirt roads from the map: climbs ("מעלה"), axes ("ציר") and other tracks with a name. The grade is the hardest one the map gives the road.
+  function climbsView() {
+    cur = climbsView;
+    const head = backTo() + '<h2>מעלות וצירים</h2>';
+    if (!IDX || !TER) { view.innerHTML = head + '<p class="sub">טוען…</p>'; snap(wide() ? 'half' : 'full'); return Promise.all([ensureIdx(), ensureTerrain()]).then(() => { if (cur === climbsView) (IDX ? climbsView() : (view.innerHTML = head + '<p class="note">רשימת המקומות לא נטענה.</p>')); }); }
+    if (TER && !TER.gradeOf) { TER.gradeOf = new Map(); for (const t of TER.tracks) if (t.name && (TER.gradeOf.get(t.name) || 0) < t.g) TER.gradeOf.set(t.name, t.g); }
+    const c = map.getCenter().toArray(), g = n => (TER && TER.gradeOf.get(n)) || 0;
+    const all = nearest(['track'], c, 4000).filter(x => x.name).map(x => ({ ...x, g: g(x.name) }));
+    const hard = state.climbHard, list = all.filter(x => hard ? x.g >= 4 : true).slice(0, 40);
+    results = list.map(x => ({ name: x.name, kind: 'track', p: x.p, x: x.x }));
+    view.innerHTML = head + `<p class="sub">דרכי עפר עם שם, מהמפה הפתוחה. הקרובות למרכז המפה מופיעות ראשונות. הדירוג הוא של מתנדבי המפה, ואף אחד לא בדק אותו.</p>
+      <div class="seg" role="radiogroup" aria-label="סינון"><button role="radio" aria-checked="${!hard}" class="${hard ? '' : 'on'}" data-act="climbsall">הכול</button><button role="radio" aria-checked="${!!hard}" class="${hard ? 'on' : ''}" data-act="climbshard">רק דירוג 4 ו-5</button></div>
+      ${list.length ? `<ul class="list">${list.map((x, i) => `<li><button class="row" data-go="${i}">${kindIcon('track')}<span><b>${esc(x.name)}</b><small>${fmtD(x.d)} ממרכז המפה${x.x ? ' · כ-' + fmtD(x.x) : ''}</small>
+        ${x.g ? `<span class="bds"><i class="bd ${x.g >= 3 ? 'g' + x.g : ''}">דירוג ${x.g}</i></span>` : ''}</span><span class="chev">‹</span></button></li>`).join('')}</ul>` : '<p class="note">לא נמצאו דרכים כאלה.</p>'}`;
+    snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
+  }
   const qEl = $('#q');
   function searchView(list, title, cat) {
     cur = () => searchView(list, title, cat); results = list || [];
@@ -508,7 +530,7 @@
     if (!r) return; qEl.blur(); document.body.classList.remove('searching');
     if (r.kind === 'route') return openRoute(r.id);
     const rec = LS.get('masei.recent', []).filter(x => !(x.name === r.name && x.kind === r.kind)); rec.unshift({ name: r.name, kind: r.kind, p: r.p, x: r.x }); LS.set('masei.recent', rec.slice(0, 6));
-    openPlace({ name: r.name, kind: r.kind, p: r.p, x: r.x, from: 'results' });
+    openPlace({ name: r.name, kind: r.kind, p: r.p, x: r.x, from: cur === climbsView ? 'climbs' : 'results' });
   }
   qEl.addEventListener('focus', () => { if (state.nav) return qEl.blur(); document.body.classList.add('searching'); runSearch(); ensureIdx().then(() => { if (document.activeElement === qEl && qEl.value.trim()) runSearch(); }); });
   qEl.addEventListener('input', runSearch);
@@ -518,6 +540,126 @@
   // ---------- a place: grid reference, sharing, what is near ----------
   let spot = null, nearList = [];
   function setSpot(p) { if (spot) spot.remove(); spot = null; state.place = p ? state.place : null; if (!p) return; const d = document.createElement('div'); d.className = 'spot'; spot = mark(d, p, 'הנקודה שנבחרה'); }
+  // ---------- what the map knows along a route, worked out on the device ----------
+  // terrain.json holds the military areas, reserves and Areas A/B as rings, the dirt roads that the map grades, and the fords and gates.
+  // So a route that was imported or recorded gets the same checks as a prepared one, also with no reception.
+  let TER = null, terP = null;
+  const ensureTerrain = () => terP || (terP = getJSON(BASE + 'terrain.json').then(j => { try { TER = j && j.zones ? prepTerrain(j) : null; } catch (e) { TER = null; } return TER; }));
+  function prepTerrain(j) {
+    const dec = a => { const o = new Float64Array(a.length); let x = 0, y = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; o[i] = x / 1e5; o[i + 1] = y / 1e5; } return o; };
+    const zones = j.zones.map(z => {
+      const rings = z.p.map(dec); let w = 180, so = 90, e = -180, n = -90;
+      for (const r of rings) for (let i = 0; i < r.length; i += 2) { if (r[i] < w) w = r[i]; if (r[i] > e) e = r[i]; if (r[i + 1] < so) so = r[i + 1]; if (r[i + 1] > n) n = r[i + 1]; }
+      return { t: z.t, name: z.n || '', rings, w, s: so, e, n };
+    });
+    const CELL = 0.002, tracks = j.tracks.map(t => ({ g: t[0], name: t[1] >= 0 ? j.names[t[1]] : '', c: dec(t[2]) })), grid = new Map();
+    tracks.forEach((t, ti) => { const c = t.c;
+      for (let i = 0; i + 3 < c.length; i += 2) {
+        const x0 = Math.floor(Math.min(c[i], c[i + 2]) / CELL), x1 = Math.floor(Math.max(c[i], c[i + 2]) / CELL), y0 = Math.floor(Math.min(c[i + 1], c[i + 3]) / CELL), y1 = Math.floor(Math.max(c[i + 1], c[i + 3]) / CELL);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x * 65536 + y; let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(ti, i); }
+      } });
+    const pgrid = a => { const c = dec(a), g = new Map(); for (let i = 0; i < c.length; i += 2) { const k = Math.floor(c[i] / CELL) * 65536 + Math.floor(c[i + 1] / CELL); let l = g.get(k); if (!l) g.set(k, l = []); l.push(c[i], c[i + 1]); } return g; };
+    return { zones, tracks, grid, CELL, fords: pgrid(j.fords), gates: pgrid(j.gates) };
+  }
+  function inRings(rings, x, y) {                    // even-odd over all the rings, so holes and several parts need no special care
+    let inside = false;
+    for (const r of rings) for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) {
+      const yi = r[i + 1], yj = r[j + 1];
+      if ((yi > y) !== (yj > y) && x < (r[j] - r[i]) * (y - yi) / (yj - yi) + r[i]) inside = !inside;
+    }
+    return inside;
+  }
+  const zonesAt = p => !TER ? null : TER.zones.filter(z => p[0] >= z.w && p[0] <= z.e && p[1] >= z.s && p[1] <= z.n && inRings(z.rings, p[0], p[1]));
+  const STEP_M = 25, NEAR_ROAD = 30;                 // a route is tested every 25 m; a graded road counts when it runs within 30 m, the same way
+  function analyse(r) {
+    if (!TER || r.an === TER) return r;
+    const lat0 = (r.bbox[0][1] + r.bbox[1][1]) / 2, KX = 111320 * Math.cos(rad(lat0)), KY = 110574, CELL = TER.CELL;
+    const [[bw, bs], [be, bn]] = r.bbox, zs = TER.zones.filter(z => z.e >= bw && z.w <= be && z.n >= bs && z.s <= bn);
+    const zm = { mil: 0, res: 0, A: 0, B: 0 }, byName = new Map(), raw = [], seenF = new Set(), seenG = new Set();
+    const near = (grid, x, y, lim, seen) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+      for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) { const l = grid.get(gx * 65536 + gy); if (!l) continue;
+        for (let q = 0; q < l.length; q += 2) if (Math.hypot((l[q] - x) * KX, (l[q + 1] - y) * KY) < lim) seen.add(l[q] + ',' + l[q + 1]); } };
+    let run = null;
+    for (let i = 1; i < r.flat.length; i++) {
+      if (r.gapSeg[i - 1]) { run = null; continue; }           // a straight line where the file has no points is not a road: nothing is checked on it
+      const a = r.flat[i - 1], b = r.flat[i], len = r.cum[i] - r.cum[i - 1]; if (!(len > 0)) continue;
+      const n = Math.max(1, Math.ceil(len / STEP_M)), piece = len / n, dir = bearing(a, b);
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, at = r.cum[i - 1] + len * f;
+        const hit = {}, named = new Set();
+        for (const z of zs) {
+          if (x < z.w || x > z.e || y < z.s || y > z.n || (hit[z.t] && (!z.name || named.has(z.name))) || !inRings(z.rings, x, y)) continue;
+          if (!hit[z.t]) { hit[z.t] = 1; zm[z.t] += piece; }
+          if (z.name && !named.has(z.name)) { named.add(z.name); const key = z.t + '|' + z.name; byName.set(key, (byName.get(key) || 0) + piece); }
+        }
+        near(TER.fords, x, y, 40, seenF); near(TER.gates, x, y, 30, seenG);
+        let best = null, bd = NEAR_ROAD; const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+        for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gy = cy - 1; gy <= cy + 1; gy++) {
+          const cell = TER.grid.get(gx * 65536 + gy); if (!cell) continue;
+          for (let q = 0; q < cell.length; q += 2) {
+            const t = TER.tracks[cell[q]], c = t.c, j = cell[q + 1];
+            const ax = (c[j] - x) * KX, ay = (c[j + 1] - y) * KY, dx = (c[j + 2] - c[j]) * KX, dy = (c[j + 3] - c[j + 1]) * KY, L = dx * dx + dy * dy;
+            const u = L ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0, d = Math.hypot(ax + dx * u, ay + dy * u);
+            if (d >= bd) continue;
+            let da = Math.abs(angDiff(dir, (deg(Math.atan2(dx, dy)) + 360) % 360)); if (da > 90) da = 180 - da;
+            if (da > 40) continue;                              // a road that only crosses the route is not the road under it
+            bd = d; best = t;
+          }
+        }
+        const g = best ? best.g : 0;
+        if (run && run.g === g && at - run.to < piece + 1) { run.to = at + piece / 2; if (best && best.name && !run.name) run.name = best.name; }
+        else raw.push(run = { from: at - piece / 2, to: at + piece / 2, g, name: best ? best.name : '' });
+      }
+    }
+    // tidy the runs: a short break inside one grade is closed, and a graded stretch of under 60 m is dropped as a chance touch
+    let runs = raw.filter(x => x.g).map(x => ({ ...x }));
+    for (let i = 1; i < runs.length; i++) { const p = runs[i - 1], q = runs[i]; if (p.g === q.g && q.from - p.to < 80) { p.to = q.to; p.name = p.name || q.name; runs.splice(i--, 1); } }
+    runs = runs.filter(x => x.to - x.from >= 60);
+    const gkm = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; for (const x of runs) gkm[x.g] += (x.to - x.from) / 1000;
+    const k1 = v => +(v / 1000).toFixed(1);
+    const top = t => [...byName].filter(([k]) => k.startsWith(t + '|')).map(([k, v]) => [k.slice(t.length + 1), k1(v)]).filter(x => x[1] >= 0.05).sort((p, q) => q[1] - p[1]).slice(0, 4);
+    const zones = { mil: k1(zm.mil), milNames: [], res: k1(zm.res), resNames: top('res'), A: k1(zm.A), B: k1(zm.B) };
+    r.dev = { zones, fords: seenF.size, gates: seenG.size };               // what the device worked out (a prepared route keeps its build-time figures)
+    if (!r.zones || r.mine) { r.zones = zones; r.fords = seenF.size; r.gates = seenG.size; }
+    const solid = r.cum[r.cum.length - 1] / 1000 - (r.gapKm || 0), graded = gkm[1] + gkm[2] + gkm[3] + gkm[4] + gkm[5];
+    r.gr = { runs: runs.map(x => [x.from, x.to, x.g, x.name]), km: gkm, graded: +graded.toFixed(1), solid: +solid.toFixed(1), max: runs.reduce((m, x) => Math.max(m, x.g), 0) };
+    r.an = TER; return r;
+  }
+  // The places, the fuel and the points along the way come from the search index, which is on the device too.
+  const ALONG_W = { spring: 0, waterfall: 0, well: 1, water: 1, camp: 2, hut: 2, view: 3, pass: 3, cave: 4, fort: 5, ruins: 5, tomb: 6, memorial: 6, peak: 7, picnic: 8 };
+  function enrichMine(r) {
+    if (!IDX || !r.mine || r.idx === IDX) return r;
+    const K = IDX.k, E = IDX.e, s = r.flat[0], e = r.flat[r.flat.length - 1], [[bw, bs], [be, bn]] = r.bbox, m = 0.004;
+    const place = pt => { let best = null, bd = Infinity; for (const x of E) { const k = K[x[1]]; if (k !== 'city' && k !== 'town' && k !== 'village') continue; const d = hav(pt, [x[2], x[3]]) / (k === 'village' ? 1 : 1.6); if (d < bd) { bd = d; best = x; } } return best ? [best[0], +(hav(pt, [best[2], best[3]]) / 1000).toFixed(1)] : null; };
+    const fuel = pt => { let best = null, bd = Infinity; for (const x of E) { if (K[x[1]] !== 'fuel') continue; const d = hav(pt, [x[2], x[3]]); if (d < bd) { bd = d; best = x; } } return best ? [best[0] || '', +(bd / 1000).toFixed(1), best[2], best[3]] : null; };
+    r.near = place(s); r.nearEnd = place(e);
+    const fs = fuel(s), fe = fuel(e); r.fuel = fs && fe ? { s: fs, e: fe } : null;
+    const along = [], names = new Set();
+    for (const x of E) {
+      const k = K[x[1]]; if (!(k in ALONG_W) || !x[0] || !/[א-ת]/.test(x[0]) || x[2] < bw - m || x[2] > be + m || x[3] < bs - m || x[3] > bn + m || names.has(x[0])) continue;
+      const pr = project(r, [x[2], x[3]]); if (pr.d >= 250 || r.gapSeg[pr.i]) continue;
+      names.add(x[0]); along.push([+(pr.s / 1000).toFixed(1), k, x[0], x[2], x[3], ALONG_W[k]]);
+    }
+    along.sort((p, q) => p[5] - q[5] || p[0] - q[0]);
+    r.along = along.slice(0, 14).sort((p, q) => p[0] - q[0]).map(x => x.slice(0, 5));
+    r.idx = IDX; return r;
+  }
+  function sliceRoute(r, from, to) {                 // the route's own line between two distances along it, in metres
+    const out = [pointAt(r, from).p];
+    for (let i = 0; i < r.flat.length; i++) if (r.cum[i] > from && r.cum[i] < to) out.push(r.flat[i]);
+    out.push(pointAt(r, to).p); return out;
+  }
+  function gradeData(r) {                            // a function declaration on purpose: the first map style asks for it before this line runs
+    return { type: 'FeatureCollection', features: !r || !r.gr ? [] : r.gr.runs.filter(x => x[2] >= 3).map(x => ({ type: 'Feature', properties: { g: x[2] }, geometry: { type: 'LineString', coordinates: sliceRoute(r, x[0], x[1]) } })) };
+  }
+  // Everything is worked out again when the data arrives, and for one route when it is added.
+  function study(r) { try { analyse(r); enrichMine(r); } catch (e) { /* a route that cannot be studied is still a route */ } return r; }
+  function studyAll() {
+    state.routes.forEach(study);
+    const gs = map.getSource('grade'); if (gs) gs.setData(gradeData(state.routes.find(x => x.id === state.sel)));
+    if (!state.nav && !state.rec && (cur === home || /openRoute/.test(String(cur)))) cur();
+  }
+
   function distToRoute(r, p) {                       // metres; flat-earth maths is fine at this scale
     const kx = Math.cos(rad(p[1])) * 111320, ky = 110540; let best = Infinity;
     for (let i = 1; i < r.flat.length; i++) {
@@ -572,7 +714,7 @@
     const chips = [pl.kind === 'grid' ? 'לפי מה שהקלדתם' : pl.name && pl.kind !== 'fuel' ? KHE[pl.kind] : '', ICON[pl.kind] && pl.x ? `גובה ${Math.round(pl.x)} מ'` : '', { lake: 1, reserve: 1, military: 1, forest: 1 }[pl.kind] && pl.x >= 1 ? `כ-${Math.round(pl.x)} קמ"ר על המפה` : ''].filter(Boolean);
     const near = state.routes.map(r => [r, distToRoute(r, pl.p)]).filter(x => x[1] < 2500).sort((a, b) => a[1] - b[1]).slice(0, 4);
     const tip = TIP[pl.kind] || ((pl.kind === 'wadi' || pl.kind === 'river') && winter() ? 'חורף: לפני שנכנסים לנחל בודקים תחזית והתרעות שיטפונות.' : '');
-    view.innerHTML = `<button class="back" data-act="${pl.from}">› ${pl.from === 'route' ? 'חזרה למסלול' : pl.from === 'results' ? 'חזרה לתוצאות' : 'חזרה'}</button><h2>${esc(title)}</h2>
+    view.innerHTML = `<button class="back" data-act="${pl.from}">› ${pl.from === 'route' ? 'חזרה למסלול' : pl.from === 'results' ? 'חזרה לתוצאות' : pl.from === 'climbs' ? 'חזרה לרשימה' : 'חזרה'}</button><h2>${esc(title)}</h2>
       <div class="chips">${chips.map(c => `<span class="chip">${c}</span>`).join('')}<span id="zoneBox"></span></div>
       <div class="grid"><small>נקודת ציון · רשת ישראל החדשה</small><div class="num" dir="ltr">${E} / ${N}</div><small dir="ltr">${lat}, ${lon}</small></div>
       <div class="two"><button class="btn2" data-act="copy">העתקת הנ"צ</button><button class="btn2" data-act="share">שיתוף הנקודה</button></div>
@@ -641,9 +783,16 @@
       for (const k of ['A', 'B']) if (z[k] >= 0.1) li.push(['mil', `<b>${fmtKm(z[k])} ק"מ בשטח ${k}</b> לפי המפה.`]);
       if (r.fords || r.gates) li.push(['ford', 'על המפה, לאורך המסלול: ' + [r.fords ? plural(r.fords, 'מעבר מים אחד', 'מעברי מים') : '', r.gates ? plural(r.gates, 'שער אחד', 'שערים') : ''].filter(Boolean).join(' ו-') + '.']);
     }
+    if (r.gr) {
+      const g = r.gr, nm = k => { const ns = [...new Set(g.runs.filter(x => x[2] === k && x[3]).map(x => esc(x[3])))].slice(0, 3); return ns.length ? ' (' + ns.join(', ') + ')' : ''; };
+      const hard = [5, 4, 3].filter(k => g.km[k] >= 0.1).map(k => `<b>${fmtKm(g.km[k])} ק"מ בדירוג ${k}</b>${nm(k)}`), easy = g.km[1] + g.km[2], rest = Math.max(0, g.solid - g.graded);
+      if (g.graded >= 0.1) li.push(['grade g' + g.max, 'דירוג הדרכים, לפי המפה: ' + (hard.length ? hard.join(', ') + '. ' + `<span class="req">דירוג ${g.max}: ${GRADE[g.max]}.</span> ` : '') + (easy >= 0.1 ? `${fmtKm(easy)} ק"מ בדרך עפר טובה (דירוג 1–2). ` : '') +
+        (rest >= 0.5 ? `ל-${fmtKm(rest)} ק"מ מהמסלול אין דירוג במפה, וזה לא אומר שהם קלים.` : '')]);
+      else li.push(['grade', 'למפה אין דירוג לדרכים שבמסלול הזה. זה לא אומר שהמסלול קל.']);
+    }
     if (r.gapKm > 0) li.push(['gap', `<b>${r.gapKm} ק"מ בקווים ישרים.</b> בקובץ חסרות נקודות ב-${r.nGaps} קטעים, והם מסומנים במקווקו. אלה לא דרכים, והבדיקה כאן לא כוללת אותם.`]);
     let h = `<h3>מה במסלול</h3><ul class="facts">${li.map(x => `<li class="f-${x[0]}">${x[1]}</li>`).join('')}</ul>
-      <p class="sub" style="margin-top:8px">${z ? 'המפה לא מכירה כל שטח אש וכל שמורה. מה שלא מופיע כאן אינו אישור לנסוע.' : 'למסלול שיובא או הוקלט אין כאן בדיקה של שטחים צבאיים ושמורות. בודקים על המפה, ומול הגורמים הרשמיים.'}</p>`;
+      <p class="sub" style="margin-top:8px">${z ? 'המפה לא מכירה כל שטח אש וכל שמורה, והדירוג שבה חלקי. מה שלא מופיע כאן אינו אישור לנסוע.' : 'הבדיקה של שטחים צבאיים, שמורות ודירוג הדרכים עוד לא נטענה. בודקים על המפה, ומול הגורמים הרשמיים.'}</p>`;
     if (r.along && r.along.length) h += `<h3>לאורך הדרך <small>לפי הקילומטר במסלול</small></h3><ul class="list">${r.along.map((a, i) => `<li><button class="row" data-poi="${i}"><span class="km">${fmtKm(a[0])}</span>${kindIcon(a[1])}<span><b>${esc(a[2])}</b><small>${KHE[a[1]]}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
     if (r.fuel) h += `<h3>דלק</h3><ul class="list">${[['s', 'מנקודת ההתחלה'], ['e', 'מנקודת הסיום']].map(([k, t]) => `<li><button class="row" data-fuel="${k}">${kindIcon('fuel')}<span><b>${esc(fuelName(r.fuel[k]))}</b><small>${fmtD(r.fuel[k][1])} בקו אווירי ${t}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
     return h;
@@ -677,6 +826,7 @@
       <h3>מה רואים במפה</h3>
       ${OPTS.map(o => `<button class="sw" role="switch" aria-checked="${!!state.opts[o[0]]}" data-opt="${o[0]}"><span><b>${o[1]}</b>${o[2] ? `<small>${o[2]}</small>` : ''}</span><i></i></button>`).join('')}
       <p class="note">דרכי העפר לרכב מוצגות תמיד. מכאן קובעים מה עוד רואים סביבן.</p>
+      ${FRAMED ? '' : `<h3>בזמן ניווט</h3><button class="sw" role="switch" aria-checked="${!!heVoice && voiceOn()}" data-opt="voice"${heVoice ? '' : ' disabled'}><span><b>הנחיות בקול</b><small>${heVoice ? 'הקול המובנה של הטלפון: פניות, ירידה מהמסלול ודרך קשה לפניכם' : 'במכשיר הזה לא מותקן קול בעברית'}</small></span><i></i></button>`}
       <div class="two"><button class="btn2" data-act="optreset">ברירת המחדל</button><button class="btn2" data-act="legend">מקרא המפה</button></div>`;
     snap(wide() ? 'half' : 'full');
   }
@@ -690,7 +840,7 @@
     const hat = `<svg class="sw" viewBox="0 0 60 16"><defs><clipPath id="hc"><rect x="3" y="2" width="54" height="12" rx="3"/></clipPath></defs><g clip-path="url(#hc)" stroke="${P.mil}" stroke-opacity=".6" stroke-width="1.3">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<path d="M${i * 9 - 6} 16L${i * 9 + 10} 0"/>`).join('')}</g><rect x="3" y="2" width="54" height="12" rx="3" fill="none" stroke="${P.mil}" stroke-opacity=".75" stroke-dasharray="3 3"/></svg>`;
     const sec = (t, rows) => `<h3>${t}</h3>${rows.map(r => `<div class="lg">${r[0]}<span>${r[1]}</span></div>`).join('')}`;
     view.innerHTML = backTo() + `<h2>מקרא המפה</h2><p class="sub">המפה רגועה בכוונה. הדבר היחיד בזהב הוא המסלול שבחרתם.</p>` +
-      sec('המסלולים', [[ln(P.gold, 4.5), 'המסלול שבחרתם'], [km, 'כמה קילומטרים עברתם מתחילת המסלול'], [ln(P.gold, 3, '1 6'), 'קטע שחסר בקובץ: קו ישר, לא דרך'], [ln(P.idle, 2), 'שאר המסלולים']]) +
+      sec('המסלולים', [[ln(P.gold, 4.5), 'המסלול שבחרתם'], [km, 'כמה קילומטרים עברתם מתחילת המסלול'], [`<svg class="sw" viewBox="0 0 60 16"><path d="M4 8H56" stroke="${P.gold}" stroke-width="6" stroke-linecap="round"/><path d="M6 8H54" stroke="${P.g5}" stroke-width="2.4" stroke-linecap="round"/></svg>`, 'צבע בתוך הקו הזהוב: המסלול עובר שם בדרך שהמפה מדרגת 3, 4 או 5'], [ln(P.gold, 3, '1 6'), 'קטע שחסר בקובץ: קו ישר, לא דרך'], [ln(P.idle, 2), 'שאר המסלולים']]) +
       sec('דרכי עפר לרכב', [[ln(P.track, 2.6), 'דירוג 1–2: דרך עפר טובה, לכל רכב'], [ln(P.track, 2.4, '9 4'), 'דרך עפר שהמפה לא מדרגת'], [ln(P.g3, 3, '9 3'), 'דירוג 3: לרכב עם הנעה כפולה'],
         [ln(P.g4, 3.6, '7 2.5'), 'דירוג 4: מרווח גחון גבוה או הילוך כוח'], [ln(P.g5, 4, '4 2.4'), 'דירוג 5: נעילות ומרווח גחון גבוה']]) +
       `<p class="note">הדירוג הוא של מתנדבי המפה הפתוחה, לפי ההגדרות של קהילת OpenStreetMap בישראל. רק חלק מהדרכים מדורגות: דרך בלי דירוג אינה בהכרח דרך קלה. אף אחד לא בדק את הדירוג בשבילכם.</p>` +
@@ -794,6 +944,26 @@
     $('#navTop').classList.toggle('off', !!off);
     const nl = $('#navLeft'); if (nl && left != null) nl.textContent = fmtKm(left / 1000);
   }
+  // Spoken prompts, by the phone's built-in Hebrew voice, in a real drive only. No Hebrew voice on the device: no speech at all.
+  let heVoice = null;
+  const pickVoice = () => { try { heVoice = (speechSynthesis.getVoices() || []).find(v => /^(he|iw)(-|_|$)/i.test(v.lang)) || null; } catch (e) { heVoice = null; } };
+  try { if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); } } catch (e) { /* no speech here */ }
+  const voiceOn = () => state.opts.voice !== false;
+  function say(text, force) {
+    if (!heVoice || !voiceOn() || !(force || (state.nav && state.nav.gps))) return false;
+    try { const u = new SpeechSynthesisUtterance(text); u.voice = heVoice; u.lang = heVoice.lang; u.rate = 1.02; speechSynthesis.cancel(); speechSynthesis.speak(u); return true; } catch (e) { return false; }
+  }
+  const mSay = m => m >= 950 ? (m / 1000).toFixed(1).replace('.0', '') + ' קילומטר' : Math.max(50, Math.round(m / 50) * 50) + ' מטר';
+  // A stretch that the map grades 4 or 5 is announced once, a little before it.
+  function gradeAhead(n) {
+    const g = n.r.gr; if (!g) return;
+    n.warned = n.warned || new Set();
+    const x = g.runs.find(x => x[2] >= 4 && x[0] > n.s && x[0] - n.s < 300 && !n.warned.has(x[0])); if (!x) return;
+    n.warned.add(x[0]);
+    const len = x[1] - x[0], what = `דרך בדירוג ${x[2]} במפה${x[3] ? ', ' + x[3] : ''}`;
+    toast(`בעוד ${fmtD((x[0] - n.s) / 1000)}: ${what}. ${fmtD(len / 1000)}.`, 7000);
+    say(`בעוד ${mSay(x[0] - n.s)}, ${what}.`);
+  }
   const turnText = next => !next ? 'עד סוף המסלול' : (Math.abs(next.d) >= 110 ? 'פנייה חדה ' : 'פנייה ') + (next.d > 0 ? 'ימינה' : 'שמאלה');
   function startNav(r) {                             // the demo: a clock drives along the line
     navOpen(r, r.flat[0]);
@@ -823,6 +993,7 @@
       state.nav = { r, gps: true, s: pr.s, i: pr.i, off: pr.d, free: false, z: 15.5, lost: setInterval(() => { if (state.nav && state.nav.gps && Date.now() - state.fixT > 12000) navShow(null, 'אין קליטת GPS כרגע', null, null, true); }, 4000) };
       awake(true);
       toast(pr.d > 500 ? `דרך צלחה. המסלול רחוק מכאן ${fmtD(pr.d / 1000)}.` : 'דרך צלחה.', 3200);
+      say('דרך צלחה. ' + mSay(r.cum[r.cum.length - 1] - pr.s) + ' עד סוף המסלול.');
       navBar(); navFix();
     });
   }
@@ -837,9 +1008,12 @@
     const rel = to => Math.max(-180, Math.min(180, angDiff(brg, bearing(state.pos, to))));
     if (off) navShow(pr.d, 'מחוץ למסלול. החץ מראה איפה הוא', rel(pr.q), total - n.s, true);
     else if (gap) navShow(hav(state.pos, r.flat[pr.i + 1]), 'קטע ישר בקובץ, בלי דרך מסומנת', rel(r.flat[pr.i + 1]), total - n.s, false);
-    else { const next = r.turns.find(t => t.s > n.s + 4); navShow(next ? next.s - n.s : total - n.s, turnText(next), next ? Math.max(-135, Math.min(135, next.d)) : null, total - n.s, false); }
+    else { const next = r.turns.find(t => t.s > n.s + 4); navShow(next ? next.s - n.s : total - n.s, turnText(next), next ? Math.max(-135, Math.min(135, next.d)) : null, total - n.s, false);
+      if (next && next.s - n.s < 90 && n.said !== next.s) { n.said = next.s; say(`בעוד ${mSay(next.s - n.s)}, ${turnText(next)}.`); } }
+    if (!off) gradeAhead(n);
+    if (off !== !!n.wasOff) { n.wasOff = off; say(off ? 'ירדתם מהמסלול.' : 'חזרתם למסלול.'); }
     const sp = $('#navSpd'); if (sp) sp.textContent = state.spd != null && state.spd >= 0 ? Math.round(state.spd * 3.6) : '–';
-    if (!off && !gap && total - n.s < 30) stopNav(true);
+    if (!off && !gap && total - n.s < 30) { say('הגעתם לסוף המסלול.'); stopNav(true); }
   }
   function navBar() {
     const n = state.nav; if (!n) return;
@@ -874,6 +1048,7 @@
     }
     const next = r.turns.find(t => t.s > n.s + 4), gap = r.gapSeg[at.i];
     navShow(next ? next.s - n.s : total - n.s, gap ? 'קטע ישר בקובץ, בלי פירוט' : turnText(next), next && !gap ? Math.max(-135, Math.min(135, next.d)) : null, total - n.s, false);
+    gradeAhead(n);
     requestAnimationFrame(tick);
   }
 
@@ -943,6 +1118,14 @@
     view.innerHTML = `<div class="navbar"><div><div class="num" id="recKm">${rec.km.toFixed(1)}</div><small>ק"מ בהקלטה</small></div><div><div class="num" id="recT">${durHM((Date.now() - rec.t0) / 36e5)}</div><small>שעות</small></div><button class="stop" data-act="recstop">סיום ושמירה</button></div>
       <p class="sub" style="margin:10px 0 0">המסך נשאר דולק בזמן ההקלטה. אם נועלים את הטלפון או עוברים לאפליקציה אחרת, ההקלטה נעצרת עד שחוזרים.</p>`;
     snap('peek');
+  }
+  function recIntro() {                              // the first time: what a recording is, in three lines
+    cur = recIntro;
+    view.innerHTML = backTo() + `<h2>הקלטת מסלול</h2>
+      <ul class="facts"><li>מסעי שומרת את הדרך שאתם נוסעים בה, והופכת אותה למסלול.</li><li>לוחצים "מתחילים להקליט" ביציאה, ו"סיום ושמירה" בסוף. המסך נשאר דולק בזמן ההקלטה.</li>
+      <li>המסלול נשמר במכשיר הזה בלבד. אפשר לנסוע בו שוב, או לשלוח אותו כקובץ.</li><li>זה עובד גם בלי קליטה: המיקום מגיע מלוויינים.</li></ul>
+      <button class="cta" data-act="recgo">מתחילים להקליט</button>`;
+    snap('half');
   }
   function record() {
     if (state.rec) return recBar();
@@ -1065,6 +1248,7 @@
   view.addEventListener('click', e => {
     const t = e.target.closest('[data-act],[data-route],[data-rep],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-pack],[data-theme],[data-opt],[data-nusach],.check'); if (!t || t.disabled) return;
     if (t.dataset.theme) { setTheme(t.dataset.theme); return settingsView(); }
+    if (t.dataset.opt === 'voice') { const y = view.scrollTop; state.opts.voice = !voiceOn(); LS.set('masei.opts', state.opts); settingsView(); view.scrollTop = y; if (voiceOn()) say('הנחיות בקול פועלות.', true); return; }
     if (t.dataset.opt) { const y = view.scrollTop; setOpt(t.dataset.opt, !state.opts[t.dataset.opt]); settingsView(); view.scrollTop = y; return; }
     if (t.dataset.nusach) { LS.set('masei.nusach', t.dataset.nusach); return prayerView(); }
     const selR = () => state.routes.find(r => r.id === state.sel);
@@ -1096,7 +1280,11 @@
       case 'copy': { const g = $('.grid .num').textContent.replace(/\s/g, '');
         (navigator.clipboard ? navigator.clipboard.writeText(g) : Promise.reject()).then(() => toast('הנ"צ הועתק: ' + g), () => toast('ההעתקה חסומה בתצוגה הזאת. אפשר לסמן את המספרים ולהעתיק.')); break; }
       case 'import': $('#gpxFile').click(); break;
-      case 'record': record(); break;
+      case 'record': if (state.rec || LS.get('masei.recHow', 0)) record(); else recIntro(); break;
+      case 'recgo': LS.set('masei.recHow', 1); record(); break;
+      case 'climbs': climbsView(); break;
+      case 'climbsall': state.climbHard = false; climbsView(); break;
+      case 'climbshard': state.climbHard = true; climbsView(); break;
       case 'recstop': recStop(); break;
       case 'report': reportView(); break;
       case 'rescue': rescueView(); break;
@@ -1153,4 +1341,6 @@
   home();
   ensureIdx();
   map.once('load', () => { map.fitBounds([[34.2, 29.9], [35.9, 32.2]], { padding: pad(), duration: 0 }); if (location.hash) setTimeout(openLink, 400); });
+  booted = true;
+  ensureTerrain().then(() => { studyAll(); if (state.routes.some(r => r.mine)) ensureIdx().then(studyAll); });
 })();

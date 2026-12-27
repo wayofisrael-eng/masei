@@ -202,3 +202,8 @@ button.link{font:inherit;color:var(--ink);text-decoration:underline;text-underli
 .how{background:var(--chip);border-radius:14px;padding:12px 14px;margin:10px 0 2px;font-size:13.5px;line-height:1.5}.how ul{margin:6px 0 10px;padding-inline-start:18px}.how li{margin-bottom:4px}.how b{font-weight:700}
 .tfila{margin:14px 0 6px}.tf{font-family:"Frank Ruhl Libre","Noto Serif Hebrew","SBL Hebrew","Taamey Frank CLM","Times New Roman","Arial Hebrew",serif;font-size:21px;line-height:2;margin:0 0 14px;color:var(--ink)}
 .tn2{font-size:14px;line-height:1.6;color:var(--soft);margin:0 0 9px}
+.bd.g3{background:#F4E3B5;color:#6B4400}.bd.g4{background:#FBDCC8;color:#8E2F05}.bd.g5{background:#F6D0D8;color:#86102A}
+body.night .bd.g3{background:#4A3A12;color:#F0C56A}body.night .bd.g4{background:#4F2A14;color:#FFA774}body.night .bd.g5{background:#4E1622;color:#FF8FA5}
+.facts li.f-grade .req{display:block;margin-top:2px;color:var(--soft)}
+.sw[disabled]{opacity:.55}
+.facts .f-grade::before{background:#B07A12}.facts .f-grade.g4::before{background:#C4460A}.facts .f-grade.g5::before{background:#9B0F2E}

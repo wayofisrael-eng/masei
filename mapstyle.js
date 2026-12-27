@@ -100,6 +100,8 @@
       { id: 'rt-sel-case', type: 'line', source: 'routes', filter: isSel, layout: round, paint: { 'line-color': '#14110F', 'line-width': z(6, 5, 14, 10, 18, 16) } },
       { id: 'rt-sel-gap', type: 'line', source: 'gaps', filter: isSel, paint: { 'line-color': P.gold, 'line-width': z(6, 2, 14, 4), 'line-dasharray': [0.8, 1.8] } },
       { id: 'rt-sel', type: 'line', source: 'routes', filter: isSel, layout: round, paint: { 'line-color': P.gold, 'line-width': z(6, 3, 14, 6.5, 18, 11) } },
+      // where the chosen route runs on a road that the map grades 3 to 5, the grade's colour runs inside the gold line
+      { id: 'rt-grade', type: 'line', source: 'grade', layout: round, paint: { 'line-color': ['match', ['get', 'g'], 3, P.g3, 4, P.g4, 5, P.g5, P.g4], 'line-width': z(6, 1.2, 14, 3, 18, 5.5) } },
       { id: 'rt-km-dot', type: 'circle', source: 'km', minzoom: 8.5, paint: { 'circle-radius': z(9, 6.5, 14, 9.5), 'circle-color': '#14110F', 'circle-stroke-color': P.gold, 'circle-stroke-width': 1.5 } },
       { id: 'rt-km-txt', type: 'symbol', source: 'km', minzoom: 8.5, layout: { 'text-field': ['get', 'km'], 'text-font': ['RubikBold'], 'text-size': z(9, 8.5, 14, 11.5), 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#F3EFE6' } },
       { id: 'rec-case', type: 'line', source: 'rec', layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': z(6, 4, 14, 8) } },
@@ -117,6 +119,7 @@
       gaps: { type: 'geojson', data: data.gaps },
       reports: { type: 'geojson', data: data.reports },
       km: { type: 'geojson', data: data.km || { type: 'FeatureCollection', features: [] } },
+      grade: { type: 'geojson', data: data.grade || { type: 'FeatureCollection', features: [] } },
       rec: { type: 'geojson', data: data.rec || { type: 'FeatureCollection', features: [] } }
     };
     if (data.far) sources.far = { type: 'geojson', data: data.far };
