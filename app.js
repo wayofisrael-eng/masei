@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]);
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.9';
+  const APP_V = '0.9.1';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
@@ -306,25 +306,46 @@
   // A drive or a recording that is already going on is never cut. An emergency door leaves the map, the position and the rescue screen. In any doubt the app stays open.
   const REST = { on: null, emg: false };
   const REST_REF = [[35.57, 33.28], [35.69, 32.99], [34.99, 32.79], [35.22, 31.78], [34.78, 32.08], [34.79, 31.25], [35.39, 31.46], [34.80, 30.61], [35.16, 30.17], [34.95, 29.56]];
-  function restAt(now) {                             // null at an ordinary time; else when the app opens again, and whether a Shabbat is part of the rest
+  const DAY_MS = 864e5, isSat = t => new Date(t).getUTCDay() === 6, isRestDay = t => isSat(t) || !!GEO.yomTov(new Date(t));          // t: 10:00 UTC of a date in Israel
+  const restFirst = t => Math.min(...REST_REF.map(p => +GEO.sunTimes(new Date(t), p[1], p[0]).set)) - 40 * 60000;                   // of the eve whose date is t
+  const restLast = t => Math.max(...REST_REF.map(p => +GEO.sunTimes(new Date(t), p[1], p[0]).night));                               // of the rest day whose date is t
+  function restChain(X) { const d = [X]; while (isRestDay(d[d.length - 1] + DAY_MS)) d.push(d[d.length - 1] + DAY_MS); return d; }   // a festival next to Shabbat, or two days of one: one rest
+  function restAt(now) {                             // null at an ordinary time; else when the app opens again, which day it is now, and what the rest is made of
     if (FRAMED) return null;
     try {
-      const il = ilParts(now), base = Date.UTC(il.y, il.m - 1, il.d, 10), DAY = 864e5;          // 10:00 UTC of the date in Israel: the same weekday as there
-      const isRest = t => new Date(t).getUTCDay() === 6 || GEO.yomTov(new Date(t));
-      const first = t => Math.min(...REST_REF.map(p => +GEO.sunTimes(new Date(t), p[1], p[0]).set)) - 40 * 60000;
-      const last = t => Math.max(...REST_REF.map(p => +GEO.sunTimes(new Date(t), p[1], p[0]).night));
-      for (const X of [base, base + DAY]) {
-        if (!isRest(X) || +now < first(X - DAY)) continue;
-        let Y = X, end = last(X), sat = new Date(X).getUTCDay() === 6;
-        while (isRest(Y + DAY)) { Y += DAY; end = last(Y); sat = sat || new Date(Y).getUTCDay() === 6; }          // a festival next to Shabbat, or two days of one: one rest
-        if (+now < end && isFinite(end)) return { end: new Date(end), sat, day: new Date(X) };
+      const il = ilParts(now), base = Date.UTC(il.y, il.m - 1, il.d, 10);                         // 10:00 UTC of the date in Israel: the same weekday as there
+      for (const X of [base, base + DAY_MS]) {
+        if (!isRestDay(X) || +now < restFirst(X - DAY_MS)) continue;
+        const days = restChain(X), end = restLast(days[days.length - 1]);
+        if (+now < end && isFinite(end)) {
+          const cur = days.find(d => +now < restLast(d)) || days[days.length - 1];                // a day ends at its own nightfall, and the next one has begun by then
+          return { end: new Date(end), sat: days.some(isSat), yt: days.some(d => !!GEO.yomTov(new Date(d))), day: new Date(cur), endSat: isSat(days[days.length - 1]) };
+        }
       }
     } catch (e) { /* any doubt: open */ }
     return null;
   }
+  function restNext(now) {                           // the rest that begins within the next 30 hours, to say so ahead of time on the home screen; null at any other time
+    if (FRAMED) return null;
+    try {
+      const il = ilParts(now), base = Date.UTC(il.y, il.m - 1, il.d, 10);
+      for (const X of [base + DAY_MS, base + 2 * DAY_MS]) {
+        if (!isRestDay(X) || isRestDay(X - DAY_MS)) continue;                                     // only the first day of a rest: the others are part of it
+        const start = restFirst(X - DAY_MS); if (!(+now < start) || start - now > 30 * 36e5) continue;
+        const days = restChain(X), end = restLast(days[days.length - 1]);
+        if (isFinite(start) && isFinite(end)) return { start: new Date(start), end: new Date(end), sat: days.some(isSat), yt: days.some(d => !!GEO.yomTov(new Date(d))) };
+      }
+    } catch (e) { /* no notice */ }
+    return null;
+  }
+  const restOf = r => (r.sat && r.yt ? 'בשבת ובחג' : r.sat ? 'בשבת' : 'בחג');
+  function dayWord(t) {                              // "today", "tomorrow", or the name of the day, counted on the clock in Israel
+    const a = ilParts(new Date()), b = ilParts(t), days = Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 864e5);
+    return days <= 0 ? 'היום' : days === 1 ? 'מחר' : 'יום ' + ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][b.day];
+  }
   function restWhen(r) {                             // "today at 17:32", "tomorrow at 17:32", or the name of the day
-    const a = ilParts(new Date()), b = ilParts(r.end), days = Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 864e5);
-    return (days <= 0 ? 'היום' : days === 1 ? 'מחר' : 'ביום ' + ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][b.day]) + ' בשעה ' + HM(new Date(+r.end + 59999));
+    const d = dayWord(r.end);
+    return (d.startsWith('יום') ? 'ב' + d : d) + ' בשעה ' + HM(new Date(+r.end + 59999));
   }
   function restCheck() {
     const r = restAt(new Date()), el = $('#rest'); if (!el) return;
@@ -333,16 +354,16 @@
     if (state.nav || state.rec) return;              // never in the middle of a drive or a recording: the screen comes when it ends
     document.body.classList.add('rest');
     if (REST.emg) return;
-    $('#restT').textContent = r.sat ? 'שבת שלום' : (GEO.holiday(r.day) || 'חג שמח');
-    $('#restP').textContent = `מסעי נחה ${r.sat ? 'בשבת' : 'בחג'}, כמו עמותת ידיעת דרך ישראל. היא נפתחת שוב ${restWhen(r)}.`;
-    const par = r.sat ? GEO.parasha[new Date(+r.end).toISOString().slice(0, 10)] || GEO.parasha[new Date(+r.end - 6 * 36e5).toISOString().slice(0, 10)] : '';
+    $('#restT').textContent = isSat(+r.day) ? 'שבת שלום' : (GEO.holiday(r.day) || 'חג שמח');
+    $('#restP').textContent = `מסעי נחה ${restOf(r)}, כמו עמותת ידיעת דרך ישראל. היא נפתחת שוב ${restWhen(r)}.`;
+    const par = isSat(+r.day) ? GEO.parasha[new Date(+r.end).toISOString().slice(0, 10)] || GEO.parasha[new Date(+r.end - 6 * 36e5).toISOString().slice(0, 10)] : '';
     $('#restPar').textContent = par ? 'פרשת ' + par : '';
     if (el.hidden) { el.hidden = false; try { $('#btnEmg').focus({ preventScroll: true }); } catch (e) { /* no focus here */ } }
   }
   function restView() {                              // the emergency board: the map and the position stay, and the way to call for help
     const r = REST.on; if (!r) { REST.emg = false; return home(); }
     cur = restView;
-    const c = inMap(state.pos) ? state.pos : null, g = c ? GEO.toITM(c[0], c[1]).map(Math.round) : null, what = r.sat ? 'השבת' : 'החג';
+    const c = inMap(state.pos) ? state.pos : null, g = c ? GEO.toITM(c[0], c[1]).map(Math.round) : null, what = r.endSat ? 'השבת' : 'החג';
     view.innerHTML = `<h2>מצב חירום</h2><p class="sub">המפה והמיקום פועלים. שאר מסעי נפתח שוב ${restWhen(r)}.</p>
       ${g ? `<p class="lead2">המיקום שלכם: נ"צ <span dir="ltr">${g[0]}/${g[1]}</span></p>` : ''}
       <div class="two"><button class="btn2" data-act="restlocate">המיקום שלי במפה</button><button class="btn2" data-act="rescue">חילוץ ומספרי חירום</button></div>
@@ -353,7 +374,7 @@
   function home() {
     if (REST.on && REST.emg) return restView();          // on Shabbat the emergency board stands in for the home screen
     cur = home; state.pick = null;
-    const s = sky(), total = state.routes.reduce((a, r) => a + r.km, 0);
+    const s = sky(), total = state.routes.reduce((a, r) => a + r.km, 0), rn = restNext(s.now);
     const know = (act, icon, t, sub, href) => `<li><${href ? `a href="${href}" target="_blank" rel="noopener"` : `button data-act="${act}"`} class="row"><i class="ki"><svg viewBox="0 0 24 24">${G[icon]}</svg></i><span><b>${t}</b><small>${sub}</small></span><span class="chev">‹</span></${href ? 'a' : 'button'}></li>`;
     const st = startSteps(), stDone = st.filter(x => x.done).length;
     const tour = LS.get('masei.how', 0) || stDone === st.length ? '' : `<div class="how"><b>${stDone ? 'ממשיכים מאיפה שעצרתם' : 'פעם ראשונה כאן?'}</b><p>${stDone ? `עשיתם ${stDone} מתוך ${st.length} צעדים. הבא: ${st.find(x => !x.done).t}.` : 'שבעה צעדים קצרים, מהיכרות עם המפה ועד היציאה לשטח.'}</p>
@@ -362,6 +383,7 @@
     view.innerHTML = `<div class="hello"><img src="${emblem()}" alt=""><div><h2>${s.greet}</h2><p class="sub">${s.heb} · ${s.now.toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}${s.par ? ' · פרשת ' + s.par : ''}</p><p class="orgline">מסעי · ניווט השטח של עמותת ידיעת דרך ישראל</p></div></div>
       <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
       ${s.shab ? `<p class="skyline shab">${s.shab.to ? `<b>ערב שבת.</b> הדלקת נרות בין ${s.shab.from} ל-${s.shab.to}, לפי מנהג המקום. ` : ''}צאת השבת ${s.shab.when} ב-${s.shab.out}.</p>` : ''}
+      ${rn ? `<p class="skyline shab restnote"><b>מסעי נחה ${restOf(rn)}:</b> מ${dayWord(rn.start)} ב-${HM(rn.start)} עד ${dayWord(rn.end)} ב-${HM(new Date(+rn.end + 59999))}. נסיעה שכבר התחילה לא נקטעת.</p>` : ''}
       <p class="skyline">${s.moon}. השעות לפי האזור שבמרכז המפה.</p>${INAPP ? '<p class="note"><b>מסעי נפתחה בתוך אפליקציה אחרת.</b> כדי לשמור מפות לנסיעה בלי קליטה ולהוסיף את מסעי למסך הבית, פותחים אותה בכרום או בספארי: שלוש הנקודות למעלה, ואז "פתיחה בדפדפן".</p>' : ''}${tour}
       <ul class="list"><li><button class="row around" data-act="around">${kindIcon('her')}<span><b>מה סביבנו</b><small>מקומות מהמקרא, מעיינות ותצפיות ליד המיקום שלכם</small></span><span class="chev">‹</span></button></li></ul>
       <div class="actions"><button class="act" data-act="plan">${I.plan}<span>תכנון מסלול</span></button><button class="act" data-act="record">${I.rec}<span>הקלטת מסלול</span></button><button class="act" data-act="import">${I.imp}<span>מסלול מקובץ</span></button>
@@ -1970,7 +1992,7 @@
   booted = true; drawPts();
   { const b = $('#btnEmg'); if (b) b.onclick = () => { REST.emg = true; $('#rest').hidden = true; restView(); };
     restCheck(); setInterval(restCheck, 20000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') restCheck(); });
-    if (window.__masei) { window.__masei.rest = ms => { const r = restAt(new Date(ms)); return r ? [+r.end, r.sat] : null; }; window.__masei.redraw = () => { if (cur === home) home(); }; } }
+    if (window.__masei) { window.__masei.rest = ms => { const r = restAt(new Date(ms)); return r ? [+r.end, r.sat] : null; }; window.__masei.redraw = () => { if (cur === home) home(); }; window.__masei.restNext = ms => { const r = restNext(new Date(ms)); return r ? [+r.start, +r.end, r.sat] : null; }; } }
   if (!FRAMED && !LS.get('masei.herHint', 0)) {
     const hint = () => {
       if (LS.get('masei.herHint', 0)) return map.off('idle', hint);
