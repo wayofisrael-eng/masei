@@ -1,0 +1,81 @@
+# Builds the hosted site (GitHub Pages) from the app's source folder: binary map files read in ranges, a service worker
+# that keeps the app's own files for use without reception, a web manifest and icons.
+# usage: python3 -I tools/make_site.py web/app build/site_map OUT_DIR [routes.json]
+# The routes file is optional on purpose: routes go to a public address only when their owner says so.
+import sys, os, json, shutil, hashlib, re
+src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'geo.js', 'mapstyle.js', 'far.json', 'search.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+os.makedirs(out, exist_ok=True)
+for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
+for f in SHELL_FILES:
+    if f != 'index.html': shutil.copyfile(os.path.join(src, f), os.path.join(out, f))
+for d in ('fonts', 'vendor'):
+    for f in sorted(os.listdir(os.path.join(src, d))): shutil.copyfile(os.path.join(src, d, f), os.path.join(out, d, f)); SHELL_FILES.append(d + '/' + f)
+html = open(os.path.join(src, 'index.html'), encoding='utf-8').read()
+html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
+html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>מסעי: ניווט שטח</title>')
+URL = 'https://wayofisrael-eng.github.io/masei/'
+head = '''<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="מסעי">
+<meta property="og:title" content="מסעי: ניווט שטח לרכבי 4X4">
+<meta property="og:description" content="מפת שטח של כל הארץ, דרכי עפר לפי דירוג, נקודות ציון וניווט גם בלי קליטה. של עמותת ידיעת דרך ישראל.">
+<meta property="og:url" content="''' + URL + '''">
+<meta property="og:image" content="''' + URL + '''icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="מסעי: ניווט שטח לרכבי 4X4, של עמותת ידיעת דרך ישראל. גרסת ניסוי.">
+<meta name="theme-color" content="#14110F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="מסעי">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+'''
+assert '<link rel="icon"' in html
+html = html.replace('<link rel="icon"', head + '<link rel="icon"', 1)
+open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(html)
+json.dump(json.load(open(routes, encoding='utf-8')) if routes else [], open(os.path.join(out, 'routes.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+SHELL_FILES.append('routes.json')
+man = json.load(open(os.path.join(mapdir, 'manifest.json')))
+for s in man['sources']:
+    shutil.copyfile(os.path.join(mapdir, os.path.basename(s['url'])), os.path.join(out, s['url']))
+    assert os.path.getsize(os.path.join(out, s['url'])) == s['bytes']
+json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
+SHELL_FILES.append('map/manifest.json')
+web = {"name": "מסעי: ניווט שטח", "short_name": "מסעי", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F3EFE6", "theme_color": "#14110F",
+       "description": "ניווט שטח לרכבי 4X4, של עמותת ידיעת דרך ישראל.",
+       "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                 {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+json.dump(web, open(os.path.join(out, 'manifest.webmanifest'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+SHELL_FILES.append('manifest.webmanifest')
+for f in ('icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'og.png'):
+    p = os.path.join(src, '..', 'icons', f)
+    if os.path.exists(p): shutil.copyfile(p, os.path.join(out, 'icons', f)); SHELL_FILES.append('icons/' + f)
+open(os.path.join(out, '.nojekyll'), 'w').close()
+h = hashlib.sha256()
+for f in sorted(SHELL_FILES): h.update(f.encode()); h.update(open(os.path.join(out, f), 'rb').read())
+version = h.hexdigest()[:12]
+sw = '''// Masei service worker. It keeps the app's own files, so the app opens without reception.
+// Map files are not kept here: the app saves each region itself when the user asks, and reads it from the device.
+const VERSION = %s, CACHE = 'masei-shell-' + VERSION;
+const SHELL = %s;
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./'].concat(SHELL).map(u => new Request(u, { cache: 'reload' }))))));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('masei-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });   // a new version waits until the user asks for it: never in the middle of a drive
+self.addEventListener('fetch', e => {
+  const req = e.request; if (req.method !== 'GET') return;
+  const url = new URL(req.url), scope = new URL(self.registration.scope);
+  if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  const rel = url.pathname.slice(scope.pathname.length);
+  if (req.mode === 'navigate') { e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(r => r || fetch(req))); return; }
+  if (!SHELL.includes(rel)) return;                 // map files and everything else go straight to the network
+  e.respondWith(caches.open(CACHE).then(c => c.match(rel)).then(r => r || fetch(req)));
+});
+''' % (json.dumps(version), json.dumps(sorted(SHELL_FILES)))
+open(os.path.join(out, 'sw.js'), 'w', encoding='utf-8').write(sw)
+tot = sum(os.path.getsize(os.path.join(out, f)) for f in SHELL_FILES)
+print('site', out, '| version', version, '| shell files', len(SHELL_FILES), round(tot / 1e6, 2), 'MB | map', round(sum(s['bytes'] for s in man['sources']) / 1e6, 1), 'MB | routes', 'from ' + routes if routes else 'none')

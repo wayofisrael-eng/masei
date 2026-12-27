@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>מסעי: ניווט שטח (אב-טיפוס)</title>
+<meta name="claude:search" content="אב-טיפוס של מסעי, אפליקציית ניווט שטח לרכבי 4X4 של עמותת ידיעת דרך ישראל. מפת שטח בעברית של כל הארץ, חיפוש מסלולים, יישובים, מעיינות, נחלים וחניוני לילה, נקודת ציון ברשת ישראל החדשה לכל נקודה, מסלולים עם פרופיל גובה, שטחי אש ושמורות שבדרך ונקודות לאורך המסלול, שעות שקיעה ואור אחרון, נסיעת הדגמה, ייבוא GPX, דיווח ובקשת חילוץ. off-road navigation map prototype.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="day">
+<div id="map" role="region" aria-label="מפה"></div>
+
+<header id="top">
+  <button class="brand" id="btnAbout" aria-label="על מסעי"><img id="emb" src="logo.svg" alt="" width="26" height="28"><span class="word">מסעי</span></button>
+  <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <input id="q" type="search" placeholder="לאן נוסעים?" aria-label="חיפוש: מסלול, יישוב, מעיין, נחל או נקודת ציון" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button id="qx" type="button" aria-label="סגירת החיפוש" hidden>×</button></label>
+  <button id="btnTheme" class="round" aria-label="מצב יום או לילה" title="יום / לילה"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+</header>
+<div id="status" class="status" role="status" hidden></div>
+
+<div id="fabs" role="region" aria-label="כפתורי המפה">
+  <button id="btnZoomIn" class="round" aria-label="הגדלה">+</button>
+  <button id="btnZoomOut" class="round" aria-label="הקטנה">−</button>
+  <button id="btnNorth" class="round" aria-label="צפון למעלה"><svg viewBox="0 0 24 24"><path d="M12 3l5 16-5-3.5L7 19z"/></svg></button>
+  <button id="btnLayers" class="round" aria-label="הגדרות מפה: רקע ושכבות"><svg viewBox="0 0 24 24"><path class="s" d="M4 8l8-4 8 4-8 4zM4 12.5l8 4 8-4M4 17l8 4 8-4" stroke-linejoin="round"/></svg></button>
+  <button id="btnLocate" class="round" aria-label="המיקום שלי"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path class="s" d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle class="s" cx="12" cy="12" r="7"/></svg></button>
+</div>
+
+<div id="navTop" role="region" aria-label="הנחיית הנסיעה" hidden>
+  <div class="turn"><div id="navDist" class="num">–</div><div id="navText">ממשיכים במסלול</div></div>
+  <div id="navArrow" class="arrow"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></div>
+</div>
+
+<section id="sheet" class="half" aria-live="polite" aria-label="לוח המידע">
+  <a class="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© משתתפי OpenStreetMap</a>
+  <button id="grab" aria-label="הרמה או הורדה של הלוח"><i></i></button>
+  <div id="view"></div>
+</section>
+
+<div id="toast" role="status" hidden></div>
+
+<div id="first" role="dialog" aria-modal="true" aria-label="לפני שמתחילים" hidden>
+  <div class="card">
+    <img class="emb" src="logo.svg" alt="סמל עמותת ידיעת דרך ישראל" width="64" height="69">
+    <div class="logo">מסעי</div>
+    <p class="verse">"אֵלֶּה מַסְעֵי בְנֵי יִשְׂרָאֵל"<span>במדבר לג, א</span></p>
+    <p class="lead">ניווט שטח של עמותת ידיעת דרך ישראל. חינם, ופתוח לכולם.</p>
+    <ul class="terms">
+      <li>המפה והמסלולים הם מידע בלבד. מסלולים של משתמשים לא נבדקו על ידי אף אחד.</li>
+      <li>כל נסיעה, בכל מסלול, היא באחריות הנהג בלבד. העמותה אינה אחראית לכל נזק.</li>
+      <li>שטחי אש, שמורות ומצב הדרך: בודקים תמיד מול הגורמים הרשמיים.</li>
+    </ul>
+    <p class="draft">זו התמצית. <button id="btnTerms" class="link" aria-expanded="false" aria-controls="termsFull">לתקנון המלא</button></p>
+    <div id="termsFull" class="tfull" tabindex="0" hidden></div>
+    <button id="btnAgree" class="cta">קראתי את התקנון, ואני מסכים</button>
+    <p class="once">מאשרים פעם אחת בלבד.</p>
+  </div>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="terms.js"></script>
+<script src="geo.js"></script>
+<script src="mapstyle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
