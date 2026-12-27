@@ -1,4 +1,4 @@
-# Checks the one way from this repository into the AWS account of the nonprofit.
+# Checks the one way from this repository into the AWS account of the nonprofit (harmless reads only).
 # No key or password is stored anywhere: GitHub signs a short-lived token, and AWS accepts it
 # only from this repository, on the main branch (see infra/github-deploy.yaml).
 name: aws-check
