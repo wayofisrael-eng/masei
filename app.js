@@ -9,7 +9,7 @@
   };
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.6';
+  const APP_V = '0.7';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
   const NO_PERM = 'אין הרשאה למיקום. מאשרים למסעי גישה למיקום בהגדרות הדפדפן, ומנסים שוב.';
@@ -261,7 +261,7 @@
 
   // ---------- UI ----------
   const sheet = $('#sheet'), view = $('#view');
-  const snap = c => { sheet.className = c; };
+  const snap = c => { sheet.className = c; if (state.pick && cur !== pickBar) state.pick = null; pinFab(); };   // every screen but the "choose a place" bar ends a half-made choice
   let toastT;
   function toast(msg, ms = 4200) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, ms); }
   const I = {
@@ -270,14 +270,14 @@
   };
   const fmtKm = k => (k >= 100 ? Math.round(k) : k.toFixed(1));
   function home() {
-    cur = home;
+    cur = home; state.pick = null;
     const s = sky(), total = state.routes.reduce((a, r) => a + r.km, 0);
     const know = (act, icon, t, sub, href) => `<li><${href ? `a href="${href}" target="_blank" rel="noopener"` : `button data-act="${act}"`} class="row"><i class="ki"><svg viewBox="0 0 24 24">${G[icon]}</svg></i><span><b>${t}</b><small>${sub}</small></span><span class="chev">‹</span></${href ? 'a' : 'button'}></li>`;
     const st = startSteps(), stDone = st.filter(x => x.done).length;
     const tour = LS.get('masei.how', 0) || stDone === st.length ? '' : `<div class="how"><b>${stDone ? 'ממשיכים מאיפה שעצרתם' : 'פעם ראשונה כאן?'}</b><p>${stDone ? `עשיתם ${stDone} מתוך ${st.length} צעדים. הבא: ${st.find(x => !x.done).t}.` : 'שבעה צעדים קצרים, מהיכרות עם המפה ועד היציאה לשטח.'}</p>
       <div class="two"><button class="cta" data-act="start">מתחילים כאן</button><button class="btn2" data-act="howok">לא עכשיו</button></div></div>`;
     const me = state.me, order = state.routes.map(r => ({ r, f: fit(entryOf(r), me) })).sort((p, q) => !me ? 0 : (q.f.ok - p.f.ok) || (q.f.hits - p.f.hits));
-    view.innerHTML = `<div class="hello"><img src="${emblem()}" alt=""><div><h2>${s.greet}</h2><p class="sub">${s.heb} · ${s.now.toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}${s.par ? ' · פרשת ' + s.par : ''}</p></div></div>
+    view.innerHTML = `<div class="hello"><img src="${emblem()}" alt=""><div><h2>${s.greet}</h2><p class="sub">${s.heb} · ${s.now.toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}${s.par ? ' · פרשת ' + s.par : ''}</p><p class="orgline">מסעי · ניווט השטח של עמותת ידיעת דרך ישראל</p></div></div>
       <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
       <p class="skyline">${s.moon}. השעות לפי האזור שבמרכז המפה.</p>${tour}
       <div class="actions"><button class="act" data-act="plan">${I.plan}<span>תכנון מסלול</span></button><button class="act" data-act="record">${I.rec}<span>הקלטת מסלול</span></button><button class="act" data-act="import">${I.imp}<span>מסלול מקובץ</span></button>
@@ -319,7 +319,9 @@
       ${fitHTML(fit(entryOf(r), state.me))}
       ${r.cat === 'trail' ? (FRAMED ? '' : '<button class="cta" data-act="go">הליכה לאורך השביל</button>') : FRAMED ? '<button class="cta" data-act="demo">נסיעת הדגמה במסלול</button>' : '<button class="cta" data-act="go">ניווט במסלול</button>'}
       <div class="two" style="margin-top:8px"><a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">להתחלה ב-Waze</a>${FRAMED || r.cat === 'trail' ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
-      ${(() => { const g = FRAMED || r.cat === 'trail' ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>', x = r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : ''; return g || x ? `<div class="two" style="margin-top:8px">${g}${x}</div>` : ''; })()}
+      ${(() => { const b = [FRAMED || r.cat === 'trail' ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>', FRAMED ? '' : '<button class="btn2" data-act="prayer">תפילת הדרך</button>', r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : ''].filter(Boolean), rows = [];
+        for (let i = 0; i < b.length; i += 2) rows.push(b[i + 1] ? `<div class="two" style="margin-top:8px">${b[i]}${b[i + 1]}</div>` : `<div style="margin-top:8px">${b[i]}</div>`); return rows.join(''); })()}
+      ${rtPtsHTML(r)}
       ${routeNotes(r)}
       <p class="note">${FRAMED ? 'ניווט לפי המיקום האמיתי שלכם עובד בכתובת של מסעי עצמה. כאן אפשר לראות איך זה נראה. ' : 'בזמן הניווט המסך נשאר דולק, והחץ מראה את הפנייה הבאה. אם יורדים מהמסלול, מסעי אומרת ומראה לאן לחזור. '}${r.cat ? 'הקו נלקח מהמפה הפתוחה כמו שהוא, וייתכנו בו קטעים חסרים או שגויים. ' : ''}${r.cat === 'trail' ? 'השביל לא נבדק, וההליכה באחריות ההולך.' : 'המסלול לא נבדק, והנסיעה באחריות הנהג.'}</p>
       ${r.mine ? '<button class="btn2 quiet" data-act="del">מחיקת המסלול מהמכשיר</button>' : ''}`;
@@ -782,6 +784,7 @@
     const st = startSteps(), n = st.filter(x => x.done).length;
     view.innerHTML = backTo() + `<h2>מתחילים כאן</h2><p class="sub">${n === st.length ? 'עברתם על כל הצעדים. דרך צלחה.' : `סדר פעולות מומלץ למי שחדש במסעי או בשטח. ${n ? `עשיתם ${n} מתוך ${st.length}.` : 'כל צעד לוקח דקה או שתיים.'}`}</p>
       <ol class="stepsList">${st.map((x, i) => `<li><button class="row step${x.done ? ' done' : ''}" data-act="${x.act}"><i class="ki${x.done ? ' on' : ''}">${x.done ? `<svg viewBox="0 0 24 24">${G.check}</svg>` : `<b>${i + 1}</b>`}</i><span><b>${x.t}</b><small>${x.s}</small></span><span class="chev">‹</span></button></li>`).join('')}</ol>
+      ${FRAMED ? '' : `<ul class="list"><li><button class="row" data-act="prayer"><i class="ki"><svg viewBox="0 0 24 24">${G.book}</svg></i><span><b>תפילת הדרך</b><small>לפני היציאה: שלושה נוסחים, בתוך מסעי, גם בלי קליטה</small></span><span class="chev">‹</span></button></li></ul>`}
       <h3>יסודות לנהג שטח מתחיל</h3><ul class="facts">${BASICS.map(b => `<li>${b}</li>`).join('')}</ul>
       <p class="note">אלה כללים כלליים, ולא הדרכת נהיגה. מסעי מציגה מידע ומסננת אותו. היא לא בודקת מסלולים, ולא קובעת שמסלול מתאים לכם או בטוח. ההחלטה והאחריות על הנהג.</p>`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
@@ -881,9 +884,9 @@
   const MEDIA = 'masei-media-1', CAN_MEDIA = !FRAMED && 'caches' in window;
   const ptMarks = new Map();
   function drawPts() {
-    for (const [id, m] of ptMarks) if (!state.pts.find(x => x.id === id)) { m.remove(); ptMarks.delete(id); }
+    for (const [id, m] of ptMarks) { const x = state.pts.find(q => q.id === id); if (!x) { m.remove(); ptMarks.delete(id); } else m.getElement().classList.toggle('rt', !!x.rid); }
     for (const x of state.pts) if (!ptMarks.has(x.id)) {
-      const d = document.createElement('button'); d.className = 'mypin'; d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 22s7-6.700 7-12a7 7 0 0 0-14 0c0 5.300 7 12 7 12z"/><circle cx="12" cy="10" r="2.600"/></svg>';
+      const d = document.createElement('button'); d.className = 'mypin' + (x.rid ? ' rt' : ''); d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 22s7-6.700 7-12a7 7 0 0 0-14 0c0 5.300 7 12 7 12z"/><circle cx="12" cy="10" r="2.600"/></svg>';
       d.addEventListener('click', ev => { ev.stopPropagation(); if (!state.nav && !state.plan) openPt(x.id); });
       ptMarks.set(x.id, mark(d, x.p, 'נקודה שלי: ' + (x.name || ''), { anchor: 'bottom' }));
       d.removeAttribute('role');                          // it is a real button, so it keeps a button's role and only takes the label
@@ -891,7 +894,45 @@
   }
   const savePts = () => { LS.set('masei.pts', state.pts); drawPts(); return (LS.get('masei.pts', []) || []).length === state.pts.length; };
   const ptNear = p => state.pts.find(x => hav(x.p, p) < 12);
-  const openPt = id => { const x = state.pts.find(q => q.id === id); if (x) openPlace({ name: x.name, kind: 'mine', p: x.p, sid: x.id, stay: true, from: 'home' }); };
+  const openPt = id => { const x = state.pts.find(q => q.id === id); if (x) openPlace({ name: x.name, kind: 'mine', p: x.p, sid: x.id, stay: true, from: x.rid && x.rid === state.sel ? 'route' : 'home' }); };
+  // ---------- points inside a route: chosen freely on the map, or dropped with one tap while driving or recording ----------
+  const ptCache = new Map();
+  const ptOn = (r, x) => { const k = r.id + '|' + x.id; let v = ptCache.get(k); if (!v) { const pr = project(r, x.p); v = { s: pr.s, d: pr.d }; ptCache.set(k, v); } return v; };
+  const ptsOf = r => r ? state.pts.filter(x => x.rid === r.id).map(x => Object.assign({ x }, ptOn(r, x))).sort((a, b) => a.s - b.s) : [];
+  function pinFab() { const b = document.getElementById('btnPin'); if (b) b.hidden = !(state.nav || state.rec); }
+  function quickPt() {                               // no form while the car moves: the point is kept at once, and gets its name and photo at the next stop
+    const n = state.nav, rec = state.rec; if (!n && !rec) return;
+    const p = n && !n.gps ? n.p : state.pos;
+    if (!p) return toast('עוד אין מיקום. מנסים שוב בעוד רגע.');
+    const rid = n ? n.r.id : 'rec:' + rec.t0, k = state.pts.filter(q => q.rid === rid).length + 1;
+    const x = { id: 'p' + Date.now().toString(36), name: 'נקודה ' + k, note: '', p: [+p[0].toFixed(6), +p[1].toFixed(6)], t: Date.now(), media: [], rid };
+    state.pts.unshift(x); const kept = savePts();
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* not allowed here */ }
+    toast(kept ? `${x.name} נשמרה ${n ? 'במסלול' : 'בהקלטה'}. שם, הערה ותמונה מוסיפים בעצירה.` : 'במכשיר אין מקום לשמור את הנקודה.', 5200);
+  }
+  function rtPtsHTML(r) {
+    const ps = ptsOf(r);
+    return `<h3>נקודות במסלול${ps.length ? ` <small>${plural(ps.length, 'נקודה אחת', 'נקודות')}</small>` : ''}</h3>
+      ${ps.length ? `<ul class="list">${ps.map(({ x, s, d }) => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה במסלול')}</b><small>ק"מ ${fmtKm(s / 1000)} במסלול${d > 150 ? ' · ' + fmtD(d / 1000) + ' מהקו' : ''}${x.note ? ' · ' + esc(x.note.slice(0, 50)) : ''}${x.media && x.media.length ? ' · ' + plural(x.media.length, 'קובץ אחד', 'קבצים') : ''}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`
+        : '<p class="note">עוד אין נקודות במסלול הזה. מסמנים חניה, תצפית, מעבר קשה או כל מקום אחר: בוחרים מקום על המפה, או שומרים בלחיצה אחת בזמן הנסיעה.</p>'}
+      <button class="btn2" data-act="rtpt">הוספת נקודה במסלול</button>`;
+  }
+  function pickBar() {                               // the sheet steps aside, and the next tap on the map is the point
+    const r = state.pick && state.routes.find(q => q.id === state.pick.rid); if (!r) { state.pick = null; return home(); }
+    cur = pickBar;
+    view.innerHTML = `<div class="pickbar"><div><b>נוגעים במפה, במקום של הנקודה</b><small>תישמר במסלול: ${esc(r.name)}</small></div><button class="btn2" data-act="pickx">ביטול</button></div>
+      <p class="sub" style="margin:8px 0 0">אפשר להזיז ולהגדיל את המפה לפני הנגיעה.</p>`;
+    snap('peek');
+  }
+  function ptAhead(n) {                              // a point of the route that is coming up: shown and said once, a little before it
+    const now = Date.now(); if (now - (n.ptT || 0) < 600) return; n.ptT = now;
+    const ps = ptsOf(n.r); if (!ps.length) return;
+    n.ptSaid = n.ptSaid || new Set();
+    const a = ps.find(q => q.d < 200 && q.s > n.s + 20 && q.s - n.s < 250 && !n.ptSaid.has(q.x.id)); if (!a) return;
+    n.ptSaid.add(a.x.id);
+    toast(`בעוד ${fmtD((a.s - n.s) / 1000)}: ${a.x.name || 'נקודה במסלול'}`, 6000);
+    say(`בעוד ${mSay(a.s - n.s)}, ${a.x.name || 'נקודה במסלול'}.`);
+  }
   function ptFormHTML(pl, x) {
     return `<div class="ptform"><label class="lbl" for="ptName">שם הנקודה</label><input class="field" id="ptName" maxlength="60" value="${esc(x ? x.name : pl.name || '')}" placeholder="למשל: חניה טובה ללילה">
       <label class="lbl" for="ptNote">הערה (לא חובה)</label><textarea class="field" id="ptNote" rows="2" maxlength="400" placeholder="מה יש כאן, ומה חשוב לדעת">${esc(x ? x.note || '' : '')}</textarea>
@@ -901,9 +942,12 @@
     const x = pl.sid ? state.pts.find(q => q.id === pl.sid) : ptNear(pl.p); if (x) pl.sid = x.id;
     if (pl.form) return ptFormHTML(pl, x);
     if (!x) return `<button class="btn2" data-act="ptform">שמירה בנקודות שלי</button>`;
-    return `${x.note ? `<p class="lead2">${esc(x.note)}</p>` : ''}<div id="ptMedia" class="media"></div>
+    const own = x.rid && state.routes.find(q => q.id === x.rid), open = !x.rid && state.sel && state.routes.find(q => q.id === state.sel);
+    const rt = own ? `<p class="sub">נקודה במסלול "${esc(own.name)}", ק"מ ${fmtKm(ptOn(own, x).s / 1000)}.</p>` : '';
+    const rtBtn = x.rid ? `<button class="btn2 quiet" data-act="ptroute">הוצאה מהמסלול</button>` : open ? `<button class="btn2" data-act="ptroute">הוספה למסלול: ${esc(open.name.slice(0, 30))}</button>` : '';
+    return `${rt}${x.note ? `<p class="lead2">${esc(x.note)}</p>` : ''}<div id="ptMedia" class="media"></div>
       <div class="two">${CAN_MEDIA ? '<button class="btn2" data-act="ptphoto">תמונה או סרטון</button>' : ''}<button class="btn2" data-act="ptform">עריכה</button></div>
-      <button class="btn2 quiet" data-act="ptdel">מחיקה מהנקודות שלי</button><input id="ptFile" type="file" accept="image/*,video/*" hidden>`;
+      ${rtBtn}<button class="btn2 quiet" data-act="ptdel">מחיקה מהנקודות שלי</button><input id="ptFile" type="file" accept="image/*,video/*" hidden>`;
   }
   async function ptMediaShow(pl) {                   // the saved photos and clips of a point, from the device's own storage
     const box = $('#ptMedia'), x = pl.sid && state.pts.find(q => q.id === pl.sid); if (!box || !x || !CAN_MEDIA || !(x.media || []).length) return;
@@ -938,7 +982,7 @@
   }
   function ptsView() {
     cur = ptsView;
-    view.innerHTML = backTo() + `<h2>הנקודות שלי</h2><p class="sub">שמורות במכשיר הזה בלבד.</p><ul class="list">${state.pts.map(x => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה שלי')}</b><small>${esc((x.note || '').slice(0, 70)) || new Date(x.t).toLocaleDateString('he-IL')}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
+    view.innerHTML = backTo() + `<h2>הנקודות שלי</h2><p class="sub">שמורות במכשיר הזה בלבד.</p><ul class="list">${state.pts.map(x => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה שלי')}</b><small>${x.rid && state.routes.find(q => q.id === x.rid) ? 'במסלול ' + esc(state.routes.find(q => q.id === x.rid).name.slice(0, 26)) + ' · ' : ''}${esc((x.note || '').slice(0, 70)) || new Date(x.t).toLocaleDateString('he-IL')}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
   }
 
@@ -990,6 +1034,7 @@
   let lpT = null, lpAt = 0, lpXY = null;
   map.on('click', e => {
     if (state.plan) { if (cur === planBar) planAdd(e.lngLat); return; }
+    if (state.pick && !state.nav) { const rid = state.pick.rid; state.pick = null; return openPlace({ name: '', kind: 'point', p: [+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)], form: true, stay: true, from: 'route', rid }); }
     if (state.nav || Date.now() - lpAt < 900) return;
     const box = r => [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
     const f = feats(box(12), /^(poi|place-|area-name)/).find(x => x.properties.name || KHE[x.properties.kind]);
@@ -999,7 +1044,7 @@
     const t = trackAt(e.point, 8);                   // a named or graded dirt road is worth a card of its own
     if (t && (t.properties.name || t.properties.g >= 3)) openPlace({ name: t.properties.name || '', kind: 'track', p: [e.lngLat.lng, e.lngLat.lat], stay: true });
   });
-  const openPoint = ll => { if (state.plan) return; lpAt = Date.now(); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* not allowed here */ } openPlace({ name: '', kind: 'point', p: [ll.lng, ll.lat] }); };
+  const openPoint = ll => { if (state.plan || state.pick) return; lpAt = Date.now(); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* not allowed here */ } openPlace({ name: '', kind: 'point', p: [ll.lng, ll.lat] }); };
   map.on('touchstart', e => { clearTimeout(lpT); if (state.nav || e.originalEvent.touches.length !== 1) return; lpXY = e.point; const ll = e.lngLat; lpT = setTimeout(() => openPoint(ll), 600); });
   map.on('touchmove', e => { if (lpXY && Math.hypot(e.point.x - lpXY.x, e.point.y - lpXY.y) > 10) clearTimeout(lpT); });
   for (const ev of ['touchend', 'touchcancel']) map.on(ev, () => clearTimeout(lpT));
@@ -1286,7 +1331,7 @@
     else if (gap) navShow(hav(state.pos, r.flat[pr.i + 1]), 'קטע ישר בקובץ, בלי דרך מסומנת', rel(r.flat[pr.i + 1]), total - n.s, false);
     else { const next = r.turns.find(t => t.s > n.s + 4); navShow(next ? next.s - n.s : total - n.s, turnText(next), next ? Math.max(-135, Math.min(135, next.d)) : null, total - n.s, false);
       if (next && next.s - n.s < 90 && n.said !== next.s) { n.said = next.s; say(`בעוד ${mSay(next.s - n.s)}, ${turnText(next)}.`); } }
-    if (!off) gradeAhead(n);
+    if (!off) { gradeAhead(n); ptAhead(n); }
     rideDraw(n);
     if (off !== !!n.wasOff) { n.wasOff = off; say(off ? 'ירדתם מהמסלול.' : 'חזרתם למסלול.'); }
     const sp = $('#navSpd'); if (sp) sp.textContent = state.spd != null && state.spd >= 0 ? Math.round(state.spd * 3.6) : '–';
@@ -1318,14 +1363,14 @@
     if (n.s >= total) return stopNav(true);
     const at = pointAt(r, n.s), a = r.flat[at.i], b = r.flat[at.i + 1];
     n.brg += angDiff(n.brg, bearing(a, b)) * Math.min(1, dt * 2.5);
-    puck.setLngLat(at.p);
+    puck.setLngLat(at.p); n.p = at.p;
     if (!n.still || now - n.last > 1000) {
       n.last = now;
       map.jumpTo({ center: at.p, bearing: n.brg, pitch: 55, zoom: 15, padding: navPad() });
     }
     const next = r.turns.find(t => t.s > n.s + 4), gap = r.gapSeg[at.i];
     navShow(next ? next.s - n.s : total - n.s, gap ? 'קטע ישר בקובץ, בלי פירוט' : turnText(next), next && !gap ? Math.max(-135, Math.min(135, next.d)) : null, total - n.s, false);
-    gradeAhead(n);
+    gradeAhead(n); ptAhead(n);
     if (now - (n.rideT || 0) > 160) { n.rideT = now; rideDraw(n); }
     requestAnimationFrame(tick);
   }
@@ -1345,8 +1390,15 @@
       if (!pts.some(q => q[0] > 34.1 && q[0] < 36 && q[1] > 29.3 && q[1] < 33.5)) return toast('המסלול הזה מחוץ למפה של מסעי, שמכסה את ישראל.');
       const name = file.name.replace(/\.[^.]+$/, '').replace(/^Downloading[_ ]/, '').replace(/_+/g, ' ').trim() || 'מסלול מיובא';
       const r = makeRoute('imp' + Date.now(), name, pts);
+      let nW = 0;                                     // the file's own waypoints become the route's points
+      for (const w of [...doc.getElementsByTagNameNS('*', 'wpt')].slice(0, 200)) {
+        const lon = +w.getAttribute('lon'), lat = +w.getAttribute('lat'); if (!isFinite(lon) || !isFinite(lat) || !(lon > 34.1 && lon < 36 && lat > 29.3 && lat < 33.5)) continue;
+        const tx = tag => { const el = w.getElementsByTagNameNS('*', tag)[0]; return el ? el.textContent.trim() : ''; };
+        state.pts.unshift({ id: 'p' + Date.now().toString(36) + 'w' + nW, name: tx('name').slice(0, 60), note: (tx('desc') || tx('cmt')).slice(0, 400), p: [+lon.toFixed(6), +lat.toFixed(6)], t: Date.now(), media: [], rid: r.id }); nW++;
+      }
+      if (nW) savePts();
       const kept = addMine(r, pts, false); refreshData(); openRoute(r.id);
-      toast(kept ? `נוסף ונשמר במכשיר: ${r.km} ק"מ.` : `נוסף: ${r.km} ק"מ. המכשיר לא הצליח לשמור אותו, והוא יישאר עד שסוגרים את הדף.`);
+      toast(kept ? `נוסף ונשמר במכשיר: ${r.km} ק"מ${nW ? ', עם ' + plural(nW, 'נקודה אחת', 'נקודות') : ''}.` : `נוסף: ${r.km} ק"מ. המכשיר לא הצליח לשמור אותו, והוא יישאר עד שסוגרים את הדף.`);
     } catch (e) { toast('הקובץ לא נקרא. צריך קובץ GPX.'); }
   }
   // ---------- my position ----------
@@ -1428,8 +1480,10 @@
     const rec = state.rec; if (!rec) return; state.rec = null; clearInterval(rec.tick); LS.set('masei.recdraft', null);
     if (!(state.nav && state.nav.gps)) awake(false);
     refreshData();
-    if (rec.pts.length < 2) { toast('לא נקלטו מספיק נקודות.'); return state.nav ? navBar() : home(); }
+    const mine = state.pts.filter(x => x.rid === 'rec:' + rec.t0);
+    if (rec.pts.length < 2) { if (mine.length) { mine.forEach(x => { delete x.rid; }); savePts(); } toast('לא נקלטו מספיק נקודות.'); return state.nav ? navBar() : home(); }
     const r = makeRoute('rec' + Date.now(), 'הקלטה ' + new Date().toLocaleDateString('he-IL', { timeZone: TZ }), rec.pts);
+    if (mine.length) { mine.forEach(x => { x.rid = r.id; }); savePts(); }
     const kept = addMine(r, rec.pts, true); refreshData();
     if (state.nav) return navBar();
     openRoute(r.id);
@@ -1438,7 +1492,8 @@
   // ---------- my routes: out to a file, or gone ----------
   function gpxOf(r) {
     const pts = r.src || r.flat.map(q => [q[0], q[1], null]);
-    return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Masei" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + esc(r.name) + '</name><trkseg>\n' +
+    const w = ptsOf(r).map(({ x }) => `<wpt lat="${x.p[1]}" lon="${x.p[0]}"><name>${esc(x.name || 'נקודה')}</name>${x.note ? `<desc>${esc(x.note)}</desc>` : ''}</wpt>`).join('\n');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Masei" xmlns="http://www.topografix.com/GPX/1/1">' + (w ? '\n' + w + '\n' : '') + '<trk><name>' + esc(r.name) + '</name><trkseg>\n' +
       pts.map(q => `<trkpt lat="${q[1]}" lon="${q[0]}">${q[2] != null ? `<ele>${q[2]}</ele>` : ''}</trkpt>`).join('\n') + '\n</trkseg></trk></gpx>\n';
   }
   function exportGpx(r) {
@@ -1453,7 +1508,8 @@
   function deleteMine(r, btn) {                       // two taps: the first one only asks
     if (!r || !r.mine) return;
     if (Date.now() - delArm > 4000) { delArm = Date.now(); btn.textContent = 'לוחצים שוב כדי למחוק'; btn.classList.add('danger'); return; }
-    delArm = 0; state.routes = state.routes.filter(x => x !== r); saveMine(); setSel(null); refreshData(); home(); toast('המסלול נמחק מהמכשיר.');
+    const left = state.pts.filter(x => x.rid === r.id); if (left.length) { left.forEach(x => { delete x.rid; }); savePts(); }
+    delArm = 0; state.routes = state.routes.filter(x => x !== r); saveMine(); setSel(null); refreshData(); home(); toast(left.length ? 'המסלול נמחק מהמכשיר. הנקודות שלו נשארו בנקודות שלי.' : 'המסלול נמחק מהמכשיר.');
   }
 
   // ---------- maps for the field, kept on the device ----------
@@ -1529,6 +1585,7 @@
     reg.update().then(() => toast(reg.installing || reg.waiting ? 'גרסה חדשה יורדת. עוד רגע אפשר לעדכן.' : 'זו הגרסה האחרונה.'), () => toast('אין קליטה כרגע. בודקים שוב כשיש.'));
   }
 
+  { const b = document.getElementById('btnPin'); if (b) { b.innerHTML = I.pin; b.addEventListener('click', quickPt); } }
   view.addEventListener('click', e => {
     const t = e.target.closest('[data-act],[data-route],[data-rep],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-pack],[data-theme],[data-opt],[data-nusach],[data-pt],[data-me],[data-rt],[data-cat-id],.check'); if (!t || t.disabled) return;
     if (t.dataset.catId) { state.rtScroll = view.scrollTop; return catOpen(t.dataset.catId); }
@@ -1584,9 +1641,15 @@
       case 'ptcancel': if (state.place) { state.place.form = false; openPlace(state.place, true); } break;
       case 'ptsave': { const pl = state.place; if (!pl) break; const name = ($('#ptName').value || '').trim().slice(0, 60), note = ($('#ptNote').value || '').trim().slice(0, 400);
         let x = pl.sid && state.pts.find(q => q.id === pl.sid);
-        if (x) { x.name = name; x.note = note; } else { x = { id: 'p' + Date.now().toString(36), name, note, p: [+pl.p[0].toFixed(6), +pl.p[1].toFixed(6)], t: Date.now(), media: [] }; state.pts.unshift(x); }
+        const fresh = !x;
+        if (x) { x.name = name; x.note = note; } else { x = { id: 'p' + Date.now().toString(36), name, note, p: [+pl.p[0].toFixed(6), +pl.p[1].toFixed(6)], t: Date.now(), media: [] }; if (pl.rid && state.routes.find(q => q.id === pl.rid)) x.rid = pl.rid; state.pts.unshift(x); }
         const kept = savePts(); pl.sid = x.id; pl.form = false; pl.name = name || pl.name; if (pl.kind === 'point' || pl.kind === 'grid') pl.kind = 'mine'; openPlace(pl, true);
-        toast(kept ? 'נשמר בנקודות שלי.' : 'במכשיר אין מקום לשמור את הנקודה.'); break; }
+        toast(!kept ? 'במכשיר אין מקום לשמור את הנקודה.' : fresh && x.rid ? 'נשמר כנקודה במסלול.' : 'נשמר בנקודות שלי.'); break; }
+      case 'ptroute': { const pl = state.place, x = pl && pl.sid && state.pts.find(q => q.id === pl.sid); if (!x) break;
+        if (x.rid) { delete x.rid; toast('הנקודה יצאה מהמסלול, ונשארה בנקודות שלי.'); } else if (state.sel && state.routes.find(q => q.id === state.sel)) { x.rid = state.sel; toast('הנקודה נוספה למסלול.'); }
+        savePts(); openPlace(pl, true); break; }
+      case 'rtpt': { const r = selR(); if (!r) break; if (state.nav || state.rec) { toast('בזמן נסיעה או הקלטה שומרים נקודה בכפתור הסיכה.'); break; } state.pick = { rid: r.id }; setSpot(null); pickBar(); break; }
+      case 'pickx': { const id = state.pick && state.pick.rid; state.pick = null; if (id && state.routes.find(q => q.id === id)) openRoute(id, true); else home(); break; }
       case 'ptdel': { const pl = state.place, x = pl && pl.sid && state.pts.find(q => q.id === pl.sid); if (!x) break;
         if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי למחוק'; break; }
         if (CAN_MEDIA && x.media) caches.open(MEDIA).then(c => x.media.forEach(m => c.delete(m.k))).catch(() => {});
