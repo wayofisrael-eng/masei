@@ -207,3 +207,16 @@ body.night .bd.g3{background:#4A3A12;color:#F0C56A}body.night .bd.g4{background:
 .facts li.f-grade .req{display:block;margin-top:2px;color:var(--soft)}
 .sw[disabled]{opacity:.55}
 .facts .f-grade::before{background:#B07A12}.facts .f-grade.g4::before{background:#C4460A}.facts .f-grade.g5::before{background:#9B0F2E}
+@media (max-width:899px){body.driving #sheet.peek{transform:translateY(calc(88dvh - 208px - var(--sab)))}body.driving #sheet.peek #view{max-height:182px}}
+.puck{width:38px;height:42px}
+#ride{margin:0 0 8px;direction:ltr}#ride svg{display:block;width:100%;height:62px;overflow:visible}
+#ride .ra{fill:color-mix(in srgb,var(--gold) 20%,transparent)}#ride .rl{fill:none;stroke:var(--soft);stroke-width:1.6;stroke-linejoin:round}
+#ride .jb{fill:var(--gold);stroke:var(--ink);stroke-width:1.3;stroke-linejoin:round}#ride .jg{fill:var(--panel);opacity:.9}#ride .jw{fill:var(--ink)}#ride .jh{fill:var(--panel)}
+.rideNums{direction:rtl;display:flex;gap:12px;align-items:center;font-size:13px;font-weight:500;margin-top:2px;min-height:20px}.rideNums #rideSlope{color:var(--soft)}.rideNums .bd:empty{display:none}
+.actions{grid-template-columns:repeat(3,1fr)}.act{min-height:64px}
+.mypin{width:30px;height:36px;display:block;cursor:pointer}.mypin svg{width:100%;height:100%;fill:var(--gold);stroke:#14110F;stroke-width:1.6;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.mypin svg circle{fill:#14110F;stroke:none}
+.ptform{margin:8px 0}.lbl{display:block;font-size:12.5px;color:var(--soft);margin:6px 2px 0}textarea.field{resize:vertical;min-height:64px}
+.media{display:flex;gap:8px;overflow-x:auto;margin:6px 0 8px}.media img,.media video{height:150px;border-radius:12px;flex:none;background:var(--chip)}.media:empty{display:none}
+.pdot.plan{width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid #14110F;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.navbar .stop.go{background:var(--ok);margin-inline-start:auto}.navbar .stop.go+.stop{margin-inline-start:0;background:var(--chip);color:var(--ink)}.navbar .stop[disabled],.navbar .rep[disabled]{opacity:.45}
+body.planning #map{cursor:crosshair}
