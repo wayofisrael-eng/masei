@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'geo.js', 'mapstyle.js', 'far.json', 'search.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'heritage.json', 'geo.js', 'mapstyle.js', 'far.json', 'search.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
@@ -13,12 +13,12 @@ for d in ('fonts', 'vendor'):
     for f in sorted(os.listdir(os.path.join(src, d))): shutil.copyfile(os.path.join(src, d, f), os.path.join(out, d, f)); SHELL_FILES.append(d + '/' + f)
 html = open(os.path.join(src, 'index.html'), encoding='utf-8').read()
 html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
-html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>מסעי · ידיעת דרך ישראל</title>')
+html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>ידיעת דרך · מסעי: ניווט שטח 4X4</title>')
 URL = 'https://wayofisrael-eng.github.io/masei/'
 head = '''<meta name="robots" content="noindex">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="מסעי">
-<meta property="og:title" content="מסעי · ידיעת דרך ישראל: ניווט שטח לרכבי 4X4">
+<meta property="og:site_name" content="ידיעת דרך · מסעי">
+<meta property="og:title" content="ידיעת דרך · מסעי: ניווט שטח לרכבי 4X4">
 <meta property="og:description" content="מפת שטח של כל הארץ, דרכי עפר לפי דירוג, נקודות ציון וניווט גם בלי קליטה. של עמותת ידיעת דרך ישראל.">
 <meta property="og:url" content="''' + URL + '''">
 <meta property="og:image" content="''' + URL + '''icons/og.png">
@@ -32,7 +32,7 @@ head = '''<meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="מסעי">
+<meta name="apple-mobile-web-app-title" content="ידיעת דרך">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 '''
 assert '<link rel="icon"' in html
@@ -46,7 +46,7 @@ for s in man['sources']:
     assert os.path.getsize(os.path.join(out, s['url'])) == s['bytes']
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
 SHELL_FILES.append('map/manifest.json')
-web = {"name": "מסעי · ידיעת דרך ישראל", "short_name": "מסעי", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F3EFE6", "theme_color": "#14110F",
+web = {"name": "ידיעת דרך · מסעי", "short_name": "ידיעת דרך", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F3EFE6", "theme_color": "#14110F",
        "description": "ניווט שטח לרכבי 4X4, של עמותת ידיעת דרך ישראל.",
        "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                  {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}

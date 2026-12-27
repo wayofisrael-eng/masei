@@ -20,6 +20,8 @@ async def main():
             await audit(f'[{theme}] home')
             await pg.click('#btnLayers'); await pg.wait_for_timeout(500); await audit(f'[{theme}] settings'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=climbs]'); await pg.wait_for_timeout(1500); await audit(f'[{theme}] climbs'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
+            await pg.click('#view [data-act=herlist]'); await pg.wait_for_timeout(1200); await audit(f'[{theme}] places from the Bible, the list')
+            await pg.click('#view [data-her]'); await pg.wait_for_timeout(1800); await audit(f'[{theme}] a place from the Bible, with its verse'); await pg.click('#view .back'); await pg.wait_for_timeout(500); await pg.click('#view .back'); await pg.wait_for_timeout(400)
             await pg.click('#view [data-act=prayer]'); await pg.wait_for_timeout(900); await pg.click('#view [data-nusach]'); await pg.wait_for_timeout(300); await audit(f'[{theme}] prayer'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=howto]'); await pg.wait_for_timeout(400); await audit(f'[{theme}] how-to'); await pg.click('#view .back'); await pg.wait_for_timeout(300)
             await pg.click('#view [data-act=newpt]'); await pg.wait_for_timeout(900); await audit(f'[{theme}] point form')

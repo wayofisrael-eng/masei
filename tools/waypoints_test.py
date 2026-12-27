@@ -23,7 +23,7 @@ async def main():
         text = lambda: ev("document.querySelector('#view').innerText")
         npts = lambda: ev("__masei.state.pts.length")
 
-        ok('the header and the home screen carry the name of the nonprofit', await ev("document.querySelector('.brand .org').textContent") == 'ידיעת דרך ישראל' and 'עמותת ידיעת דרך ישראל' in await ev("document.querySelector('#view .hello').innerText") and 'ידיעת דרך ישראל' in await ev("document.title"), await ev("document.title"))
+        ok('the header and the home screen carry the name of the nonprofit', await ev("document.querySelector('.brand .word').textContent") == 'ידיעת דרך' and await ev("document.querySelector('.brand .org').textContent") == 'מסעי · ניווט שטח 4X4' and 'עמותת ידיעת דרך ישראל' in await ev("document.querySelector('#view .hello').innerText") and (await ev("document.title")).startswith('ידיעת דרך · מסעי'), await ev("document.title"))
         ok('no quick-point button when nothing is being driven or recorded', await ev("document.getElementById('btnPin').hidden"))
 
         # ---- a route of my own, and a point chosen freely on the map
