@@ -31,7 +31,7 @@ async def main():
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx.new_page(); logs = []
         pg.on('console', lambda m: logs.append(m.type + ': ' + m.text[:260]) if m.type == 'error' and 'GPU stall' not in m.text else None)
         pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)[:400]))
-        await pg.add_init_script(INIT); await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.wait_for_timeout(2500)
+        await pg.add_init_script(INIT); await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei && !!__masei.rest && !!__masei.restNext', timeout=60000); await pg.wait_for_timeout(2500)
         ev = pg.evaluate
         ok('today, an ordinary day, the app is open: no rest screen', await ev("document.querySelector('#rest').hidden && !document.body.classList.contains('rest')"))
         if 'ui' not in sys.argv:
@@ -66,7 +66,14 @@ async def main():
             print(f'NOTE the largest gap between the app and the separate sun calculation, at the end of a rest: {worst:.0f} seconds')
             two = [x for x in periods if (x[1] - x[0]).days >= 1]
             print('NOTE rests longer than a day: ' + ', '.join(f'{a} to {z}' for a, z in two[:8]))
-            pass
+            # ---- the notice ahead of a rest (0.9.1): from 30 hours before it, with the same start and end
+            nf = []
+            for a, z in periods:
+                s, e = first(a - dt.timedelta(days=1)), last(z)
+                r = await ev("ts => ts.map(t => __masei.restNext(t))", [ms(s) - int(30.5 * 3600e3), ms(s) - int(29.5 * 3600e3), ms(s) - 150000, ms(s) + 150000])
+                good = r[0] is None and r[3] is None and all(x is not None and abs(x[0] - ms(s)) <= 90000 and abs(x[1] - ms(e)) <= 90000 for x in r[1:3])
+                if not good: nf.append((str(a), str(z), r))
+            ok(f'the notice ahead of each of the {len(periods)} rests: none 30.5 hours before; from 29.5 hours before until it starts it names the start and the end of the separate calculation; none once it has started', not nf, nf[:3])
         await ctx.close()
 
         # ---- what the user sees. Friday 1.1.2027
@@ -80,7 +87,23 @@ async def main():
         fri = dt.date(2027, 1, 1); s_exp, e_exp = first(fri), last(fri + dt.timedelta(days=1))
         ctx, pg = await at(dt.datetime(2027, 1, 1, 13, 0, tzinfo=IL)); a = await pg.evaluate(st)
         ok('Friday at 13:00: open, and the home screen shows the Shabbat hours', a['open'] and not a['cls'] and await pg.evaluate("!!document.querySelector('.skyline.shab')"), a)
+        NOTE = "(document.querySelector('.restnote') || {}).textContent || ''"
+        note = await pg.evaluate(NOTE); starts = {(s_exp.astimezone(IL) + dt.timedelta(seconds=k)).strftime('%H:%M') for k in (-5, 0, 5)}
+        hm_end = (e_exp.astimezone(IL) + dt.timedelta(seconds=59)).strftime('%H:%M')
+        ok('and it says ahead of time that the app rests: from today at the hour worked out here, until tomorrow at the hour it opens, and that a drive is not cut', 'מסעי נחה בשבת:' in note and any('מהיום ב-' + x in note for x in starts) and 'עד מחר ב-' + hm_end in note and 'לא נקטעת' in note, (note, starts, hm_end))
+        fit = await pg.evaluate("(() => { const n = document.querySelector('.restnote').getBoundingClientRect(), v = document.querySelector('#view').getBoundingClientRect(); return [n.left >= v.left - 1 && n.right <= v.right + 1, document.scrollingElement.scrollWidth <= innerWidth] })()")
+        ok('the notice fits the board, with no sideways scroll', fit == [True, True], fit)
         await ctx.close()
+        ctx, pg = await at(dt.datetime(2026, 12, 31, 12, 0, tzinfo=IL)); note = await pg.evaluate(NOTE)
+        ok('Thursday at noon: the notice is already there, from tomorrow until Shabbat day', 'מסעי נחה בשבת:' in note and any('ממחר ב-' + x in note for x in starts) and 'עד יום שבת ב-' + hm_end in note, note); await ctx.close()
+        ctx, pg = await at(dt.datetime(2026, 12, 31, 8, 0, tzinfo=IL))
+        ok('Thursday at 08:00, more than 30 hours ahead: no notice yet', not await pg.evaluate("!!document.querySelector('.restnote')")); await ctx.close()
+        ctx, pg = await at(dt.datetime(2027, 1, 3, 12, 0, tzinfo=IL))
+        ok('Sunday: no notice', not await pg.evaluate("!!document.querySelector('.restnote')") and await pg.evaluate("document.querySelector('#rest').hidden")); await ctx.close()
+        ctx, pg = await at(dt.datetime(2027, 4, 21, 12, 0, tzinfo=IL)); note = await pg.evaluate(NOTE)
+        ok('the eve of Pesach (Wednesday 21.4.2027): the notice names the festival, from today until tomorrow', 'מסעי נחה בחג:' in note and 'מהיום ב-' in note and 'עד מחר ב-' in note, note); await ctx.close()
+        ctx, pg = await at(dt.datetime(2027, 6, 10, 12, 0, tzinfo=IL)); note = await pg.evaluate(NOTE)
+        ok('the eve of a Shavuot that falls on Friday (Thursday 10.6.2027): one notice for the festival and Shabbat together, until Shabbat day', 'מסעי נחה בשבת ובחג:' in note and 'מהיום ב-' in note and 'עד יום שבת ב-' in note, note); await ctx.close()
         ctx, pg = await at(s_exp.astimezone(IL) + dt.timedelta(minutes=4)); a = await pg.evaluate(st)
         hm = (e_exp.astimezone(IL) + dt.timedelta(seconds=59)).strftime('%H:%M')
         ok('four minutes into the rest: the Shabbat screen, saying why and that it opens tomorrow at the hour worked out here', (not a['open']) and a['cls'] and a['t'] == 'שבת שלום' and 'נחה בשבת' in a['p'] and 'מחר בשעה ' + hm in a['p'], (a, hm))
@@ -128,9 +151,16 @@ async def main():
         ctx, pg = await at(dt.datetime(2027, 4, 23, 11, 0, tzinfo=IL)); a = await pg.evaluate(st)
         ok('the day after, of the intermediate days: open', a['open'] and not a['cls'], a); await ctx.close()
         ctx, pg = await at(dt.datetime(2027, 6, 11, 11, 0, tzinfo=IL)); a = await pg.evaluate(st)
-        ok('Shavuot on a Friday (11.6.2027): one rest through Shabbat, opening tomorrow night', (not a['open']) and 'מחר בשעה' in a['p'] and 'נחה בשבת' in a['p'], a); await ctx.close()
+        ok('Shavuot on a Friday (11.6.2027): one rest through Shabbat, opening tomorrow night', (not a['open']) and 'מחר בשעה' in a['p'] and 'נחה בשבת' in a['p'], a)
+        ok('and on that Friday the screen greets the festival, not Shabbat, says "on Shabbat and the festival", and shows no weekly portion', a['t'] not in ('', 'שבת שלום') and 'נחה בשבת ובחג' in a['p'] and a['par'] == '', a); await ctx.close()
+        ctx, pg = await at(dt.datetime(2027, 6, 12, 11, 0, tzinfo=IL)); a = await pg.evaluate(st)
+        ok('the Shabbat after it (12.6.2027): "Shabbat shalom", with the portion, opening today', (not a['open']) and a['t'] == 'שבת שלום' and 'היום בשעה' in a['p'] and a['par'].startswith('פרשת '), a); await ctx.close()
         ctx, pg = await at(dt.datetime(2027, 10, 2, 11, 0, tzinfo=IL)); a = await pg.evaluate(st)
-        ok('Rosh Hashana on Shabbat and Sunday (2 and 3.10.2027): one rest of two days', (not a['open']) and 'מחר בשעה' in a['p'], a); await ctx.close()
+        ok('Rosh Hashana on Shabbat and Sunday (2 and 3.10.2027): one rest of two days', (not a['open']) and 'מחר בשעה' in a['p'], a)
+        await pg.click('#btnEmg'); await pg.wait_for_timeout(600); v = await pg.evaluate("document.querySelector('#view').innerText")
+        ok('its emergency board says a request waits for the end of the festival, which is when this rest ends', 'בצאת החג' in v and 'בצאת השבת' not in v, v[:260]); await ctx.close()
+        ctx, pg = await at(dt.datetime(2027, 10, 3, 11, 0, tzinfo=IL)); a = await pg.evaluate(st)
+        ok('its second day, a Sunday: the screen greets the festival and opens today', (not a['open']) and a['t'] not in ('', 'שבת שלום') and 'נחה בחג' in a['p'] and 'היום בשעה' in a['p'], a); await ctx.close()
         # a browser that cannot tell the Hebrew date: Shabbat still rests, and nothing breaks
         broken = INIT + "{ const F = Intl.DateTimeFormat; Intl.DateTimeFormat = function (l, o) { if (String(l).includes('hebrew')) throw new RangeError('no hebrew calendar'); return new F(l, o); }; Intl.DateTimeFormat.prototype = F.prototype; Intl.DateTimeFormat.supportedLocalesOf = F.supportedLocalesOf; }"
         ctx, pg = await at(dt.datetime(2027, 1, 2, 11, 0, tzinfo=IL), init=broken); a = await pg.evaluate(st)

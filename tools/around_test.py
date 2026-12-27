@@ -123,11 +123,15 @@ async def main():
         for i in range(70):
             st = await ev("(() => { const n = __masei.state.nav; if (!n) return null; const el = document.querySelector('#navHer'); return [n.s, el && !el.hidden ? el.innerText : '', el ? el.querySelectorAll('button, a, [data-act]').length : -1]; })()")
             if not st: break
-            s = st[0]; cand = [(abs(es - s), h) for es, h in exp if -400 < es - s < 3000]
-            want_h = min(cand, key=lambda x: x[0])[1] if cand else None
-            if want_h and want_h['h'] in st[1]: seen.add(want_h['id'])
-            elif want_h and st[1] and i > 2: wrong.append((round(s), st[1], want_h['n']))
-            elif not want_h and st[1] and i > 2: wrong.append((round(s), st[1], None))
+            # The line is refreshed every two seconds, and the demo drives at 54 m a second: what is on the screen is right for a spot up to 150 m back.
+            def want(x):
+                cand = [(abs(es - x), h) for es, h in exp if -400 < es - x < 3000]
+                return min(cand, key=lambda q: q[0])[1] if cand else None
+            s = st[0]; wants = [want(s - k) for k in (0, 30, 60, 90, 120, 150)]
+            hit = next((w for w in wants if w and w['h'] in st[1]), None)
+            if hit: seen.add(hit['id'])
+            elif st[1] and i > 2: wrong.append((round(s), st[1], [w and w['n'] for w in wants]))
+            elif not st[1] and i > 2 and all(wants): wrong.append((round(s), 'no line', [w['n'] for w in wants]))
             if st[2] > 0: wrong.append(('something to tap in the line', st[2]))
             if not tapped:
                 pt = await ev("(() => { const sh = document.querySelector('#sheet').getBoundingClientRect(); const fs = __map.queryRenderedFeatures({layers: ['her-0', 'her-1', 'her-2', 'her-3'].filter(l => __map.getLayer(l))}); for (const f of fs) { const p = __map.project(f.geometry.coordinates); if (p.x > 30 && p.x < innerWidth - 30 && p.y > 170 && p.y < sh.top - 30) return [p.x, p.y, f.properties.id]; } return null; })()")
