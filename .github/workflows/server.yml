@@ -1,0 +1,57 @@
+# Tests the Masei server and puts it in the account of the nonprofit, in Tel Aviv. No key is stored anywhere.
+name: server
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['server/**', 'infra/server.yaml', '.github/workflows/server.yml']
+permissions: {id-token: write, contents: read}
+concurrency: masei-server
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: {AWS_REGION: il-central-1}
+    steps:
+      - name: The code
+        run: |
+          git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
+      - name: Tests
+        run: python3 -m pip install -q 'moto[dynamodb,sns]' boto3 && python3 server/test_app.py
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::223271593035:role/masei-deploy
+          role-session-name: masei-server
+          aws-region: us-east-1
+      - name: Wait for the Tel Aviv region
+        run: |
+          for i in $(seq 60); do s=$(aws account get-region-opt-status --region us-east-1 --region-name il-central-1 --query RegionOptStatus --output text); [ "$s" = ENABLED ] && break; sleep 15; done
+          echo "::notice title=region::$s"; [ "$s" = ENABLED ]
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::223271593035:role/masei-deploy
+          role-session-name: masei-server
+          aws-region: il-central-1
+      - name: Deploy
+        run: |
+          B=masei-deploy-223271593035
+          if ! aws s3api head-bucket --bucket $B 2>/dev/null; then
+            aws s3api create-bucket --bucket $B --create-bucket-configuration LocationConstraint=il-central-1 >/dev/null
+            aws s3api put-public-access-block --bucket $B --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+          fi
+          rm -rf server/__pycache__ server/test_app.py
+          aws cloudformation package --template-file infra/server.yaml --s3-bucket $B --output-template-file /tmp/out.yaml >/dev/null
+          if ! aws cloudformation deploy --template-file /tmp/out.yaml --stack-name masei-server --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset 2>/tmp/err; then
+            echo "::error title=deploy::$(tr '\n' ' ' </tmp/err | cut -c1-600)"
+            aws cloudformation describe-stack-events --stack-name masei-server --query "StackEvents[?contains(ResourceStatus,'FAILED')].[LogicalResourceId,ResourceStatusReason]" --output text | head -6 | while read -r l; do echo "::error title=event::${l:0:500}"; done
+            exit 1
+          fi
+          U=$(aws cloudformation describe-stacks --stack-name masei-server --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
+          echo "::notice title=url::$U"
+      - name: Is it alive
+        run: |
+          U=$(aws cloudformation describe-stacks --stack-name masei-server --query "Stacks[0].Outputs[?OutputKey=='Url'].OutputValue" --output text)
+          O='origin: https://wayofisrael-eng.github.io'
+          echo "::notice title=data::$(curl -sS -i -H "$O" $U/data | tr -d '\r' | tr '\n' ' ' | cut -c1-500)"
+          echo "::notice title=refused::admin $(curl -sS -o /dev/null -w '%{http_code}' $U/admin), broken time $(curl -sS -o /dev/null -w '%{http_code}' -X POST -d '{"rid":"x"}' $U/time)"
+          echo "::notice title=mail::$(aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:il-central-1:223271593035:masei-notices --query 'Subscriptions[0].SubscriptionArn' --output text)"
