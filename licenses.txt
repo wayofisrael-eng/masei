@@ -30,6 +30,40 @@ by Shaliehsaboo, CC0.
 The name of God is written as in
 printed siddurim.
 
+PLACES FROM THE HEBREW BIBLE
+(מקומות מהמקרא)
+Where each place is, and how sure
+the identification is:
+OpenBible.info, Bible Geocoding Data
+CC BY 4.0
+https://www.openbible.info/geo/
+The Hebrew name of each place and
+the verses that name it:
+STEPBible.org, TIPNR (Translators
+Individualised Proper Names with
+all References), Tyndale House,
+Cambridge. CC BY 4.0
+https://stepbible.github.io/STEPBible-Data/
+The text of the verses:
+Miqra according to the Masorah
+(מקרא על פי המסורה), Hebrew
+Wikisource ("ויקיטקסט"),
+CC BY-SA 4.0
+https://he.wikisource.org/wiki/%D7%9E%D7%A7%D7%A8%D7%90_%D7%A2%D7%9C_%D7%A4%D7%99_%D7%94%D7%9E%D7%A1%D7%95%D7%A8%D7%94#%D7%A8%D7%90%D7%A9
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes made here: the cantillation
+marks were removed, and the divine
+name is shown as ה'. The verses as
+shown, and the file heritage.json
+that holds them, are offered under
+the same licence, CC BY-SA 4.0.
+A place is shown only where its
+identification scores 500 or more
+out of 1000 in the geocoding data.
+Nothing in that file is typed by
+hand: it is made by tools/heritage.py
+in the source of Masei.
+
 COMPONENTS
 MapLibre GL JS 4.7.1
   BSD-3-Clause

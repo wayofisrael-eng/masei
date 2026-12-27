@@ -7,14 +7,14 @@
       sand: '#F2E5C6', rock: '#E4DED3', quarry: '#D9D3C7', park: '#D8E6CE', salt: '#E8EDEE',
       roadCase: '#B5AD9F', road: '#FFFFFF', street: '#FBF9F4', track: '#3A332A', path: '#6E655A', rail: '#8A8378', power: '#B9B2A6',
       cliff: '#8C6B4F', text: '#2B2620', soft: '#6A635A', halo: '#F3EFE6', waterText: '#3F7189', prot: '#2E7D5B', mil: '#C8372D',
-      bound: '#8F84A0', forestText: '#4C7A3F', landText: '#7A5A3C', oslo: '#7A5CA8', g3: '#8A5A00', g4: '#C4460A', g5: '#9B0F2E', ink: '#14110F', gold: '#E3A612', idle: '#14110F', idleCase: '#FFFFFF', black: '#111111'
+      bound: '#8F84A0', forestText: '#4C7A3F', landText: '#7A5A3C', oslo: '#7A5CA8', g3: '#8A5A00', g4: '#C4460A', g5: '#9B0F2E', ink: '#14110F', gold: '#E3A612', idle: '#14110F', idleCase: '#FFFFFF', black: '#111111', her: '#A4532F'
     },
     night: {
       land: '#101214', sea: '#0A1920', water: '#10232C', waterLine: '#3F6C81', wood: '#131A14', farm: '#141510', built: '#1A1B1D',
       sand: '#191710', rock: '#17181A', quarry: '#1B1C1E', park: '#142016', salt: '#16191B',
       roadCase: '#000000', road: '#565A5E', street: '#2D3033', track: '#CFC8BA', path: '#8A8478', rail: '#5A5F63', power: '#34383B',
       cliff: '#9A7B5E', text: '#E9E4D8', soft: '#A39D91', halo: '#101214', waterText: '#7FB2C8', prot: '#4FAE86', mil: '#E0574C',
-      bound: '#6E6578', forestText: '#7FB36F', landText: '#C9A27C', oslo: '#A990D6', g3: '#E0B050', g4: '#FF8A4A', g5: '#FF5C7A', ink: '#F3EFE6', gold: '#F2B824', idle: '#E9E4D8', idleCase: '#000000', black: '#EDEDED'
+      bound: '#6E6578', forestText: '#7FB36F', landText: '#C9A27C', oslo: '#A990D6', g3: '#E0B050', g4: '#FF8A4A', g5: '#FF5C7A', ink: '#F3EFE6', gold: '#F2B824', idle: '#E9E4D8', idleCase: '#000000', black: '#EDEDED', her: '#E8A583'
     }
   };
   const z = (...stops) => ['interpolate', ['exponential', 1.5], ['zoom'], ...stops];
@@ -23,7 +23,7 @@
   const RW = ['match', ['get', 'kind'], 'motorway', 2.2, 'trunk', 2, 'primary', 1.7, 'secondary', 1.4, 'tertiary', 1.15, 1];
 
   // What the user chose to see. Tracks for vehicles are always drawn; the rest can be switched off, so a 4X4 driver sees a 4X4 map.
-  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true };
+  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, her: true };
   const HIDE = { hike: ['mk-case', 'mk', 'mk2'], paths: ['rd-path'], mil: ['mil-f', 'mil-h', 'mil-l'], res: ['prot-f', 'prot-l'], oslo: ['oslo-f', 'oslo-l', 'oslo-name'], poi: ['poi'] };
   window.MAP_DEFAULTS = DEFAULTS;
   function vectorLayers(P, theme, O) {
@@ -72,6 +72,7 @@
       { id: 'mk', sl: 'roads', type: 'line', minzoom: 10, filter: ['has', 'mk'], paint: { 'line-color': mk('mk'), 'line-opacity': O.bold ? 0.8 : 1, 'line-width': z(10, 1.3, 14, O.bold ? 2 : 2.4), 'line-offset': z(10, 1.6, 14, 3.2, 17, 5) } },
       { id: 'mk2', sl: 'roads', type: 'line', minzoom: 12, filter: ['has', 'mk2'], paint: { 'line-color': mk('mk2'), 'line-width': z(12, 1.5, 14, 2.4), 'line-offset': z(12, -2.2, 14, -3.2, 17, -5) } },
       '@routes',
+      '@heritage',
       // labels
       { id: 'ww-name', sl: 'waterways', type: 'symbol', minzoom: 12, filter: ['has', 'name'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'text-letter-spacing': 0.04, 'symbol-spacing': 420 }, paint: { 'text-color': P.waterText, ...label } },
       { id: 'rd-name', sl: 'roads', type: 'symbol', minzoom: 12.5, filter: ['all', ['has', 'name'], ['!', ['has', 'ref']]], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'symbol-spacing': 480 }, paint: { 'text-color': P.soft, ...label } },
@@ -111,6 +112,21 @@
     ];
   }
 
+  // Places from the Hebrew Bible: a quiet layer of its own, drawn under the map's names so that they keep their room.
+  // The more verses name a place, the sooner it shows; a land (the Negev, the Arabah) is a name alone, set above the spot.
+  function heritageLayers(P, theme) {
+    const F = ['RubikRegular'], M = ['RubikMedium'], halo = { 'text-halo-color': P.halo, 'text-halo-width': 1.5 };
+    const pt = (cls, minzoom) => ({ id: 'her-' + cls, type: 'symbol', source: 'heritage', minzoom, filter: ['all', ['!=', ['get', 't'], 'r'], ['==', ['get', 'cls'], cls]],
+      layout: { 'icon-image': 'poi-' + theme + '-her', 'icon-size': z(7, 0.34, 12, 0.46), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['-', 0, ['get', 'm']],
+        'text-field': ['get', 'n'], 'text-font': cls ? F : M, 'text-size': z(8, 10.5, 14, 13), 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true, 'text-max-width': 7 },
+      paint: { 'text-color': P.her, ...halo } });
+    return [
+      { id: 'her-r', type: 'symbol', source: 'heritage', minzoom: 7, filter: ['==', ['get', 't'], 'r'],
+        layout: { 'text-field': ['get', 'n'], 'text-font': M, 'text-size': z(7, 11.5, 12, 15.5), 'text-letter-spacing': 0.12, 'text-variable-anchor': ['bottom', 'top', 'right', 'left'], 'text-radial-offset': 1.1, 'text-justify': 'auto', 'text-max-width': 8, 'symbol-sort-key': ['-', 0, ['get', 'm']] },
+        paint: { 'text-color': P.her, ...halo } },
+      pt(3, 11.5), pt(2, 10.5), pt(1, 9.5), pt(0, 7.5)
+    ];
+  }
   window.MASEI_PAL = PAL;
   window.buildStyle = function (theme, manifest, data, sel) {
     const P = PAL[theme];
@@ -120,7 +136,8 @@
       reports: { type: 'geojson', data: data.reports },
       km: { type: 'geojson', data: data.km || { type: 'FeatureCollection', features: [] } },
       grade: { type: 'geojson', data: data.grade || { type: 'FeatureCollection', features: [] } },
-      rec: { type: 'geojson', data: data.rec || { type: 'FeatureCollection', features: [] } }
+      rec: { type: 'geojson', data: data.rec || { type: 'FeatureCollection', features: [] } },
+      heritage: { type: 'geojson', data: data.heritage || { type: 'FeatureCollection', features: [] } }
     };
     if (data.far) sources.far = { type: 'geojson', data: data.far };
     const layers = [{ id: 'bg', type: 'background', paint: { 'background-color': P.land } }];
@@ -132,6 +149,7 @@
     const O = Object.assign({}, DEFAULTS, data.opts || {}), off = new Set();
     for (const k in HIDE) if (!O[k]) HIDE[k].forEach(id => off.add(id));
     for (const L of vectorLayers(P, theme, O)) {
+      if (L === '@heritage') { if (O.her) layers.push(...heritageLayers(P, theme)); continue; }
       if (L !== '@routes' && off.has(L.id)) continue;
       if (L === '@routes') { layers.push(...routeLayers(P, sel)); continue; }
       for (const s of srcs) {
