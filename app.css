@@ -282,3 +282,12 @@ body.planning #map{cursor:crosshair}
 #rest .lead{font-size:16px;line-height:1.5;margin:10px 0 6px}#rest .par{color:var(--soft);font-size:14px;margin:0 0 14px;min-height:1px}
 #rest .btn2{width:100%;min-height:50px;font-size:16px}#rest .once{font-size:13px;color:var(--soft);margin:12px 0 0}#rest .once a{color:var(--ink);font-weight:700}
 body.rest .search{visibility:hidden}body.rest #btnLayers{display:none}
+
+/* the route planner (0.10): the switch for following the roads of the map, and a low board tall enough to hold it */
+.plsnap{border-bottom:0;padding:8px 2px 2px;min-height:44px}.plsnap b{font-size:14px}
+@media (max-width:559px),(max-width:899px) and (min-height:501px),(max-width:899px) and (orientation:portrait){body.planning #sheet.peek{transform:translateY(calc(88dvh - 186px - var(--sab)))}body.planning #sheet.peek #view{max-height:158px}}
+/* "is the phone ready for this route?" (0.10) */
+#readyBox h3{margin-top:18px}.rdy .row{padding:10px 2px}.rdy b{font-size:14.5px}.rdy small{line-height:1.4}.rdy li:first-child .row{border-top:0}
+/* a voice of one's own for a place, and the summary of a drive (0.10) */
+.voicebox{margin-top:6px}.voicebox audio{display:block;width:100%;height:44px;margin:6px 0}.voicebox .sub{margin:4px 0 8px}
+.warnbox{border-inline-start:4px solid var(--danger);padding-inline-start:12px}
