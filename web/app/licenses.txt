@@ -471,3 +471,20 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+--------------------------------------------------------------------------------
+Weather forecast and terrain heights (only when the user asks for them)
+--------------------------------------------------------------------------------
+Weather data by Open-Meteo.com
+https://open-meteo.com/
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Used through the free API for non-commercial use. The forecast is shown as the
+service returns it; the app keeps the last answer on the device.
+
+Terrain heights for a route that has none: Copernicus DEM GLO-90,
+provided by Open-Meteo's Elevation API.
+(c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018,
+provided under COPERNICUS by the European Union and ESA; all rights reserved.
+https://doi.org/10.5270/ESA-c5d3d65

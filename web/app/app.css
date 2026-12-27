@@ -199,7 +199,7 @@ button.link{font:inherit;color:var(--ink);text-decoration:underline;text-underli
 .sw i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:inset-inline-start .15s}
 .sw[aria-checked=true] i{background:var(--ok)}.sw[aria-checked=true] i::after{inset-inline-start:21px}
 .note.grade{border-inline-start:4px solid var(--soft)}.note.grade.g3{border-color:#B07A12}.note.grade.g4{border-color:#C4460A}.note.grade.g5{border-color:#9B0F2E}
-.how{background:var(--chip);border-radius:14px;padding:12px 14px;margin:10px 0 2px;font-size:13.5px;line-height:1.5}.how ul{margin:6px 0 10px;padding-inline-start:18px}.how li{margin-bottom:4px}.how b{font-weight:700}
+.how{background:var(--chip);border-radius:14px;padding:12px 14px;margin:10px 0 2px;font-size:13.5px;line-height:1.5}.how .field{background:var(--panel);border-color:var(--line)}.how .field:focus{border-color:var(--gold)}.how ul{margin:6px 0 10px;padding-inline-start:18px}.how li{margin-bottom:4px}.how b{font-weight:700}
 .tfila{margin:14px 0 6px}.tf{font-family:"Frank Ruhl Libre","Noto Serif Hebrew","SBL Hebrew","Taamey Frank CLM","Times New Roman","Arial Hebrew",serif;font-size:21px;line-height:2;margin:0 0 14px;color:var(--ink)}
 .tn2{font-size:14px;line-height:1.6;color:var(--soft);margin:0 0 9px}
 .bd.g3{background:#F4E3B5;color:#6B4400}.bd.g4{background:#FBDCC8;color:#8E2F05}.bd.g5{background:#F6D0D8;color:#86102A}
@@ -291,3 +291,22 @@ body.rest .search{visibility:hidden}body.rest #btnLayers{display:none}
 /* a voice of one's own for a place, and the summary of a drive (0.10) */
 .voicebox{margin-top:6px}.voicebox audio{display:block;width:100%;height:44px;margin:6px 0}.voicebox .sub{margin:4px 0 8px}
 .warnbox{border-inline-start:4px solid var(--danger);padding-inline-start:12px}
+
+.navwaze{display:block;text-align:center;margin:8px 0 0}.navwaze[hidden]{display:none}
+.cats.fixk{flex-wrap:wrap;overflow:visible;padding-bottom:4px}
+
+/* 0.12: weather along a route */
+.wx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 8px}
+.wxd{background:var(--chip);border-radius:14px;padding:10px 6px;text-align:center;min-width:0;border:1.5px solid transparent}
+.wxd.wet{border-color:var(--gold)}
+.wxd b{display:block;font-size:13px;font-weight:500}
+.wxd .t{display:block;font-family:Rubik,system-ui,sans-serif;font-weight:700;font-size:19px;line-height:1.3;font-variant-numeric:tabular-nums;margin:2px 0;unicode-bidi:isolate}
+.wxd small{display:block;font-size:11.5px;line-height:1.35;color:var(--soft)}
+#wxBox h3 small{font-weight:400}
+.sub.dem{margin-top:6px}
+.how>.cta{width:100%}
+
+/* 0.13: closest to you */
+#nearBox{margin-bottom:10px}#nearBox h3{margin-top:4px}
+.near .nd{text-align:end;white-space:nowrap;margin-inline-start:auto}.near .nd b{display:block;font-variant-numeric:tabular-nums}.near .nd small{display:block}
+.near .first b{font-size:18px}
