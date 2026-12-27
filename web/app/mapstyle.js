@@ -23,7 +23,7 @@
   const RW = ['match', ['get', 'kind'], 'motorway', 2.2, 'trunk', 2, 'primary', 1.7, 'secondary', 1.4, 'tertiary', 1.15, 1];
 
   // What the user chose to see. Tracks for vehicles are always drawn; the rest can be switched off, so a 4X4 driver sees a 4X4 map.
-  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, her: true, herq: true, herDrive: true };
+  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, her: true, herq: true, herDrive: true, herVoice: true };
   const HIDE = { hike: ['mk-case', 'mk', 'mk2'], paths: ['rd-path'], mil: ['mil-f', 'mil-h', 'mil-l'], res: ['prot-f', 'prot-l'], oslo: ['oslo-f', 'oslo-l', 'oslo-name'], poi: ['poi'] };
   window.MAP_DEFAULTS = DEFAULTS;
   function vectorLayers(P, theme, O) {
@@ -105,8 +105,9 @@
       { id: 'rt-grade', type: 'line', source: 'grade', layout: round, paint: { 'line-color': ['match', ['get', 'g'], 3, P.g3, 4, P.g4, 5, P.g5, P.g4], 'line-width': z(6, 1.2, 14, 3, 18, 5.5) } },
       { id: 'rt-km-dot', type: 'circle', source: 'km', minzoom: 8.5, paint: { 'circle-radius': z(9, 6.5, 14, 9.5), 'circle-color': '#14110F', 'circle-stroke-color': P.gold, 'circle-stroke-width': 1.5 } },
       { id: 'rt-km-txt', type: 'symbol', source: 'km', minzoom: 8.5, layout: { 'text-field': ['get', 'km'], 'text-font': ['RubikBold'], 'text-size': z(9, 8.5, 14, 11.5), 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#F3EFE6' } },
-      { id: 'rec-case', type: 'line', source: 'rec', layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': z(6, 4, 14, 8) } },
-      { id: 'rec-line', type: 'line', source: 'rec', layout: round, paint: { 'line-color': '#D8432F', 'line-width': z(6, 2.4, 14, 5) } },
+      { id: 'rec-case', type: 'line', source: 'rec', filter: ['!=', ['get', 'st'], 1], layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': z(6, 4, 14, 8) } },
+      { id: 'rec-line', type: 'line', source: 'rec', filter: ['!=', ['get', 'st'], 1], layout: round, paint: { 'line-color': '#D8432F', 'line-width': z(6, 2.4, 14, 5) } },
+      { id: 'rec-dash', type: 'line', source: 'rec', filter: ['==', ['get', 'st'], 1], paint: { 'line-color': '#D8432F', 'line-width': z(6, 2, 14, 4), 'line-dasharray': [0.9, 1.7] } },      // a straight leg of a plan: no road there in the map
       { id: 'rt-hit', type: 'line', source: 'routes', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 22 } },
       { id: 'reports', type: 'symbol', source: 'reports', layout: { 'icon-image': ['concat', 'rep-', ['get', 'kind']], 'icon-size': 0.5, 'icon-allow-overlap': true } }
     ];

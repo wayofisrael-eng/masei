@@ -2,6 +2,18 @@
 # usage: python3 tools/around_test.py URL HERITAGE_JSON ROUTES_JSON
 import sys, asyncio, json, math
 from playwright.async_api import async_playwright
+
+async def wait_js(pg, expr, timeout=30000):
+    """Wait until an expression is true in the page. Playwright's own wait_for_function evaluates a string inside the page, which the site's content security policy refuses; this asks from outside."""
+    import time
+    t0 = time.time()
+    while True:
+        try:
+            if await pg.evaluate(expr): return True
+        except Exception:
+            pass
+        if (time.time() - t0) * 1000 > timeout: raise TimeoutError('waited for: ' + str(expr)[:120])
+        await pg.wait_for_timeout(150)
 URL, H, ROUTES = sys.argv[1], json.load(open(sys.argv[2], encoding='utf-8'))['places'], json.load(open(sys.argv[3], encoding='utf-8'))
 ROUTES = ROUTES['routes'] if isinstance(ROUTES, dict) else ROUTES
 INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');"
@@ -38,7 +50,7 @@ async def main():
         pg = await ctx.new_page(); logs = []
         pg.on('console', lambda m: logs.append(m.type + ': ' + m.text[:260]) if m.type == 'error' and 'GPU stall' not in m.text else None)
         pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)[:400]))
-        await pg.add_init_script(INIT); await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei && __masei.her()', timeout=60000); await pg.wait_for_timeout(3500)
+        await pg.add_init_script(INIT); await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && __masei.her()', timeout=60000); await pg.wait_for_timeout(3500)
         ev = pg.evaluate; text = lambda: ev("document.querySelector('#view').innerText")
         weak = [h for h in H if h['c'] == 0]; fair = [h for h in H if h['c'] == 1]
         # ---- places whose identification is not certain

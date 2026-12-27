@@ -1,6 +1,18 @@
 # Random use of the prototype with checks after every action. usage: python3 tools/monkey.py W H SEED N [touch]
 import sys, asyncio, random, json
 from playwright.async_api import async_playwright
+
+async def wait_js(pg, expr, timeout=30000):
+    """Wait until an expression is true in the page. Playwright's own wait_for_function evaluates a string inside the page, which the site's content security policy refuses; this asks from outside."""
+    import time
+    t0 = time.time()
+    while True:
+        try:
+            if await pg.evaluate(expr): return True
+        except Exception:
+            pass
+        if (time.time() - t0) * 1000 > timeout: raise TimeoutError('waited for: ' + str(expr)[:120])
+        await pg.wait_for_timeout(150)
 W, H, SEED, N = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); TOUCH = 'touch' in sys.argv
 QUERIES = ['נחל צין', 'עין עקב', 'מכתש', '195068 502351', 'ערד', 'חניון', 'זזזז', 'מעלה', '31.3, 35.2', 'א', 'יער', "ג'בל", 'Ein', '  ', 'נחל עדשה', 'פארן', '224343/579567', '"><b>x', 'כביש 90']
 async def main():
@@ -12,6 +24,8 @@ async def main():
         pg.on('console', lambda m: logs.append(f'{m.type}: {m.text[:200]} @ {trail[-1] if trail else ""}') if m.type in ('error', 'warning') and 'GPU stall' not in m.text else None)
         pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)[:300] + ' @ ' + (trail[-1] if trail else '')))
         await pg.add_init_script("window.__ext = 0; window.open = () => { window.__ext++; return null; }; document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && /^(https?:|waze:|whatsapp:|tel:|geo:)/.test(a.getAttribute('href'))) { e.preventDefault(); window.__ext++; } }, true);")
+        if __import__('os').environ.get('MASEI_SEED'):       # 0.10: a log of drives and saved points, so that the random taps reach the summary and the log too
+            await pg.add_init_script("if (!localStorage.getItem('masei.trips')) { localStorage.setItem('masei.trips', JSON.stringify([{ id: 't1', t0: Date.now() - 86400000, min: 95, km: 17.8, rid: 'none', name: 'מאשתאול לעין כרם', her: ['hab3fd96', 'hae05348'] }, { id: 't2', t0: Date.now() - 5 * 86400000, min: 12, km: 3.1, rid: 'none', name: 'פלמחים', her: [] }])); }")
         await pg.goto(__import__('os').environ.get('MASEI_URL', 'http://localhost:8765/index.html')); await pg.wait_for_timeout(2500)
         tap = (lambda x, y: pg.touchscreen.tap(x, y)) if TOUCH else (lambda x, y: pg.mouse.click(x, y))
         bad = []
@@ -67,7 +81,7 @@ async def main():
             trail.append(f'{i}:{desc}')
             await pg.wait_for_timeout(rnd.choice([120, 250, 600, 1300]))
             try:
-                await pg.wait_for_function("!__map.isMoving()", timeout=6000)
+                await wait_js(pg, "!__map.isMoving()", timeout=6000)
             except Exception: pass
             await pg.wait_for_timeout(120)
             try:

@@ -2,8 +2,21 @@
 # usage: python3 tools/qa_strict.py URL SECTION[,SECTION...] [files-dir]
 import sys, asyncio, json, os, glob, time
 from playwright.async_api import async_playwright
+
+async def wait_js(pg, expr, timeout=30000):
+    """Wait until an expression is true in the page. Playwright's own wait_for_function evaluates a string inside the page, which the site's content security policy refuses; this asks from outside."""
+    import time
+    t0 = time.time()
+    while True:
+        try:
+            if await pg.evaluate(expr): return True
+        except Exception:
+            pass
+        if (time.time() - t0) * 1000 > timeout: raise TimeoutError('waited for: ' + str(expr)[:120])
+        await pg.wait_for_timeout(150)
 URL = sys.argv[1]; SECS = sys.argv[2].split(','); QA = sys.argv[3] if len(sys.argv) > 3 else '/tmp/qa'
 INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');"
+TRIPS = "localStorage.setItem('masei.trips', JSON.stringify([{ id: 't1', t0: Date.now() - 86400000, min: 95, km: 17.8, rid: 'none', name: 'מאשתאול לעין כרם, דרך נחל שורק והר איתן', her: ['hab3fd96', 'hae05348', 'ha42c452'] }, { id: 't2', t0: Date.now() - 5 * 86400000, min: 12, km: 3.1, rid: 'none', name: 'פלמחים', her: [] }]));"
 bad, notes = [], []
 def ok(name, cond, extra=''):
     if not cond: bad.append(name)
@@ -23,7 +36,7 @@ async def newpage(b, vw=390, vh=844, init=INIT, tz='Asia/Jerusalem', geo=None, p
     if init is not None: await pg.add_init_script(init)
     return ctx, pg
 async def boot(pg, url=None, wait=3500):
-    await pg.goto(url or URL); await pg.wait_for_function('window.__map && window.__masei', timeout=60000); await pg.wait_for_timeout(wait)
+    await pg.goto(url or URL); await wait_js(pg, 'window.__map && window.__masei', timeout=60000); await pg.wait_for_timeout(wait)
 XSS = "(() => ({ flag: window.__xss || 0, on: document.querySelectorAll('[onerror],[onmouseover],[onfocus],[onclick],[onload]').length, img: document.querySelectorAll('img[src=\"x\"], svg[onload]').length }))()"
 async def clean(pg, name):
     x = await pg.evaluate(XSS)
@@ -43,7 +56,7 @@ async def sec_xss(b):
         await pg.evaluate("document.querySelector('[data-act=\"home\"]') && document.querySelector('[data-act=\"home\"]').click()"); await pg.wait_for_timeout(500)
         await clean(pg, f'the same name kept as a point #{i + 1}')
         if i == 0: note('saved point name from the first hostile link: ' + json.dumps(saved, ensure_ascii=False))
-        await pg.reload(); await pg.wait_for_function('window.__masei', timeout=60000); await pg.wait_for_timeout(1500)
+        await pg.reload(); await wait_js(pg, 'window.__masei', timeout=60000); await pg.wait_for_timeout(1500)
         await clean(pg, f'after a reload with that point saved #{i + 1}')
         await ctx.close()
     # poisoned saved data: a point and a route of mine whose text is markup (as if another app or an old version wrote them)
@@ -99,14 +112,14 @@ async def sec_files(b):
     if not await pg.evaluate("!!document.querySelector('#gpxFile')"): await pg.evaluate("document.querySelector('[data-act=\"import\"]').click()"); await pg.wait_for_timeout(500)
     t0 = time.time(); await pg.set_input_files('#gpxFile', QA + '/big60k.gpx')
     try:
-        await pg.wait_for_function("__masei.state.routes.some(r => r.mine)", timeout=60000); dt = time.time() - t0
+        await wait_js(pg, "__masei.state.routes.some(r => r.mine)", timeout=60000); dt = time.time() - t0
     except Exception as e: dt = -1
     await pg.wait_for_timeout(1500)
     info = await pg.evaluate("(() => { const r = __masei.state.routes.find(r => r.mine); return r ? [r.km, r.flat.length, (localStorage.getItem('masei.mine') || '').length] : null; })()")
     ok('a 60,000-point recording comes in within 20 seconds', 0 < dt < 20 and not pg.logs, (dt, info, pg.logs[:2]))
     note(f'60,000 points: {dt:.1f} s, km/points/saved bytes = {info}')
     t0 = time.time(); await pg.evaluate("document.querySelector('[data-act=\"home\"]') && document.querySelector('[data-act=\"home\"]').click()"); await pg.wait_for_timeout(300)
-    await pg.reload(); await pg.wait_for_function('window.__masei && __masei.state.routes.length >= 0', timeout=60000); await pg.wait_for_timeout(2500)
+    await pg.reload(); await wait_js(pg, 'window.__masei && __masei.state.routes.length >= 0', timeout=60000); await pg.wait_for_timeout(2500)
     kept = await pg.evaluate("__masei.state.routes.filter(r => r.mine).length")
     ok('and is still there after a reload', kept == 1 and not pg.logs, (kept, pg.logs[:2]))
     await ctx.close()
@@ -122,7 +135,7 @@ async def sec_storage(b):
         for v in vals:
             ctx, pg = await newpage(b, init=INIT + f"localStorage.setItem({json.dumps(k)}, {json.dumps(v)});")
             try:
-                await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei', timeout=20000); await pg.wait_for_timeout(1500)
+                await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei', timeout=20000); await pg.wait_for_timeout(1500)
                 home = await pg.evaluate("document.querySelector('#view').innerText.length")
                 # walk the main screens with that value in place
                 for act in ('routes', 'home', 'settings', 'home', 'herlist', 'home', 'start', 'home', 'me', 'home', 'offline', 'home'):
@@ -133,7 +146,7 @@ async def sec_storage(b):
             await ctx.close()
     # a browser that refuses to save at all (private mode on some phones, or a full disk)
     ctx, pg = await newpage(b, init="Storage.prototype.setItem = function () { throw new DOMException('quota', 'QuotaExceededError'); };")
-    await pg.goto(URL); await pg.wait_for_function('window.__map', timeout=60000); await pg.wait_for_timeout(2500)
+    await pg.goto(URL); await wait_js(pg, 'window.__map', timeout=60000); await pg.wait_for_timeout(2500)
     first = await pg.evaluate("document.querySelector('#first').hidden")
     await pg.evaluate("document.querySelector('#btnAgree').click()"); await pg.wait_for_timeout(700)
     after = await pg.evaluate("[document.querySelector('#first').hidden, document.querySelector('#view').innerText.length]")
@@ -144,7 +157,7 @@ async def sec_storage(b):
     ok('and the screens still open', not pg.logs, pg.logs[:3]); await ctx.close()
     # no service worker and no Cache Storage (an in-app browser, or an old phone)
     ctx, pg = await newpage(b, init=INIT + "delete window.caches; Object.defineProperty(navigator, 'serviceWorker', { get() { return undefined; } });")
-    await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei', timeout=60000); await pg.wait_for_timeout(2500)
+    await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei', timeout=60000); await pg.wait_for_timeout(2500)
     for act in ('offline', 'home', 'about', 'home', 'newpt', 'home'):
         await pg.evaluate(f"(() => {{ const e = document.querySelector('[data-act=\"{act}\"]'); if (e) e.click(); }})()"); await pg.wait_for_timeout(350)
         if act == 'offline': note('offline screen without Cache Storage: ' + (await pg.evaluate("document.querySelector('#view').innerText.slice(0, 220)")).replace('\n', ' / '))
@@ -251,11 +264,11 @@ COV = """(() => { const top = e => { if (!e) return 'missing'; const b = e.getBo
 async def sec_layout(b):
     os.makedirs('/tmp/qa/shots', exist_ok=True)
     for vw, vh, label in VIEWS:
-        ctx, pg = await newpage(b, vw, vh, is_mobile=vw < 1000, has_touch=True, geo={'longitude': 34.80, 'latitude': 31.00, 'accuracy': 8}); await boot(pg, wait=2500)
+        ctx, pg = await newpage(b, vw, vh, init=INIT + TRIPS, is_mobile=vw < 1000, has_touch=True, geo={'longitude': 34.80, 'latitude': 31.00, 'accuracy': 8}); await boot(pg, wait=2500)
         async def check(name, shot=False):
             f = await pg.evaluate(FIT)
             ok(f'{label} {vw}x{vh}, {name}: nothing is cut and the page keeps its width', not f['out'], f['out'])
-            ok(f'{label} {vw}x{vh}, {name}: at least a quarter of the map stays in view', f['mapFree'] >= 25 or name in ('all routes', 'terms', 'map settings', 'prayer', 'start here', 'what suits me'), f)   # reading screens fill an upright phone on purpose
+            ok(f'{label} {vw}x{vh}, {name}: at least a quarter of the map stays in view', f['mapFree'] >= 25 or name in ('all routes', 'terms', 'map settings', 'prayer', 'start here', 'what suits me', 'drive log', 'drive summary'), f)   # reading screens fill an upright phone on purpose
             if shot: await pg.screenshot(path=f'/tmp/qa/shots/{vw}x{vh}-{name.replace(" ", "_")}.png')
         await check('home', shot=vw > vh or vw == 320)
         has = await pg.evaluate("__masei.state.routes.length")
@@ -266,6 +279,15 @@ async def sec_layout(b):
         for act, name in (('settings', 'map settings'), ('prayer', 'prayer'), ('routes', 'all routes'), ('start', 'start here'), ('me', 'what suits me')):
             await pg.evaluate(f"document.querySelector('[data-act=\"{act}\"]').click()"); await pg.wait_for_timeout(500); await check(name)
             await pg.evaluate("(document.querySelector('[data-act=\"home\"]') || {click(){}}).click()"); await pg.wait_for_timeout(350)
+        # 0.10: the log of drives, the summary of one drive, and the route planner with its switch
+        await pg.evaluate("document.querySelector('#view [data-act=triplog]').click()"); await pg.wait_for_timeout(600); await check('drive log', shot=vw == 320)
+        await pg.evaluate("document.querySelector('#view [data-act=tripopen]').click()"); await pg.wait_for_timeout(1300); await check('drive summary', shot=vw > vh or vw == 320)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(350); await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(450)
+        await pg.evaluate("document.querySelector('#view [data-act=plan]').click()"); await pg.wait_for_timeout(1100); await check('route planner', shot=vw > vh or vw == 320)
+        sw = await pg.evaluate("(() => { const e = document.querySelector('.plsnap'); if (!e) return null; const b = e.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { box: [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)], W: innerWidth, H: innerHeight, mine: !!(hit && (hit === e || e.contains(hit))) }; })()")
+        ok(f'{label} {vw}x{vh}, route planner: the roads switch is on the screen and nothing lies over it', bool(sw) and sw['box'][0] >= -1 and sw['box'][1] >= -1 and sw['box'][2] <= sw['W'] + 1 and sw['box'][3] <= sw['H'] + 1 and sw['mine'], sw)
+        await pg.evaluate("document.querySelector('#view [data-act=planexit]').click()"); await pg.wait_for_timeout(600)
+        await pg.evaluate("(document.querySelector('[data-act=\"home\"]') || {click(){}}).click()"); await pg.wait_for_timeout(350)
         if has:
             rid = await pg.evaluate("__masei.state.routes[0].id")
             await pg.evaluate(f"document.querySelector('[data-route=\"{rid}\"]').click()"); await pg.wait_for_timeout(1500); await check('route', shot=vw > vh)
@@ -282,7 +304,7 @@ async def sec_layout(b):
     # the first-run card and the full terms on the smallest and the lying phone
     for vw, vh in ((320, 568), (640, 360), (844, 390)):
         ctx, pg = await newpage(b, vw, vh, init=None, is_mobile=True, has_touch=True)
-        await pg.goto(URL); await pg.wait_for_function('window.__map', timeout=60000); await pg.wait_for_timeout(2000)
+        await pg.goto(URL); await wait_js(pg, 'window.__map', timeout=60000); await pg.wait_for_timeout(2000)
         r = await pg.evaluate("(() => { const c = document.querySelector('#first .card').getBoundingClientRect(), a = document.querySelector('#btnAgree').getBoundingClientRect(); const sc = document.querySelector('#first .card'); return { card: [Math.round(c.top), Math.round(c.bottom)], agree: [Math.round(a.top), Math.round(a.bottom)], H: innerHeight, canScroll: sc.scrollHeight > sc.clientHeight + 2 || document.querySelector('#first').scrollHeight > innerHeight + 2 }; })()")
         await pg.evaluate("document.querySelector('#btnAgree').scrollIntoView({block: 'center'})"); await pg.wait_for_timeout(300)
         a2 = await pg.evaluate("(() => { const a = document.querySelector('#btnAgree').getBoundingClientRect(); const el = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2); return [Math.round(a.top), Math.round(a.bottom), innerHeight, el && (el.id || el.className)]; })()")
@@ -294,11 +316,11 @@ async def sec_net(b):
     ctx, pg = await newpage(b); cdp = await ctx.new_cdp_session(pg)
     await cdp.send('Network.enable'); await cdp.send('Network.emulateNetworkConditions', {'offline': False, 'latency': 300, 'downloadThroughput': 50 * 1024, 'uploadThroughput': 20 * 1024})
     t0 = time.time(); await pg.goto(URL, wait_until='commit')
-    await pg.wait_for_function("document.querySelector('#view') && document.querySelector('#view').innerText.length > 200", timeout=180000); t_home = time.time() - t0
-    await pg.wait_for_function('window.__map', timeout=180000)
+    await wait_js(pg, "document.querySelector('#view') && document.querySelector('#view').innerText.length > 200", timeout=180000); t_home = time.time() - t0
+    await wait_js(pg, 'window.__map', timeout=180000)
     loaded0 = await pg.evaluate('__map.loaded()')
     await pg.evaluate("__map.jumpTo({center: [35.2, 32.7], zoom: 11})"); c0 = await pg.evaluate('__map.getCenter().toArray()')
-    try: await pg.wait_for_function('__map.loaded()', timeout=240000)
+    try: await wait_js(pg, '__map.loaded()', timeout=240000)
     except Exception: pass
     t_map = time.time() - t0; await pg.wait_for_timeout(1500)
     c1 = await pg.evaluate('__map.getCenter().toArray()')

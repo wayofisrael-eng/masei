@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'heritage.json', 'geo.js', 'mapstyle.js', 'far.json', 'search.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'heritage.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'search.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
@@ -16,6 +16,8 @@ html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
 html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>ידיעת דרך · מסעי: ניווט שטח 4X4</title>')
 URL = 'https://wayofisrael-eng.github.io/masei/'
 head = '''<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ידיעת דרך · מסעי">
 <meta property="og:title" content="ידיעת דרך · מסעי: ניווט שטח לרכבי 4X4">
@@ -44,6 +46,9 @@ man = json.load(open(os.path.join(mapdir, 'manifest.json')))
 for s in man['sources']:
     shutil.copyfile(os.path.join(mapdir, os.path.basename(s['url'])), os.path.join(out, s['url']))
     assert os.path.getsize(os.path.join(out, s['url'])) == s['bytes']
+for g in (man.get('graph') or {}).get('bands', []):                 # the road network of each region, for the route planner (not part of the shell: fetched when planning)
+    shutil.copyfile(os.path.join(mapdir, os.path.basename(g['url'])), os.path.join(out, g['url']))
+    assert os.path.getsize(os.path.join(out, g['url'])) == g['bytes']
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
 SHELL_FILES.append('map/manifest.json')
 web = {"name": "ידיעת דרך · מסעי", "short_name": "ידיעת דרך", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F3EFE6", "theme_color": "#14110F",

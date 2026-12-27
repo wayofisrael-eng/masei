@@ -83,7 +83,8 @@ async def main():
                 await fix(pts_drive[i]); t = await ev("document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent")
                 if t and t not in toasts: toasts.append(t)
             said = await ev("window.__said.slice()")
-            ok('drive starts with a spoken line', bool(said) and said[0].startswith('דרך צלחה'), said[:2])
+            real = [x for x in said if x.strip()]          # 0.10: inside the tap a silent blank is spoken first, so that the phone lets the app speak later
+            ok('drive starts with a spoken line', bool(real) and real[0].startswith('דרך צלחה') and said[0] == ' ', said[:2])
             ok('a hard stretch is announced once, before it', sum(1 for t in toasts if 'דרך בדירוג' in t) == 1 and sum(1 for t in said if 'דרך בדירוג' in t) == 1, [t for t in toasts if 'דירוג' in t] + [t for t in said if 'דירוג' in t])
             off = (pts_drive[i1][0] + 0.004, pts_drive[i1][1])
             await fix(off); await fix(off); await fix(pts_drive[i1]); await fix(pts_drive[i1])

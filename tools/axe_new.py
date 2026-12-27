@@ -1,5 +1,17 @@
 import asyncio, sys, json
 from playwright.async_api import async_playwright
+
+async def wait_js(pg, expr, timeout=30000):
+    """Wait until an expression is true in the page. Playwright's own wait_for_function evaluates a string inside the page, which the site's content security policy refuses; this asks from outside."""
+    import time
+    t0 = time.time()
+    while True:
+        try:
+            if await pg.evaluate(expr): return True
+        except Exception:
+            pass
+        if (time.time() - t0) * 1000 > timeout: raise TimeoutError('waited for: ' + str(expr)[:120])
+        await pg.wait_for_timeout(150)
 AXE = open('/home/claude/navapp/build/heb/node_modules/axe-core/axe.min.js', encoding='utf-8').read()
 URL = sys.argv[1]
 async def main():
@@ -64,17 +76,26 @@ async def main():
         for theme in ('day', 'night'):
             ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
             await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
-            await pg.clock.install(time=dt.datetime(2027, 1, 2, 11, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
+            await pg.clock.install(time=dt.datetime(2027, 1, 2, 11, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
             await audit(f'[{theme}] the Shabbat screen')
             await pg.click('#btnEmg'); await pg.wait_for_timeout(600); await audit(f'[{theme}] the emergency board')
             await ctx2.close()
             # the home screen on a Friday at noon: the Shabbat hours, and the notice that the app is about to rest (0.9.1)
             ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
             await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
-            await pg.clock.install(time=dt.datetime(2027, 1, 1, 13, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await pg.wait_for_function('window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
+            await pg.clock.install(time=dt.datetime(2027, 1, 1, 13, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
             assert await pg.evaluate("!!document.querySelector('.restnote')"), 'the notice is not on the home screen'
             await pg.evaluate("document.querySelector('#sheet').classList.contains('full') || (document.querySelector('.grab') && document.querySelector('.grab').click())"); await pg.wait_for_timeout(500)
             await audit(f'[{theme}] the home screen on a Friday, with the notice of the rest')
+            await ctx2.close()
+            # 0.10: the planner with its switch, the summary of a drive and the log of drives
+            ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
+            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));localStorage.setItem('masei.trips', JSON.stringify([{ id: 't1', t0: Date.now() - 86400000, min: 95, km: 17.8, rid: 'none', name: 'מאשתאול לעין כרם', her: ['hab3fd96', 'hae05348'] }]));")
+            await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.wait_for_timeout(2500)
+            await pg.evaluate("document.querySelector('#view [data-act=triplog]').click()"); await pg.wait_for_timeout(700); await audit(f'[{theme}] the log of drives')
+            await pg.evaluate("document.querySelector('#view [data-act=tripopen]').click()"); await pg.wait_for_timeout(1500); await audit(f'[{theme}] the summary of a drive')
+            await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(400); await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
+            await pg.evaluate("document.querySelector('#view [data-act=plan]').click()"); await pg.wait_for_timeout(1200); await audit(f'[{theme}] the route planner with its switch')
             await ctx2.close()
         print('TOTAL VIOLATIONS', total)
         await b.close()

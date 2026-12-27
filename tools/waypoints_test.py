@@ -66,6 +66,10 @@ async def main():
         ok('a note says it was kept, and that the name comes later', 'נשמרה במסלול' in await ev("document.querySelector('#toast').textContent"))
         ok('the drive goes on: no form opened', await ev("!!document.querySelector('#view [data-act=stop]')") and await ev("!document.querySelector('#ptName')"))
         await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(1200)
+        if await ev("document.querySelector('#view h2').textContent") == 'סיכום הנסיעה':       # 0.10: a real drive of half a kilometre or more ends on its summary
+            got = await ev("[...document.querySelectorAll('#view [data-pt] b')].map(b => b.textContent)")
+            ok('the summary of the drive lists the point that was dropped in it, and only that one', got == ['נקודה 2'], got)
+            await pg.click('#view .two [data-route]'); await pg.wait_for_timeout(1200)
         ok('after the drive the button is gone, and the route lists two points in order', await ev("document.getElementById('btnPin').hidden") and 'נקודות' in await text() and await ev("[...document.querySelectorAll('#view [data-pt]')].length") == 2)
         order = await ev("[...document.querySelectorAll('#view [data-pt] b')].map(b => b.textContent)")
         ok('the points are ordered by their place along the route', order == ['נקודה 2', 'תצפית על הנחל'], order)
