@@ -1236,7 +1236,13 @@
   const SW_OK = !FRAMED && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
   if (SW_OK) navigator.serviceWorker.register('sw.js').then(reg => {
     state.sw = reg;
-    const waiting = () => { if (reg.waiting && navigator.serviceWorker.controller) { state.update = true; if (!state.nav && !state.rec) toast('יש גרסה חדשה של מסעי. מעדכנים מתוך "על מסעי".', 6000); } };
+    const t0 = Date.now();
+    // A new version that is ready when the app has just been opened is taken at once (one reload, once a session). Later on it waits for the user, so nothing changes in the middle of a drive.
+    const apply = () => { try { if (sessionStorage.getItem('masei.upd')) return false; sessionStorage.setItem('masei.upd', '1'); } catch (e) { return false; }
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); reg.waiting.postMessage('skip'); return true; };
+    const waiting = () => { if (!(reg.waiting && navigator.serviceWorker.controller)) return; state.update = true;
+      if (!state.nav && !state.rec && Date.now() - t0 < 30000 && apply()) return;
+      if (!state.nav && !state.rec) toast('יש גרסה חדשה של מסעי. מעדכנים מתוך "על מסעי".', 6000); };
     waiting(); reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') waiting(); }); });
   }).catch(() => { /* the app works without it, only not offline */ });
   function updateApp() {
