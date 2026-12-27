@@ -1,0 +1,36 @@
+# Checks the one way from this repository into the AWS account of the nonprofit.
+# No key or password is stored anywhere: GitHub signs a short-lived token, and AWS accepts it
+# only from this repository, on the main branch (see infra/github-deploy.yaml).
+name: aws-check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'infra/**'
+      - '.github/workflows/aws-check.yml'
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::223271593035:role/masei-deploy
+          role-session-name: masei-check
+          aws-region: us-east-1
+          mask-aws-account-id: true
+      - name: Who am I, and what may I do
+        run: |
+          set -u
+          who=$(aws sts get-caller-identity --query Arn --output text)
+          case "$who" in *":assumed-role/masei-deploy/"*) echo "OK   signed in as the Masei deploy role";; *) echo "FAIL unexpected identity"; exit 1;; esac
+          aws dynamodb list-tables --query 'length(TableNames)' --output text >/dev/null && echo "OK   may list the Masei tables" || { echo "FAIL cannot list tables"; exit 1; }
+          # harmless reads that must be refused: the way in is not the server's to see or change
+          if aws iam get-role --role-name masei-deploy >/dev/null 2>&1; then echo "FAIL the role can read itself"; exit 1; else echo "OK   refused: reading or changing its own role"; fi
+          if aws iam list-users >/dev/null 2>&1; then echo "FAIL the role can list users"; exit 1; else echo "OK   refused: users"; fi
+          if aws ec2 describe-instances --max-items 1 >/dev/null 2>&1; then echo "FAIL a service outside the list answered"; exit 1; else echo "OK   refused: a service outside the list"; fi
+          if aws dynamodb list-tables --region us-west-2 >/dev/null 2>&1; then echo "FAIL a region outside the list answered"; exit 1; else echo "OK   refused: a region outside the list"; fi
