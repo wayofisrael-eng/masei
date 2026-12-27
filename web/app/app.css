@@ -227,3 +227,16 @@ body.planning #map{cursor:crosshair}
 .fitline{display:block;margin-top:3px;font-size:12px}.fitline.ok{color:#1F5C42}.fitline.no{color:#7A4B00}body.night .fitline.ok{color:#7FD3A9}body.night .fitline.no{color:#F0C56A}
 .dot.foot{background:#2F8F4E}
 .fit.unk{background:var(--chip)}.fitline.unk{color:var(--soft)}
+
+/* the nonprofit's name beside the app's name */
+.brand .bw{display:flex;flex-direction:column;align-items:flex-start;gap:1px}.brand .bw .word{font-size:24px}
+.brand .org{font-size:9.5px;font-weight:600;line-height:1.1;color:var(--soft);white-space:nowrap}
+.hello .orgline{font-size:12px;font-weight:600;color:var(--soft);margin:3px 0 0}
+/* a point saved with one tap while driving or recording */
+.pinfab{position:absolute;top:-64px;inset-inline-start:12px;width:54px;height:54px;border-radius:50%;background:var(--panel);box-shadow:var(--shadow);display:grid;place-items:center;z-index:2}
+.pinfab[hidden]{display:none}.pinfab svg{width:27px;height:27px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pinfab:active{transform:scale(.94)}
+@media (min-width:900px){.pinfab{position:static;margin:12px 16px 0;flex:none;align-self:flex-start}}
+.mypin.rt svg{fill:#fff}.mypin.rt svg circle{fill:var(--gold)}
+.pickbar{display:flex;align-items:center;gap:12px}.pickbar div{flex:1;min-width:0}.pickbar b{display:block;font-size:16px}.pickbar small{display:block;color:var(--soft);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pickbar .btn2{width:auto;flex:none;margin:0;padding:11px 18px}

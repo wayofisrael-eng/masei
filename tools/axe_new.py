@@ -52,6 +52,7 @@ async def main():
             await pg.click('#view .back'); await pg.wait_for_timeout(600); await audit(f'[{theme}] home with a profile')
             if await pg.locator('#view [data-route]').count():
                 await pg.click('#view [data-route]'); await pg.wait_for_timeout(1200); await audit(f'[{theme}] route with grades')
+                await pg.click('#view [data-act=rtpt]'); await pg.wait_for_timeout(600); await audit(f'[{theme}] choose a place for a route point'); await pg.click('#view [data-act=pickx]'); await pg.wait_for_timeout(700)
                 await pg.click('#view [data-act=demo]'); await pg.wait_for_timeout(2500); await audit(f'[{theme}] demo drive with ride strip'); await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(600)
                 await pg.click('#view [data-act=home]'); await pg.wait_for_timeout(400)
         print('TOTAL VIOLATIONS', total)
