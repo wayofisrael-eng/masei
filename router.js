@@ -5,6 +5,8 @@
 //   ROUTER.add(i, arrayBuffer)           one region's file
 //   ROUTER.snap([lon, lat], metres)      the nearest point on a road a car may drive, or null
 //   ROUTER.route(a, b)                   the shortest way along the roads between two snapped points: { pts, m } or null
+//   ROUTER.route(a, b, { time: true })   the quickest way instead: every road counts by its class, a dirt track by its grade.
+//                                        The answer also holds parts: [[metres, class, grade], ...] in travel order.
 (function (root) {
   'use strict';
   const K = 1e5, MY = 1.1057;                          // coordinates are integers of 1e-5 degree; one unit of latitude is about 1.1057 m
@@ -25,7 +27,8 @@
   function add(i, buf) {
     const u8 = new Uint8Array(buf), dv = new DataView(buf);
     if (u8.length < 22 || String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== 'MSG1' || dv.getUint16(4, true) !== 1) throw new Error('not a road network file');
-    const n = dv.getUint32(6, true), base = dv.getUint32(10, true), E = dv.getUint32(14, true);
+    const n = dv.getUint32(6, true), base = dv.getUint32(10, true), E = dv.getUint32(14, true), mb = meta && meta.bands[i];
+    if (mb && ((mb.n != null && mb.n !== n) || (mb.base != null && mb.base !== base) || (mb.edges != null && mb.edges !== E) || (meta.nodes != null && meta.nodes !== dv.getUint32(18, true)))) throw new Error('a road network file of another build');
     let p = 22;
     const uv = () => { let r = 0, s = 0, b; do { b = u8[p++]; r += (b & 127) * Math.pow(2, s); s += 7; } while (b & 128); return r; };
     const zz = () => { const v = uv(); return v % 2 ? -(v + 1) / 2 : v / 2; };
@@ -108,14 +111,18 @@
     return from <= to ? out : out.reverse();
   }
 
+  // "the quickest way": a rough speed for each class of road (km/h), and for a dirt track by its grade (0: the map gives none).
+  // A length is multiplied by VMAX / speed, so the straight-line guess of what is left is never more than the true cost.
+  const SPEED = [0, 35, 20, 55, 65, 75, 85, 100], TRACK = [22, 35, 30, 22, 15, 10, 22, 22], VMAX = 100;
+  const factor = fl => { const c = fl & 7; return VMAX / (c ? SPEED[c] : TRACK[fl >> 3 & 7]); };
   function route(A, Bq, opt) {
     if (!meta || !A || !Bq) return null;
-    const maxPops = (opt && opt.maxPops) || 3e6;
+    const maxPops = (opt && opt.maxPops) || 3e6, T = !!(opt && opt.time);
     const BA = bands[A.b], BB = bands[Bq.b]; if (!BA || !BB) return null;
-    const oneA = BA.eFlags[A.e] >> 6, oneB = BB.eFlags[Bq.e] >> 6;
+    const oneA = BA.eFlags[A.e] >> 6, oneB = BB.eFlags[Bq.e] >> 6, fA = T ? factor(BA.eFlags[A.e]) : 1, fB = T ? factor(BB.eFlags[Bq.e]) : 1;
     let best = Infinity, how = null;                                     // how: 'same', or the goal node the way ends through
     if (A.b === Bq.b && A.e === Bq.e) {
-      if (Bq.along >= A.along ? oneA !== 2 : oneA !== 1) { best = Math.abs(Bq.along - A.along); how = 'same'; }
+      if (Bq.along >= A.along ? oneA !== 2 : oneA !== 1) { best = Math.abs(Bq.along - A.along) * fA; how = 'same'; }
     }
     const gu = BB.base + BB.eFrom[Bq.e], gv = BB.eTo[Bq.e], QX = Bq.x, QY = Bq.y, kq = mx(QY);
     const h = (x, y) => { const dx = (x - QX) * (y > QY ? mx(y) : kq), dy = (y - QY) * MY; return 0.995 * Math.sqrt(dx * dx + dy * dy); };      // never more than the true distance left
@@ -138,25 +145,26 @@
       if (B.stamp[li] === epoch && B.g[li] <= g) return;
       B.stamp[li] = epoch; B.g[li] = g; B.prev[li] = prev; B.pband[li] = pband; push(g + h(B.x[li], B.y[li]), gid);
     };
-    if (oneA !== 1) relax(BA.base + BA.eFrom[A.e], A.along, -1, A.b);                  // back along the first edge to its first node
-    if (oneA !== 2) relax(BA.eTo[A.e], A.len - A.along, -2, A.b);                      // on to its last node
+    if (oneA !== 1) relax(BA.base + BA.eFrom[A.e], A.along * fA, -1, A.b);             // back along the first edge to its first node
+    if (oneA !== 2) relax(BA.eTo[A.e], (A.len - A.along) * fA, -2, A.b);               // on to its last node
     let pops = 0, end = -1;
     while (hn > 0) {
       const f = hf[0]; if (f >= best) break;
       const v = pop(), B = bandOf(v), li = v - B.base, g = B.g[li];
       if (f > g + h(B.x[li], B.y[li]) + 1e-6) continue;                                // an older, longer way to this node
       if (++pops > maxPops) return null;
-      if (v === gu && oneB !== 2 && g + Bq.along < best) { best = g + Bq.along; how = 'u'; end = v; }
-      if (v === gv && oneB !== 1 && g + (Bq.len - Bq.along) < best) { best = g + (Bq.len - Bq.along); how = 'v'; end = v; }
+      if (v === gu && oneB !== 2 && g + Bq.along * fB < best) { best = g + Bq.along * fB; how = 'u'; end = v; }
+      if (v === gv && oneB !== 1 && g + (Bq.len - Bq.along) * fB < best) { best = g + (Bq.len - Bq.along) * fB; how = 'v'; end = v; }
       const adj = B.adj;
       for (let a = B.adjOff[li], z = B.adjOff[li + 1]; a < z; a++) {
         const r = adj[a], e = r >> 1, dir = r & 1, one = B.eFlags[e] >> 6;
         if (dir ? one === 1 : one === 2) continue;
-        relax(dir ? B.base + B.eFrom[e] : B.eTo[e], g + B.eLen[e], r, B.i);
+        relax(dir ? B.base + B.eFrom[e] : B.eTo[e], g + (T ? B.eLen[e] * factor(B.eFlags[e]) : B.eLen[e]), r, B.i);
       }
     }
     if (!how) return null;
-    if (how === 'same') return { pts: part(BA, A.e, A.along, Bq.along), m: best };
+    const cg = B => e => [B.eFlags[e] & 7, B.eFlags[e] >> 3 & 7];
+    if (how === 'same') { const d = Math.abs(Bq.along - A.along); return { pts: part(BA, A.e, A.along, Bq.along), m: T ? d : best, cost: best, parts: [[d].concat(cg(BA)(A.e))] }; }
     const chain = []; let v = end, first = 0;
     for (;;) {
       const B = bandOf(v), li = v - B.base, r = B.prev[li];
@@ -169,7 +177,10 @@
     join(how === 'u' ? part(BB, Bq.e, 0, Bq.along) : part(BB, Bq.e, Bq.len, Bq.along));
     const out = []; for (const q of pts) { const c = [+q[0].toFixed(6), +q[1].toFixed(6)], l = out[out.length - 1]; if (!l || l[0] !== c[0] || l[1] !== c[1]) out.push(c); }
     if (out.length === 1) out.push(out[0].slice());
-    return { pts: out, m: best, edges: chain.length + 2, pops };
+    const parts = [[first === -1 ? A.along : A.len - A.along].concat(cg(BA)(A.e))];
+    for (let k = chain.length - 1; k >= 0; k--) { const [P, e] = chain[k]; parts.push([P.eLen[e]].concat(cg(P)(e))); }
+    parts.push([how === 'u' ? Bq.along : Bq.len - Bq.along].concat(cg(BB)(Bq.e)));
+    return { pts: out, m: T ? parts.reduce((a, x) => a + x[0], 0) : best, cost: best, parts, edges: chain.length + 2, pops };
   }
 
   const api = { init, ready, has, need, add, drop, snap, route, _bands: bands, _line: line };
