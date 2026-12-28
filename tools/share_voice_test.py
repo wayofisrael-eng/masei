@@ -113,7 +113,7 @@ async def main():
         await drive(pg, ctx, 2700, from_m=900); await pg.wait_for_timeout(2600); said = await ev("window.__said.slice()")
         etam = [x for x in said if x.startswith(H['hae05348']['h'].replace('־', ' '))]
         ok('farther on, beside Etam, it says that place, once', len(etam) == 1 and 'סעיף סלע עיטם' in etam[0], said)
-        await pg.evaluate("document.querySelector('[data-act=stop]').click()"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("(() => { const q = () => document.querySelector('#view [data-act=stop]'); q().click(); if (q()) q().click(); })()"); await pg.wait_for_timeout(1500)
         v = await ev("document.querySelector('#view').innerText"); tr = json.loads(await ev("localStorage.getItem('masei.trips')") or '[]')
         ok('ending a drive of more than half a kilometre opens its summary: kilometres, time and the places from the Bible that were passed', 'סיכום הנסיעה' in v and r['name'] in v and 'בדרך עברתם ליד' in v and H[DAN]['h'] in v and H['hae05348']['h'] in v, v[:300])
         ok('and it is kept in the log on the device', len(tr) == 1 and tr[0]['rid'] == r['id'] and 2.0 <= tr[0]['km'] <= 3.4 and DAN in tr[0]['her'] and 'hae05348' in tr[0]['her'] and 'ha42c452' not in tr[0]['her'], tr)
@@ -130,7 +130,7 @@ async def main():
         ok('no errors in the drive', not pg.logs, pg.logs[:3]); await ctx.close()
 
         ctx, pg = await start(); ev = pg.evaluate
-        await drive(pg, ctx, 250); await pg.evaluate("document.querySelector('[data-act=stop]').click()"); await pg.wait_for_timeout(1500)
+        await drive(pg, ctx, 250); await pg.evaluate("(() => { const q = () => document.querySelector('#view [data-act=stop]'); q().click(); if (q()) q().click(); })()"); await pg.wait_for_timeout(1500)
         ok('a drive of a few hundred metres ends on the route screen, with no summary and nothing in the log', 'סיכום הנסיעה' not in await ev("document.querySelector('#view').innerText") and not json.loads(await ev("localStorage.getItem('masei.trips')") or '[]')); await ctx.close()
 
         ctx, pg = await start("localStorage.setItem('masei.opts', JSON.stringify({ herVoice: false }));"); ev = pg.evaluate

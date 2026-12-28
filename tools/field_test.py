@@ -80,7 +80,7 @@ async def main():
         ok('dragging the map frees it, and a button brings it back', await pg.evaluate("!document.querySelector('#navCtr').hidden"))
         await pg.click('#navCtr'); await pg.wait_for_timeout(1200)
         st = await pg.evaluate("(() => { const c = __map.getCenter(); return [c.lng, c.lat]; })()"); ok('recentre works', hav(tuple(st), last) < 250, round(hav(tuple(st), last)))
-        await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(1500)
+        await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(300); ok('one stray tap in the middle of a drive does not end it', await pg.evaluate("!!document.querySelector('#view [data-act=stop]') && document.body.classList.contains('driving')")); await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(1500)
         pd = await pg.evaluate("(() => { const p = __map.getPadding(); return [p.top, p.bottom, Math.round(__map.getPitch())]; })()")
         ok('stop returns to the route screen with a clean camera', pd == [0, 0, 0] and not await pg.evaluate("document.body.classList.contains('driving')"), pd)
         # ---- recording

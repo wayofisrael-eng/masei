@@ -65,7 +65,7 @@ async def main():
         ok('one tap saves a point at the car\'s place, in the route being driven', await npts() == 2 and x.get('rid') == rid and abs(x['p'][0] - here[0]) < 2e-4 and abs(x['p'][1] - here[1]) < 2e-4, x)
         ok('a note says it was kept, and that the name comes later', 'נשמרה במסלול' in await ev("document.querySelector('#toast').textContent"))
         ok('the drive goes on: no form opened', await ev("!!document.querySelector('#view [data-act=stop]')") and await ev("!document.querySelector('#ptName')"))
-        await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(1200)
+        await pg.evaluate("(() => { const q = () => document.querySelector('#view [data-act=stop]'); q().click(); if (q()) q().click(); })()"); await pg.wait_for_timeout(1200)
         if await ev("document.querySelector('#view h2').textContent") == 'סיכום הנסיעה':       # 0.10: a real drive of half a kilometre or more ends on its summary
             got = await ev("[...document.querySelectorAll('#view [data-pt] b')].map(b => b.textContent)")
             ok('the summary of the drive lists the point that was dropped in it, and only that one', got == ['נקודה 2'], got)
@@ -93,7 +93,7 @@ async def main():
             if 'מעבר סלעים' in t and 'בעוד' in t: said = True; break
             await pg.wait_for_timeout(250)
         ok('the demo drive announces the route point before it', said, t)
-        await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(1000)
+        await pg.evaluate("(() => { const q = () => document.querySelector('#view [data-act=stop]'); q().click(); if (q()) q().click(); })()"); await pg.wait_for_timeout(1000)
         # ---- a recording: points dropped on the way go into the route that the recording becomes
         await pg.click('#view .back'); await pg.wait_for_timeout(500)
         await fix(pts[0]); await pg.click('#view [data-act=record]'); await pg.wait_for_timeout(600)

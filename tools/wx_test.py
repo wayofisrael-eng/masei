@@ -82,7 +82,7 @@ async def main():
         await pg.goto(URL); await ready(pg)
         csp = await pg.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
         hosts = sorted(set(re.findall(r'https?://[^\s;]+', csp)))
-        ok('the page may reach two outside addresses only: the weather service and the nonprofit's server', hosts == ['https://2aej9317wf.execute-api.il-central-1.amazonaws.com', 'https://api.open-meteo.com'], hosts)
+        ok('the page may reach three outside addresses only: the weather service, and the server and files of the nonprofit', hosts == ['https://2aej9317wf.execute-api.il-central-1.amazonaws.com', 'https://api.open-meteo.com', 'https://masei-media-223271593035.s3.il-central-1.amazonaws.com'], hosts)
 
         # ---- a route of the nonprofit, with its own heights
         rid = await pg.evaluate("(__masei.state.routes.find(r => !r.mine && !r.cat && r.asc != null) || {}).id")

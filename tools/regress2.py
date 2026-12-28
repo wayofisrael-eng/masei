@@ -61,6 +61,7 @@ async def main():
         await pg.click('#btnLayers'); await pg.wait_for_timeout(400)
         await pg.click('#view [data-act=legend]'); await pg.wait_for_timeout(500)
         leg = await ev("document.querySelector('#view').innerText")
+        ok('every line sample of the legend is really drawn', await ev("[...document.querySelectorAll('#view svg.sw')].every(e => { const s = getComputedStyle(e); return e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) >= 14; })"))
         ok('legend explains the five grades', all(s in leg for s in ('דירוג 1–2', 'דירוג 3', 'דירוג 4', 'דירוג 5', 'אינה בהכרח דרך קלה')))
         await pg.click('#view .back'); await pg.wait_for_timeout(400)
 

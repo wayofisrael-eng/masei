@@ -151,7 +151,7 @@ h3 small{font-weight:400;color:var(--soft);font-size:12.5px;margin-inline-start:
 .spot{width:24px;height:24px;border-radius:50%;border:4px solid #F2B824;background:rgba(20,17,15,.22);box-shadow:0 0 0 2px #14110F,0 2px 8px rgba(0,0,0,.4)}
 .pdot{width:14px;height:14px;border-radius:50%;background:#14110F;border:3px solid #F2B824}
 .lg{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
-.lg .sw{flex:none;width:60px;height:16px}.lg .ki{width:26px;height:26px;margin-inline:17px}
+.lg .sw{flex:none;display:block;width:60px;height:16px;padding:0;border:0}.lg .lgu{background:#2F7FA6;box-shadow:inset 0 0 0 8px #2F7FA6,inset 0 0 0 20px #fff}.lg .ki{width:26px;height:26px;margin-inline:17px}
 .check{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;padding:11px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}
 .check i{flex:none;width:24px;height:24px;border-radius:8px;border:2px solid var(--soft);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:15px}
 .check.on i{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}.check.on i::after{content:'✓'}.check.on span{color:var(--soft)}
@@ -310,3 +310,9 @@ body.rest .search{visibility:hidden}body.rest #btnLayers{display:none}
 #nearBox{margin-bottom:10px}#nearBox h3{margin-top:4px}
 .near .nd{text-align:end;white-space:nowrap;margin-inline-start:auto}.near .nd b{display:block;font-variant-numeric:tabular-nums}.near .nd small{display:block}
 .near .first b{font-size:18px}
+.mypin.usr svg{fill:#2F7FA6;stroke:#fff}.mypin.usr svg circle{fill:#fff}
+.media figure{margin:0;flex:none;display:grid;gap:6px;justify-items:center}
+.crewh .row{background:color-mix(in srgb,var(--gold) 16%,var(--panel));border:1.5px solid color-mix(in srgb,var(--gold) 45%,transparent);border-radius:16px;padding:13px 12px;margin-bottom:8px}.crewh .row b{font-size:17px}
+.rdy .mini{margin-inline-start:auto}
+.postimg{display:block;width:100%;max-width:340px;margin:8px auto 4px;border-radius:16px;border:1px solid var(--line)}
+.how .btn2{background:var(--panel)}

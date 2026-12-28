@@ -16,7 +16,7 @@ html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
 html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>ידיעת דרך · מסעי: ניווט שטח 4X4</title>')
 URL = 'https://wayofisrael-eng.github.io/masei/'
 head = '''<meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob: https://api.open-meteo.com https://2aej9317wf.execute-api.il-central-1.amazonaws.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://2aej9317wf.execute-api.il-central-1.amazonaws.com https://masei-media-223271593035.s3.il-central-1.amazonaws.com; media-src 'self' data: blob: https://2aej9317wf.execute-api.il-central-1.amazonaws.com https://masei-media-223271593035.s3.il-central-1.amazonaws.com; font-src 'self'; connect-src 'self' data: blob: https://api.open-meteo.com https://2aej9317wf.execute-api.il-central-1.amazonaws.com https://masei-media-223271593035.s3.il-central-1.amazonaws.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ידיעת דרך · מסעי">

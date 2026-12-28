@@ -2,7 +2,7 @@
 """The app and the approval page against the real code of the server (a played AWS). usage: python3 tools/srv_test.py URL SERVER_DIR"""
 import os, sys, json, asyncio, time, re
 URL, SD = sys.argv[1:3]; API = 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'
-os.environ.update(AWS_DEFAULT_REGION='il-central-1', AWS_ACCESS_KEY_ID='x', AWS_SECRET_ACCESS_KEY='x', TABLE='masei-main', SITE=URL)
+os.environ.update(AWS_DEFAULT_REGION='il-central-1', AWS_ACCESS_KEY_ID='x', AWS_SECRET_ACCESS_KEY='x', TABLE='masei-main', BUCKET='masei-media-x', SITE=URL)
 from moto import mock_aws
 import boto3
 from playwright.async_api import async_playwright
