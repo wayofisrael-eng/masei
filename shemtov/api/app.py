@@ -1,0 +1,99 @@
+"""Shem Tov, the study room: passes sealed notes between the phones of one room until they are connected directly.
+The key of a room is in the part of the link after #, which never reaches a server. Everything a phone sends is encrypted with it,
+so what is kept here cannot be read here: not names, not chat, not notes. No address of a device is kept or logged."""
+import base64, datetime, hmac, json, os, re, time
+from zoneinfo import ZoneInfo
+import boto3
+from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
+
+T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
+IL = ZoneInfo('Asia/Jerusalem')
+MAX_PEERS, ALIVE, KEEP = 4, 45, 45 * 86400        # people in a room, seconds until a silent phone counts as gone, how long an unused room is kept
+CAPS = {'rooms': 1500, 'kb': 1_500_000}           # for one day, all rooms together
+ID, AUTH, PID, SEAL = (re.compile(p) for p in (r'[A-Za-z0-9_-]{14}', r'[A-Za-z0-9_-]{22}', r'[A-Za-z0-9_-]{8,16}', r'[A-Za-z0-9_-]+'))
+
+class Bad(Exception):
+    def __init__(self, what, code=400): super().__init__(what); self.code = code
+def out(code, body):
+    return {'statusCode': code, 'headers': {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff'}, 'body': json.dumps(body, default=int)}
+def day(): return datetime.datetime.now(IL).strftime('%Y-%m-%d')
+def add(pk, sk, field, n=1, ttl=None):
+    e, v, names = 'ADD #f :n', {':n': n}, {'#f': field}
+    if ttl: e += ' SET #t = :t'; v[':t'] = ttl; names['#t'] = 'ttl'
+    return int(T.update_item(Key={'pk': pk, 'sk': sk}, UpdateExpression=e, ExpressionAttributeNames=names, ExpressionAttributeValues=v, ReturnValues='UPDATED_NEW')['Attributes'][field])
+def cap(kind, n=1):
+    if add('CAP', day(), kind, n, int(time.time()) + 3 * 86400) > CAPS[kind]: raise Bad('busy', 429)
+def field(b, k, rx):
+    v = b.get(k)
+    if not isinstance(v, str) or not rx.fullmatch(v): raise Bad(k)
+    return v
+def number(b, k, lo, hi):
+    v = b.get(k, lo)
+    if type(v) is not int or not lo <= v <= hi: raise Bad(k)
+    return v
+
+def room(b):
+    now = int(time.time()); rid, auth, pid = field(b, 'id', ID), field(b, 'a', AUTH), field(b, 'p', PID)
+    after, sv = number(b, 'after', -1, 10**9), number(b, 'sv', 0, 10**15)
+    notes, snap = b.get('out') or [], b.get('snap')
+    if not isinstance(notes, list) or len(notes) > 24 or any(not isinstance(x, str) or len(x) > 32000 or not SEAL.fullmatch(x) for x in notes): raise Bad('out')
+    if snap is not None and (not isinstance(snap, str) or len(snap) > 60000 or not SEAL.fullmatch(snap)): raise Bad('snap')
+    pk = 'R#' + rid
+    m = T.get_item(Key={'pk': pk, 'sk': 'meta'}, ConsistentRead=True).get('Item')
+    if not m:
+        if b.get('new') is not True: raise Bad('none', 404)
+        cap('rooms'); m = {'pk': pk, 'sk': 'meta', 'a': auth, 'n': 0, 'sv': 0, 'ttl': now + KEEP}
+        try: T.put_item(Item=m, ConditionExpression='attribute_not_exists(pk)')
+        except ClientError as e:
+            if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+            m = T.get_item(Key={'pk': pk, 'sk': 'meta'}, ConsistentRead=True)['Item']
+        add('COUNT', day(), 'rooms')
+    if not hmac.compare_digest(m['a'], auth): raise Bad('key', 401)            # not 403: the site answers that with its own page
+
+    # in one read: the notes that this phone has not seen, and who is here
+    n0 = int(m['n']); lo = (after if after >= 0 else n0) + 1
+    got = T.query(KeyConditionExpression=Key('pk').eq(pk) & Key('sk').between('M#%09d' % lo, 'P#~'), ConsistentRead=True)['Items']
+    here = [x['sk'][2:] for x in got if x['sk'][0] == 'P' and int(x['at']) > now - ALIVE and x['sk'][2:] != pid]
+    res = {'peers': here, 'sv': int(m['sv'])}
+    if b.get('peek') is True: return out(200, {**res, 'snap': m.get('snap')})
+    if b.get('bye') is True:
+        T.delete_item(Key={'pk': pk, 'sk': 'P#' + pid})
+    else:
+        if len(here) >= MAX_PEERS: raise Bad('full', 409)
+        T.put_item(Item={'pk': pk, 'sk': 'P#' + pid, 'at': now, 'ttl': now + 86400})
+        if here and m.get('met') != day():
+            T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET met = :d', ExpressionAttributeValues={':d': day()}); add('COUNT', day(), 'meets')
+    if notes or snap: cap('kb', 1 + sum(map(len, notes)) // 1024 + len(snap or '') // 1024)
+    if notes:
+        top = add(pk, 'meta', 'n', len(notes))
+        for i, x in enumerate(notes): T.put_item(Item={'pk': pk, 'sk': 'M#%09d' % (top - len(notes) + 1 + i), 'f': pid, 'b': x, 'at': now, 'ttl': now + 900})
+    if snap and sv > m['sv']:
+        try: T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET snap = :s, sv = :v, #t = :t', ConditionExpression='sv < :v', ExpressionAttributeNames={'#t': 'ttl'}, ExpressionAttributeValues={':s': snap, ':v': sv, ':t': now + KEEP}); res['sv'] = sv
+        except ClientError as e:
+            if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+    elif int(m['ttl']) < now + KEEP - 86400: T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET #t = :t', ExpressionAttributeNames={'#t': 'ttl'}, ExpressionAttributeValues={':t': now + KEEP})
+    msgs, want = [], lo                               # a number that is missing for a moment is still being written: wait for it, so that nothing is skipped
+    for x in got:
+        if x['sk'][0] != 'M': continue
+        i = int(x['sk'][2:])
+        if i != want and int(x['at']) > now - 4: break
+        msgs.append([i, x['f'], x['b']]); want = i + 1
+    res['n'] = max([n0 if after < 0 else after] + [x[0] for x in msgs])
+    res['msgs'] = [x for x in msgs if x[1] != pid]
+    if after < 0 or sv < int(m['sv']): res['snap'] = m.get('snap')
+    return out(200, res)
+
+def handler(ev, ctx):
+    try:
+        raw = ev.get('body') or ''
+        if ev.get('isBase64Encoded'): raw = base64.b64decode(raw).decode('utf-8')
+        if len(raw) > 200_000: raise Bad('long')
+        b = json.loads(raw)
+        if not isinstance(b, dict): raise Bad('body')
+        return room(b)
+    except Bad as e: return out(e.code, {'error': str(e)})
+    except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
+    except Exception as e:
+        print('ERROR', type(e).__name__, getattr(e, 'response', {}).get('Error', {}).get('Code', ''))   # never the content of a request
+        return out(500, {'error': 'server'})

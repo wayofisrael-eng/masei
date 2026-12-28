@@ -1,0 +1,150 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Shem Tov - the site and its study room, of the nonprofit. Apart from the Masei server; only the way in is shared.
+Parameters:
+  # empty until the certificate exists; then shemtov.wayofisrael.co.il answers from here
+  Cert: {Type: String, Default: ''}
+  Host: {Type: String, Default: shemtov.wayofisrael.co.il}
+Conditions:
+  Named: !Not [!Equals [!Ref Cert, '']]
+Resources:
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: masei-room
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}, {AttributeName: sk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}, {AttributeName: sk, KeyType: RANGE}]
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /aws/lambda/masei-room, RetentionInDays: 14}
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: masei-fn-room
+      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/masei-fn-boundary
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: own
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query], Resource: !GetAtt Table.Arn}
+              - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !Sub '${Logs.Arn}'}
+  Fn:
+    Type: AWS::Lambda::Function
+    DependsOn: Logs
+    Properties:
+      FunctionName: masei-room
+      Runtime: python3.13
+      Architectures: [arm64]
+      Handler: app.handler
+      Code: ../shemtov/api
+      MemorySize: 512
+      Timeout: 10
+      Role: !GetAtt Role.Arn
+      Environment: {Variables: {TABLE: !Ref Table}}
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: {Name: masei-room, ProtocolType: HTTP}
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties: {ApiId: !Ref Api, IntegrationType: AWS_PROXY, IntegrationUri: !GetAtt Fn.Arn, PayloadFormatVersion: '2.0'}
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /api/room', Target: !Sub 'integrations/${Integration}'}
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingRateLimit: 40, ThrottlingBurstLimit: 80}
+  Allow:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Fn
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*
+
+  Files:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub masei-shemtov-${AWS::AccountId}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+  FilesPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Files
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${Files.Arn}/*'
+            Condition: {StringEquals: {'AWS:SourceArn': !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${Site}'}}
+  Oac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig: {Name: masei-shemtov, OriginAccessControlOriginType: s3, SigningBehavior: always, SigningProtocol: sigv4}
+  Pages:                                              # /halom/ is halom/index.html; without the last slash the browser is sent to the address with it
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: masei-shemtov-pages
+      AutoPublish: true
+      FunctionConfig: {Comment: folders, Runtime: cloudfront-js-2.0}
+      FunctionCode: |
+        function handler(event) {
+          var r = event.request, u = r.uri;
+          if (u.endsWith('/')) { r.uri = u + 'index.html'; return r; }
+          if (u.lastIndexOf('.') < u.lastIndexOf('/')) return { statusCode: 301, statusDescription: 'Moved', headers: { location: { value: u.replace(/^\/+/, '/') + '/' } } };
+          return r;
+        }
+  Safe:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: masei-shemtov
+        SecurityHeadersConfig:
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, Override: true}
+          ContentTypeOptions: {Override: true}
+          ReferrerPolicy: {ReferrerPolicy: strict-origin-when-cross-origin, Override: true}
+  Site:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Shem Tov
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200
+        DefaultRootObject: index.html
+        Aliases: !If [Named, [!Ref Host], !Ref 'AWS::NoValue']
+        ViewerCertificate: !If [Named, {AcmCertificateArn: !Ref Cert, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021}, {CloudFrontDefaultCertificate: true}]
+        Origins:
+          - {Id: files, DomainName: !GetAtt Files.RegionalDomainName, OriginAccessControlId: !GetAtt Oac.Id, S3OriginConfig: {OriginAccessIdentity: ''}}
+          - {Id: room, DomainName: !Sub '${Api}.execute-api.${AWS::Region}.amazonaws.com', CustomOriginConfig: {OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2]}}
+        DefaultCacheBehavior:
+          TargetOriginId: files
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # CachingOptimized: as long as the file itself says
+          ResponseHeadersPolicyId: !Ref Safe
+          FunctionAssociations: [{EventType: viewer-request, FunctionARN: !GetAtt Pages.FunctionARN}]
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: room
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad        # CachingDisabled
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # everything but the host
+        CustomErrorResponses:
+          - {ErrorCode: 403, ResponseCode: 404, ResponsePagePath: /404.html, ErrorCachingMinTTL: 60}
+Outputs:
+  Url: {Value: !Sub 'https://${Site.DomainName}'}
+  Id: {Value: !Ref Site}
+  Bucket: {Value: !Ref Files}

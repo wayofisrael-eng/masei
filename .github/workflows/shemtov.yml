@@ -1,0 +1,55 @@
+# Tests the study room and puts it and the Shem Tov site in the account of the nonprofit. Apart from the Masei server. No key is stored anywhere.
+name: shemtov
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['shemtov/**', 'infra/shemtov.yaml', '.github/workflows/shemtov.yml']
+permissions: {id-token: write, contents: read}
+concurrency: shemtov
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: The code
+        run: |
+          git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
+      - name: Tests
+        run: python3 -m pip install -q 'moto[dynamodb]' boto3 && python3 shemtov/api/test_api.py
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::223271593035:role/masei-deploy
+          role-session-name: shemtov
+          aws-region: il-central-1
+      - name: Certificate
+        run: |
+          H=shemtov.wayofisrael.co.il
+          C=$(aws acm list-certificates --region us-east-1 --query "CertificateSummaryList[?DomainName=='$H'].CertificateArn | [0]" --output text 2>/tmp/err || echo None)
+          if [ "$C" = None ] || [ -z "$C" ]; then
+            C=$(aws acm request-certificate --region us-east-1 --domain-name $H --validation-method DNS --query CertificateArn --output text 2>>/tmp/err) || { echo "::warning title=certificate::$(tr '\n' ' ' </tmp/err | cut -c1-500)"; exit 0; }
+            sleep 10
+          fi
+          S=$(aws acm describe-certificate --region us-east-1 --certificate-arn $C --query Certificate.Status --output text)
+          echo "::notice title=certificate::$S $(aws acm describe-certificate --region us-east-1 --certificate-arn $C --query 'Certificate.DomainValidationOptions[0].ResourceRecord.[Name,Type,Value]' --output text | tr '\t' ' ')"
+          [ "$S" = ISSUED ] && echo "CERT=$C" >> $GITHUB_ENV || true
+      - name: Deploy
+        run: |
+          rm -rf shemtov/api/__pycache__ shemtov/api/test_api.py
+          aws cloudformation package --template-file infra/shemtov.yaml --s3-bucket masei-deploy-223271593035 --output-template-file /tmp/out.yaml >/dev/null
+          if ! aws cloudformation deploy --template-file /tmp/out.yaml --stack-name masei-shemtov --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset --parameter-overrides Cert=$CERT 2>/tmp/err; then
+            echo "::error title=deploy::$(tr '\n' ' ' </tmp/err | cut -c1-600)"
+            aws cloudformation describe-stack-events --stack-name masei-shemtov --query "StackEvents[?contains(ResourceStatus,'FAILED')].[LogicalResourceId,ResourceStatusReason]" --output text | tail -6 | while read -r l; do echo "::error title=event::${l:0:600}"; done
+            exit 1
+          fi
+      - name: Files
+        run: |
+          o() { aws cloudformation describe-stacks --stack-name masei-shemtov --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          B=$(o Bucket); U=$(o Url)
+          # the files with a mark in their name never change; they go first and the pages after them, so that no page asks for a file that is not there yet
+          [ -d shemtov/site/a ] && aws s3 sync shemtov/site/a s3://$B/a --cache-control 'public,max-age=31536000,immutable' --only-show-errors
+          aws s3 sync shemtov/site s3://$B --exclude 'a/*' --cache-control 'public,max-age=0,must-revalidate' --delete --only-show-errors
+          aws cloudfront create-invalidation --distribution-id $(o Id) --paths '/*' >/dev/null
+          echo "::notice title=url::$U"
+          sleep 5
+          echo "::notice title=alive::page $(curl -sS -o /dev/null -w '%{http_code}' $U/), missing page $(curl -sS -o /dev/null -w '%{http_code}' $U/none.txt), no room $(curl -sS -X POST -d '{"id":"aaaaaaaaaaaaaa","a":"aaaaaaaaaaaaaaaaaaaaaa","p":"aaaaaaaa"}' $U/api/room | cut -c1-100)"
