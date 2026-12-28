@@ -16,7 +16,7 @@ with sync_playwright() as p:
     br=p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required'])
     errs=[]
     def phone(w=390,h=844,p2p=True,lv=3):
-        c=br.new_context(viewport={'width':w,'height':h},permissions=['microphone','camera','clipboard-write'],has_touch=True);g=c.new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.on('console',lambda m:m.type=='error' and 'Failed to load' not in m.text and errs.append(m.text));g.route('**/sefaria.org.il/**',mock);g.route('https://www.sefaria.org.il/**',mock)
+        c=br.new_context(viewport={'width':w,'height':h},permissions=['microphone','camera','clipboard-write'],has_touch=True);g=c.new_page();g.on('pageerror',lambda e:errs.append((e.stack or str(e))[:300]));g.on('console',lambda m:m.type=='error' and 'Failed to load' not in m.text and errs.append(m.text));g.route('**/sefaria.org.il/**',mock);g.route('https://www.sefaria.org.il/**',mock)
         if not p2p: g.add_init_script("delete window.RTCPeerConnection")
         lv and g.add_init_script("localStorage.getItem('st_lv')||localStorage.setItem('st_lv','%d')"%lv);g.add_init_script("window.__o=[];window.open=u=>{__o.push(u)}");return g
     st=lambda g:g.evaluate("JSON.parse(JSON.stringify(_t.state()))")

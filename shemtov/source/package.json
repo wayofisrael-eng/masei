@@ -15,6 +15,7 @@
     "@fontsource/frank-ruhl-libre": "^6.0.0",
     "@hebcal/core": "^6.17.2",
     "@hebcal/hdate": "^0.23.3",
+    "axe-core": "^4.14.1",
     "morphhb": "^2.0.2"
   }
 }

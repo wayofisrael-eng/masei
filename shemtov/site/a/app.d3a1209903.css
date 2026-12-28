@@ -33,7 +33,7 @@
 #hg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}#hg>li>button{font-size:20px;white-space:normal;line-height:1.25}
 #xt p{margin:14px 0 8px}#fmv .dk{max-width:760px;margin-inline:0}
 
-.fct{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.fct>div{background:var(--klaf);color:var(--ink);border-radius:12px;padding:12px 14px}.fct dt{color:#53607a}.fct dd{margin:0;font:900 40px/1.1 "Frank Ruhl Libre",David,serif}.fct small{display:block;color:#53607a;font-size:14px}
+.fct{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.fct>div{background:var(--klaf);color:var(--ink);border-radius:12px;padding:12px 14px}.fct dt{color:#53607a}.fct dd{margin:0}.fct dd b{display:block;font:900 40px/1.1 "Frank Ruhl Libre",David,serif}.fct small{display:block;color:#53607a;font-size:14px}
 #fcw,#fcd{list-style:none;padding:0;display:grid;gap:8px;max-width:640px}#fcw li{font:500 24px "Frank Ruhl Libre",David,serif;background:var(--deep);border-radius:10px;padding:8px 14px}#fcd li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:baseline}#fcd b{font:900 34px "Frank Ruhl Libre",David,serif;color:var(--oil)}#fcd span{font:500 20px/1.6 "Frank Ruhl Libre",David,serif}
 
 .date .big{font-size:clamp(38px,10vw,64px);font-weight:900}

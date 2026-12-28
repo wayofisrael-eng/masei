@@ -16,7 +16,7 @@ button,.btn{font:600 17px Rubik,Arial;min-height:48px;padding:10px 20px;border:0
 :focus-visible{outline:3px solid var(--oil);outline-offset:2px}
 input,select,textarea{font:17px Rubik,Arial;width:100%;min-height:48px;padding:9px 12px;border-radius:10px;border:1.5px solid #ffffff55;background:var(--deep);color:var(--moon);color-scheme:dark}
 label{display:block;font-size:15px;color:var(--dim)}label>input:not([type=checkbox]),label>select,label>textarea{margin-top:4px;color:var(--moon)}
-.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--moon);font-size:16px}.ck input{width:24px;min-height:24px;flex:none;accent-color:var(--oil)}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--moon);font-size:16px}.ck input{width:28px;min-height:28px;height:28px;flex:none;accent-color:var(--oil)}
 .band{padding-block:clamp(28px,5vw,60px);padding-inline:max(5vw,16px)}.in{max-width:1060px;margin:auto}
 .row{display:flex;flex-wrap:wrap;gap:10px}.two{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}@media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 nav{position:sticky;top:0;z-index:5;background:var(--deep);display:flex;justify-content:center;padding-inline:8px}
@@ -28,13 +28,23 @@ main>section{display:none}main>section.on{display:block}
 /* שדה על רקע בהיר: תמיד לבן עם אותיות כהות, גם כשהוא בתוך תווית */
 .klaf :is(input,select,textarea):not([type=checkbox]):not(#_),.card :is(input,select,textarea):not([type=checkbox]):not(#_),#shb :is(input,select,textarea):not([type=checkbox]):not(#_){background:#fff;color:var(--ink);-webkit-text-fill-color:var(--ink);border-color:#16233f66;color-scheme:light;caret-color:var(--ink)}
 input::placeholder,textarea::placeholder{color:#a9b7d2;opacity:1}#htx::placeholder{color:#5f6c85}.klaf a:not(.btn),.hres article a:not(.btn){color:#2f4470}.btn:not(.q):not(#_){color:var(--ink)}.klaf ::placeholder,.card ::placeholder,#shb ::placeholder{color:#5f6c85!important;-webkit-text-fill-color:#5f6c85}.klaf label{color:#53607a}.klaf .ck{color:var(--ink)}
+/* מילוי אוטומטי של הדפדפן ורשימות בחירה: שיהיה אפשר לקרוא גם שם */
+option,optgroup{background:#fff;color:#16233f}
+input:-webkit-autofill,select:-webkit-autofill,textarea:-webkit-autofill{-webkit-text-fill-color:var(--moon)!important;caret-color:var(--moon);box-shadow:0 0 0 80px var(--deep) inset!important}
+:is(.klaf,.card,#shb,.hp) :is(input,select,textarea):-webkit-autofill:not(#_){-webkit-text-fill-color:var(--ink)!important;caret-color:var(--ink);box-shadow:0 0 0 80px #fff inset!important}
+.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:30;background:var(--oil);color:var(--ink);padding:12px 18px;border-radius:0 0 12px 12px;font-weight:600}.skip:focus{top:0}main:focus{outline:0}
+.fnd{display:block;background:var(--deep);color:var(--moon);text-decoration:none;text-align:center;padding:20px max(5vw,16px)}.fnd b{display:block;font:900 clamp(26px,7vw,34px)/1.2 "Frank Ruhl Libre",David,serif;color:var(--oil);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}.fnd span{display:block;margin-top:8px}
+.fl{display:flex;flex-wrap:wrap;gap:4px 20px;margin:14px 0 0}.fl a{color:var(--moon);min-height:44px;display:inline-flex;align-items:center;font-size:16px}
+@media(forced-colors:active){button,.btn,input,select,textarea{border:1px solid}[aria-pressed=true],.on{outline:2px solid}}
+@media(max-height:430px) and (orientation:landscape){nav,.top,#vids{position:static!important}}
+@media print{*{background:none!important;color:#000!important;box-shadow:none!important;text-shadow:none!important}nav,#sub,footer,button,.btn,.skip,form,.f{display:none!important}body{font-size:12pt}a{text-decoration:none}}
 .hi{color:var(--oil)}.klaf .hi{color:#8a6a00}
 small{font-size:14px;color:var(--dim)}
 #hchips button{min-height:44px;padding:8px 16px;font-weight:400;border-radius:99px}
 </style></head><body>
-<nav id="nav"><a class="lg" href="#bayit">שם טוב</a><a href="/heder/" data-g="l">לומדים</a><a href="#shem" data-g="m">המשפחה</a><a href="#halom" data-g="h">חלום</a></nav>
-<div id="sub"><div data-g="l"><a href="/heder/">חדר לימוד</a><a href="/hatchala/">אף פעם לא למדתי</a><a href="/sipurim/">סיפורי חז״ל</a><a href="#kohelet">קהלת, כל הספר</a></div><div data-g="m"><a href="#shem">השם שלי</a><a href="#bohrim">בוחרים שם</a><a href="#mishpacha">פסוק למשפחה</a><a href="#bracha">שולחים ברכה</a><a href="#azkara">תאריכים ואזכרה</a></div></div>
-<main>
+<a class="skip" href="#main">דילוג לתוכן</a><nav id="nav" aria-label="ראשי"><a class="lg" href="#bayit">שם טוב</a><a href="/heder/" data-g="l">לומדים</a><a href="#shem" data-g="m">המשפחה</a><a href="#halom" data-g="h">חלום</a></nav>
+<div id="sub" role="navigation" aria-label="בתוך המדור"><div data-g="l"><a href="/heder/">חדר לימוד</a><a href="/hatchala/">אף פעם לא למדתי</a><a href="/sipurim/">סיפורי חז״ל</a><a href="#kohelet">קהלת, כל הספר</a><a href="/hipus/">איפה זה כתוב?</a></div><div data-g="m"><a href="#shem">השם שלי</a><a href="#bohrim">בוחרים שם</a><a href="#mishpacha">פסוק למשפחה</a><a href="#bracha">שולחים ברכה</a><a href="#azkara">תאריכים ואזכרה</a></div></div>
+<main id="main" tabindex="-1">
 
 <section id="s-bayit">
 <style>
@@ -59,6 +69,7 @@ small{font-size:14px;color:var(--dim)}
 <div class="hm"><h1>שם טוב</h1><p class="v">טוֹב שֵׁם מִשֶּׁמֶן טוֹב</p><p class="src" style="color:var(--moon);margin:4px auto 0">קהלת ז, א</p><p class="td" id="htd"></p></div>
 <div id="bk2"></div>
 <div class="dv"><b>פסוק להיום</b><p class="v" id="dvt"></p><div class="row"><span id="dvr"></span><button id="dvs" class="q" type="button">לשלוח למישהו</button><a class="btn q" href="/heder/">ללמוד עם חבר</a></div></div>
+<a class="fnd" href="/hipus/"><b>איפה זה כתוב?</b><span>כותבים מילה, ורואים איפה היא בתנ״ך ובסיפורי חז״ל</span></a>
 <div class="drs">
 <article class="dr"><a class="wn w1" href="/heder/" aria-hidden="true" tabindex="-1"><i></i><i></i><i></i><i></i><i></i><b class="m">א</b><b class="f">נ</b></a><div><h2><a href="/heder/">לומדים ביחד</a></h2><p>שולחים קישור לחבר, מדברים, ולומדים מאותו דף. גם אם אף פעם לא למדתם. פעם אחת, או קבוע ביומן.</p></div><div class="ls"><a class="b" href="/heder/">פותחים חדר</a><a href="/hatchala/">אף פעם לא למדתי</a><a href="/sipurim/">סיפורי חז״ל</a><a href="/heder/parasha/" id="hpar">פרשת השבוע</a><a href="/heder/avot/">פרקי אבות</a><a href="#kohelet">קהלת</a></div></article>
 <article class="dr"><a class="wn w2" href="#shem" aria-hidden="true" tabindex="-1"><span id="hnm"></span></a><div><h2><a href="#shem">המשפחה</a></h2><p>לכל שם יש פסוק. לכל תאריך יש יום בלוח העברי.</p></div><div class="ls"><a class="b" href="#shem">הפסוק של השם שלי</a><a href="#bohrim">בוחרים שם לתינוק</a><a href="#bracha">שולחים ברכה</a><a href="#azkara">תאריך עברי ואזכרה</a><a href="#mishpacha">פסוק לכל המשפחה</a></div></article>
@@ -102,7 +113,7 @@ small{font-size:14px;color:var(--dim)}
 <div class="band" id="otb"><div class="in"><h2 id="oth"></h2><p class="lead">לכל אות בשם, פסוק מתהילים קי״ט שמתחיל בה.</p><div id="otv" class="otv"></div><div class="row" style="margin-top:14px"><a class="btn" id="otw" target="_blank" rel="noopener">שולחים את הפסוקים</a><button class="q" id="otm">פסוקים אחרים</button></div><p class="src" id="ots" style="margin-top:14px"></p></div></div>
 
 <style>
-.fct{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.fct>div{background:var(--klaf);color:var(--ink);border-radius:12px;padding:12px 14px}.fct dt{color:#53607a}.fct dd{margin:0;font:900 40px/1.1 "Frank Ruhl Libre",David,serif}.fct small{display:block;color:#53607a;font-size:14px}
+.fct{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}.fct>div{background:var(--klaf);color:var(--ink);border-radius:12px;padding:12px 14px}.fct dt{color:#53607a}.fct dd{margin:0}.fct dd b{display:block;font:900 40px/1.1 "Frank Ruhl Libre",David,serif}.fct small{display:block;color:#53607a;font-size:14px}
 #fcw,#fcd{list-style:none;padding:0;display:grid;gap:8px;max-width:640px}#fcw li{font:500 24px "Frank Ruhl Libre",David,serif;background:var(--deep);border-radius:10px;padding:8px 14px}#fcd li{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;align-items:baseline}#fcd b{font:900 34px "Frank Ruhl Libre",David,serif;color:var(--oil)}#fcd span{font:500 20px/1.6 "Frank Ruhl Libre",David,serif}
 </style>
 <div class="band" id="fc"><div class="in"><h2>שבעים פנים לשם</h2><p class="lead">״כשם שיין חשבונו שבעים, כך יש שבעים פנים בתורה״ (<a href="https://www.sefaria.org.il/Bamidbar_Rabbah.13.16?lang=he" target="_blank" rel="noopener">במדבר רבה יג</a>). הנה עוד כמה פנים לשם.</p>
@@ -163,7 +174,7 @@ small{font-size:14px;color:var(--dim)}
 <div id="b0"><div class="band"><div class="in"><h2>בוחרים שם. לבד, בזוג או עם כל המשפחה</h2>
 <p class="lead">כל אחד בוחר בטלפון שלו, ובסוף רואים אילו שמות שניכם אהבתם.</p>
 <div class="chips" id="bsx" style="margin-top:14px"></div>
-<h3 style="margin-top:22px">מאיפה מתחילים?</h3><div class="ways" id="bw"></div>
+<h2 style="margin-top:22px;font-size:23px;font-weight:700">מאיפה מתחילים?</h2><div class="ways" id="bw"></div>
 <div id="bq" hidden style="max-width:560px;margin-top:16px"></div>
 <div class="row" style="margin-top:18px"><button class="q" id="bres" hidden></button><button class="q" id="ball">כל השמות, עם חיפוש</button></div>
 </div></div>
@@ -285,7 +296,7 @@ small{font-size:14px;color:var(--dim)}
 details summary{cursor:pointer;min-height:44px;font-weight:600;padding:10px 0}
 </style>
 <div class="band kh"><div class="in"><h2>קהלת, כל הספר</h2><p class="v" style="margin-top:16px">בִּקְּשׁוּ חֲכָמִים לִגְנוֹז סֵפֶר קֹהֶלֶת מִפְּנֵי שֶׁדְּבָרָיו סוֹתְרִין זֶה אֶת זֶה. וּמִפְּנֵי מָה לֹא גְּנָזוּהוּ? מִפְּנֵי שֶׁתְּחִילָּתוֹ דִּבְרֵי תוֹרָה וְסוֹפוֹ דִּבְרֵי תוֹרָה.</p><p class="src"><a style="color:inherit" href="https://www.sefaria.org.il/Shabbat.30b.3?lang=he" target="_blank" rel="noopener">תלמוד בבלי, שבת ל ע״ב</a></p><p style="font-size:19px;margin-top:14px">12 פרקים, מנוקדים. נוגעים בפסוק ופותחים את רש״י, אבן עזרא, מצודת דוד וקהלת רבה.</p><div class="row" style="margin-top:14px"><a class="btn" href="/heder/#n=K.1">לומדים את זה עם חבר</a></div></div></div>
-<div class="band klaf ch" id="kread"><div class="in"><div class="kchips" id="kchips"></div><div class="kbar"><button class="q" id="kall"></button><button class="q" id="ksm" aria-label="אותיות קטנות יותר">א−</button><button class="q" id="kbig" aria-label="אותיות גדולות יותר">א+</button></div>
+<div class="band klaf ch" id="kread"><div class="in"><div class="kchips" id="kchips"></div><div class="kbar"><button class="q" id="kall"></button><button class="q" id="ksm" aria-label="א−, אותיות קטנות יותר">א−</button><button class="q" id="kbig" aria-label="א+, אותיות גדולות יותר">א+</button></div>
 <label style="max-width:420px;margin-top:12px">חיפוש בתוך קהלת<input id="ks" maxlength="20" autocomplete="off" placeholder="למשל: זמן, שמחה, טוב"></label><p class="src" id="kn" role="status"></p><p class="src" id="kpt"></p>
 <div id="kbody"></div>
 <div id="kfoot"><div class="row" style="margin-top:20px"><button id="kdone"></button><button class="q" id="kprev">הפרק הקודם</button><button class="q" id="knext">הפרק הבא</button><a class="btn" id="kinv">לומדים את הפרק עם חבר, בחדר</a></div></div></div></div>
@@ -293,7 +304,7 @@ details summary{cursor:pointer;min-height:44px;font-weight:600;padding:10px 0}
 </main>
 <footer class="band" style="background:var(--deep)"><div class="in"><p>״שם טוב״ הוא של עמותת ידיעת דרך ישראל. טיולי שטח, מורשת וחילוץ בהתנדבות. חינם, בלי הרשמה, והשמות נשארים אצלכם בטלפון. אנחנו סופרים רק כניסות ולחיצות.</p>
 <div class="row"><a class="btn q" href="https://www.instagram.com/wayofisrael4x4" target="_blank" rel="noopener">עוקבים באינסטגרם</a><a class="btn q" href="https://www.facebook.com/wayofisrael4x4" target="_blank" rel="noopener">בפייסבוק</a><a class="btn q" href="https://www.wayofisrael.co.il/דרך-ומורשת" target="_blank" rel="noopener">תפילות וברכות</a></div>
-<p class="src" style="margin-top:18px">נוסח המקרא: כתב יד לנינגרד (Westminster Leningrad Codex, Open Scriptures Hebrew Bible, CC BY 4.0), בהשוואה ל״מקרא על פי המסורה״. שם ה׳ נכתב יְיָ, כמו בסידור. הציטוטים מובאים כלשונם מתוך ספריא: רש״י על קהלת ממהדורת מצודה 1981–2001 (CC BY), התלמוד ממהדורת וויליאם דוידסון (CC BY-NC), והמדרש ממהדורת Midrash Rabbah TE (CC BY-NC). השמות הנפוצים של 2025: רשות האוכלוסין וההגירה.</p></div></footer>
+<div class="fl"><a href="/odot/">אודות, פרטיות ונגישות</a><a href="/odot/#takala">משהו לא עובד?</a></div><p class="src" style="margin-top:18px">נוסח המקרא: כתב יד לנינגרד (Westminster Leningrad Codex, Open Scriptures Hebrew Bible, CC BY 4.0), בהשוואה ל״מקרא על פי המסורה״. שם ה׳ נכתב יְיָ, כמו בסידור. הציטוטים מובאים כלשונם מתוך ספריא: רש״י על קהלת ממהדורת מצודה 1981–2001 (CC BY), התלמוד ממהדורת וויליאם דוידסון (CC BY-NC), והמדרש ממהדורת Midrash Rabbah TE (CC BY-NC). השמות הנפוצים של 2025: רשות האוכלוסין וההגירה.</p></div></footer>
 
 <style>
 #rv{position:fixed;inset:0;z-index:20;display:none;background:var(--sky) url(/*MOON*/) 50% 12%/cover;overflow:auto;padding:24px max(6vw,18px)}#rv.on{display:grid;align-content:safe center;justify-items:center;text-align:center;gap:16px}

@@ -19,7 +19,7 @@ button,.btn{font:600 17px Rubik,Arial;min-height:48px;padding:10px 20px;border:0
 :focus-visible{outline:3px solid var(--oil);outline-offset:2px}
 input,select,textarea{font:17px Rubik,Arial;width:100%;min-height:48px;padding:9px 12px;border-radius:10px;border:1.5px solid #ffffff55;background:var(--deep);color:var(--moon);color-scheme:dark}
 label{display:block;font-size:15px;color:var(--dim)}label>input:not([type=checkbox]),label>select,label>textarea{margin-top:4px;color:var(--moon)}
-.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--moon);font-size:16px}.ck input{width:24px;min-height:24px;flex:none;accent-color:var(--oil)}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--moon);font-size:16px}.ck input{width:28px;min-height:28px;height:28px;flex:none;accent-color:var(--oil)}
 .band{padding-block:clamp(28px,5vw,60px);padding-inline:max(5vw,16px)}.in{max-width:1060px;margin:auto}
 .row{display:flex;flex-wrap:wrap;gap:10px}.two{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}@media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 nav{position:sticky;top:0;z-index:5;background:var(--deep);display:flex;justify-content:center;padding-inline:8px}
@@ -31,6 +31,16 @@ main>section{display:none}main>section.on{display:block}
 /* שדה על רקע בהיר: תמיד לבן עם אותיות כהות, גם כשהוא בתוך תווית */
 .klaf :is(input,select,textarea):not([type=checkbox]):not(#_),.card :is(input,select,textarea):not([type=checkbox]):not(#_),#shb :is(input,select,textarea):not([type=checkbox]):not(#_){background:#fff;color:var(--ink);-webkit-text-fill-color:var(--ink);border-color:#16233f66;color-scheme:light;caret-color:var(--ink)}
 input::placeholder,textarea::placeholder{color:#a9b7d2;opacity:1}#htx::placeholder{color:#5f6c85}.klaf a:not(.btn),.hres article a:not(.btn){color:#2f4470}.btn:not(.q):not(#_){color:var(--ink)}.klaf ::placeholder,.card ::placeholder,#shb ::placeholder{color:#5f6c85!important;-webkit-text-fill-color:#5f6c85}.klaf label{color:#53607a}.klaf .ck{color:var(--ink)}
+/* מילוי אוטומטי של הדפדפן ורשימות בחירה: שיהיה אפשר לקרוא גם שם */
+option,optgroup{background:#fff;color:#16233f}
+input:-webkit-autofill,select:-webkit-autofill,textarea:-webkit-autofill{-webkit-text-fill-color:var(--moon)!important;caret-color:var(--moon);box-shadow:0 0 0 80px var(--deep) inset!important}
+:is(.klaf,.card,#shb,.hp) :is(input,select,textarea):-webkit-autofill:not(#_){-webkit-text-fill-color:var(--ink)!important;caret-color:var(--ink);box-shadow:0 0 0 80px #fff inset!important}
+.skip{position:absolute;inset-inline-start:8px;top:-90px;z-index:30;background:var(--oil);color:var(--ink);padding:12px 18px;border-radius:0 0 12px 12px;font-weight:600}.skip:focus{top:0}main:focus{outline:0}
+.fnd{display:block;background:var(--deep);color:var(--moon);text-decoration:none;text-align:center;padding:20px max(5vw,16px)}.fnd b{display:block;font:900 clamp(26px,7vw,34px)/1.2 "Frank Ruhl Libre",David,serif;color:var(--oil);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}.fnd span{display:block;margin-top:8px}
+.fl{display:flex;flex-wrap:wrap;gap:4px 20px;margin:14px 0 0}.fl a{color:var(--moon);min-height:44px;display:inline-flex;align-items:center;font-size:16px}
+@media(forced-colors:active){button,.btn,input,select,textarea{border:1px solid}[aria-pressed=true],.on{outline:2px solid}}
+@media(max-height:430px) and (orientation:landscape){nav,.top,#vids{position:static!important}}
+@media print{*{background:none!important;color:#000!important;box-shadow:none!important;text-shadow:none!important}nav,#sub,footer,button,.btn,.skip,form,.f{display:none!important}body{font-size:12pt}a{text-decoration:none}}
 .hi{color:var(--oil)}.klaf .hi{color:#8a6a00}
 small{font-size:14px;color:var(--dim)}
 #hchips button{min-height:44px;padding:8px 16px;font-weight:400;border-radius:99px}
