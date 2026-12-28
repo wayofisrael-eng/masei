@@ -74,9 +74,9 @@ const VERSION = %s, CACHE = 'masei-shell-' + VERSION;
 const SHELL = %s;
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE); await c.addAll(['./'].concat(SHELL).map(u => new Request(u, { cache: 'reload' })));
-  // A phone that keeps an older version gets the app's own page at the introduction page's address, and it breaks there. When only that page is open, this version takes over at once and opens it again.
+  // A phone that keeps an older version gets the app's own page at the introduction page's address, and it breaks there. When that page is open, this version takes over at once and opens it again; an app that is open beside it goes on as it is, and is not reloaded.
   const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  if (cs.length && cs.every(x => new URL(x.url).pathname.includes('/welcome'))) await self.skipWaiting();
+  if (cs.some(x => new URL(x.url).pathname.includes('/welcome'))) await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('masei-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(async () => {
   for (const c of await self.clients.matchAll({ type: 'window' })) if (new URL(c.url).pathname.includes('/welcome')) c.navigate(c.url).catch(() => {});
