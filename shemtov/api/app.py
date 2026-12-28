@@ -12,7 +12,7 @@ SNS = boto3.client('sns')
 IL = ZoneInfo('Asia/Jerusalem')
 MAX_PEERS, ALIVE, KEEP = 5, 45, 45 * 86400        # people in a room (the first five), seconds until a silent phone counts as gone, how long an unused room is kept
 CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300, 'sig': 20000}           # for one day, all rooms together
-SIG = re.compile(r'g[1-3][0-4]|r[1-3]|i[0-2]|s0|t\d{1,2}')            # what is counted: a step reached, easy or hard, kind of invitation, a book finished, a story finished
+SIG = re.compile(r'(?:g[1-3][0-4]|r[1-3]|i[0-2]|s0|t\d{1,2})|c[01]|p0')            # what is counted: a step reached, easy or hard, kind of invitation, a book finished, a story finished
 ID, AUTH, PID, SEAL = (re.compile(p) for p in (r'[A-Za-z0-9_-]{14}', r'[A-Za-z0-9_-]{22}', r'[A-Za-z0-9_-]{8,16}', r'[A-Za-z0-9_-]+'))
 
 class Bad(Exception):
@@ -105,6 +105,7 @@ def week(now=None):
     m = ['שם טוב, חדר הלימוד: %s עד %s' % (a, z), 'ספירות בלבד, בלי שמות ובלי תוכן.', '', 'חדרים חדשים: %d. ימים שבהם נפגשו בחדר: %d.' % (g('rooms'), g('meets'))]
     m += ['הובלה, %s: הגיעו לצעדים 1 עד 5: %s' % (n, ', '.join(str(g('g%d%d' % (l, k))) for k in range(5))) for l, n in ((1, 'אף פעם לא למדתי'), (2, 'למדתי פה ושם'), (3, 'לומדים קבוע'))]
     m += ['איך היה: קל %d, בדיוק %d, קשה %d.' % (g('r1'), g('r2'), g('r3')), 'הזמנות: למי שלא למד %d, לחבר שלומד %d, למשפחה %d.' % (g('i0'), g('i1'), g('i2'))]
+    m.append('חיבור בין טלפונים: ישיר, עם אפשרות לווידאו %d. בלי חיבור ישיר, רק הודעות קוליות %d. מיקרופון או מצלמה שלא נפתחו: %d.' % (g('c0'), g('c1'), g('p0')))
     s = sorted(((v, k) for k, v in c.items() if re.fullmatch(r't\d+', k)), reverse=True)[:8]
     if s: m.append('סיפורים שהושלמו (מספר הסיפור ברשימה): ' + ', '.join('%d: %d' % (int(k[1:]) + 1, v) for v, k in s))
     m = '\n'.join(m)

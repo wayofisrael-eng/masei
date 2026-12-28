@@ -41,7 +41,7 @@ with mock_aws():
     def tell(**k): r = app.handler({'rawPath': '/api/say', 'body': json.dumps(k)}, None); return r['statusCode']
     ok('a word from a learner is kept and mailed', tell(r=2, x='אותיות\u202e גדולות', w='390px') == 200 and len(mails) == 1 and 'אותיות  גדולות' in mails[0]['Message'], mails)
     ok('only a mark: kept, no mail', tell(r=1, x='') == 200 and len(mails) == 1); ok('refused: nothing, too long, not a mark', [tell(**k) for k in ({'x': ' '}, {'x': 'a' * 601}, {'r': 9, 'x': 'a'}, {'r': 1})] == [400] * 4)
-    ok('a step is counted, with nothing about the learner', [tell(e=x) for x in ('g10', 'r3', 't12', 'i0')] == [200] * 4 and [tell(e=x) for x in ('g99', 'x', 5, 't1234', 'שם')] == [400] * 5)
+    ok('a step is counted, with nothing about the learner', [tell(e=x) for x in ('g10', 'r3', 't12', 'i0', 'c0', 'c1', 'p0')] == [200] * 7 and [tell(e=x) for x in ('g99', 'c2', 'x', 5, 't1234', 'שם')] == [400] * 6)
     app.T.put_item(Item={'pk': 'COUNT', 'sk': (app.datetime.datetime.now(app.IL) - app.datetime.timedelta(days=2)).strftime('%Y-%m-%d'), 'g10': 7, 'g14': 3, 'r3': 2, 't0': 4, 'rooms': 9}); n = len(mails); w = app.week(app.datetime.datetime.now(app.IL) + app.datetime.timedelta(days=3 if app.datetime.datetime.now(app.IL).weekday() > 3 else 0)); w = w or app.T.delete_item(Key={'pk': 'CAP', 'sk': 'week-%d-%02d' % app.datetime.datetime.now(app.IL).isocalendar()[:2]}) and app.week()
     ok('the week in numbers, once', 'הגיעו לצעדים 1 עד 5: 7, 0, 0, 0, 3' in w and 'קשה 2' in w and '1: 4' in w and len(mails) == n + 1 and app.week() is None, w)
     ok('refused: not json, a list', [call(raw=x)[0] for x in ('{', '[1]')] == [400] * 2)
