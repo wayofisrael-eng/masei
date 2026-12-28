@@ -101,8 +101,8 @@ async def main():
             seen = ''
             for _ in range(16):
                 await pg.wait_for_timeout(500); t = await ev(TOAST)
-                if 'המסך דולק' in t: seen = t
-            ok(f'a phone that {name}: ' + ('a few seconds into the drive the app says that navigation stops when the screen goes dark, and what to set' if want else 'no such notice'), (('הניווט וההקלטה נעצרים' in seen and 'נעילה אוטומטית' in seen) if want else seen == ''), seen)
+                if 'המסך עלול' in t: seen = t
+            ok(f'a phone that {name}: ' + ('a few seconds into the drive the app says that navigation stops when the screen goes dark, and what to set' if want else 'no such notice'), (('הניווט נעצר' in seen and 'נעילה אוטומטית' in seen) if want else seen == ''), seen)
             await ctx.close()
 
         # ---- 4. an iPhone in Safari: saved maps can be deleted after a week

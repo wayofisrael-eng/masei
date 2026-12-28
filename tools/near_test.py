@@ -35,7 +35,7 @@ async def main():
         her = [i for i, r in enumerate(rows) if r[0] == near['id']]
         ok('the place from the Bible is the closest one with an accepted identification, at the right distance', (hav(P, near['p']) > 25000 and not her) or (her and abs(km[her[0]] - hav(P, near['p'])/1000) <= max(.6, km[her[0]]*.05)), (near['id'], hav(P, near['p'])))
         ok('every row says which way', all(re.search('צפונה|דרומה|מזרחה|מערבה', r[3]) for r in rows), rows)
-        ok('it is said to be information only; the card stands above the actions', await ev("document.querySelector('#nearBox').innerText.includes('ולא המלצה להגיע') && !!(document.querySelector('#nearBox').compareDocumentPosition(document.querySelector('.actions')) & 4)"))
+        ok('it is said to be information only; what one comes to do stands above the card', await ev("document.querySelector('#nearBox').innerText.includes('ולא המלצה להגיע') && !!(document.querySelector('#nearBox').compareDocumentPosition(document.querySelector('.actions')) & 2)"))
         ok('sun and moon are still there, below the actions', await ev("!!(document.querySelector('.actions').compareDocumentPosition(document.querySelector('.stats.sky')) & 4)"))
         ok('no dot and no tracking were started, nothing went out', await ev("!document.querySelector('.me') && !__masei.state.pos") and not pg.reqs, pg.reqs)
         await ev("document.querySelector('#nearBox [data-hnear]').click()"); await pg.wait_for_timeout(900)

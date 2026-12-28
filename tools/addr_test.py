@@ -180,7 +180,7 @@ async def main():
         ctx, pg = await page(geo=FIELD); ev = pg.evaluate
         await pg.click('#q'); await search(pg, 'אהוד מנור 5 באר יעקב', 2500); await search(pg, 'אהוד מנור 5 באר יעקב ', 600); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1500)
         await ev("document.querySelector('#view [data-act=routeto]').click()"); await pg.wait_for_timeout(500); t = await ev("document.querySelector('#toast').textContent")
-        ok('with no position yet, the app asks for it and builds nothing', 'צריכה לדעת איפה אתם' in t and not await ev("__masei.state.routes.some(r => r.temp)"), t)
+        ok('with no position yet, the app finds it by itself and then works out the way', await wait_js(pg, "__masei.state.routes.some(r => r.temp)", 60000) is not False, t); await ev("document.querySelector('#view [data-act=closeto]').click()"); await pg.wait_for_timeout(400)
         await pg.click('#btnLocate'); await wait_js(pg, '!!__masei.state.pos', 15000); await pg.wait_for_timeout(600)
         await pg.click('#q'); await search(pg, 'אהוד מנור 5 באר יעקב', 500); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1200)
         t0 = await ev("performance.now()"); await ev("document.querySelector('#view [data-act=routeto]').click()"); await wait_js(pg, "__masei.state.routes.some(r => r.temp)", 40000); t1 = await ev("performance.now()"); await pg.wait_for_timeout(1200)

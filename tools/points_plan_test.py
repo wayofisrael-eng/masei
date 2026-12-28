@@ -18,7 +18,7 @@ async def main():
             if not cond: bad.append(name)
         title = lambda: ev("(document.querySelector('#view h2') || {textContent: ''}).textContent")
         acts = await ev("[...document.querySelectorAll('#view .act span')].map(x => x.textContent)")
-        ok('home has six clear actions', acts == ['תכנון מסלול', 'הקלטת מסלול', 'מסלול מקובץ', 'שמירת נקודה', 'דיווח מהשטח', 'חילוץ'], acts)
+        ok('home has six clear actions', acts == ['מסלולים', 'דיווח מהשטח', 'חילוץ', 'תכנון מסלול', 'הקלטת מסלול', 'שמירת נקודה'], acts)
         # ---- a point: long press, save with a name and a note
         await ev("__map.jumpTo({center:[35.30,31.20],zoom:13})"); await pg.wait_for_timeout(2500)
         await pg.mouse.click(200, 300, button='right'); await pg.wait_for_timeout(1200)
