@@ -27,14 +27,29 @@
     if (from === 'new') { go('ok', 'אישור', 'y'); go('no', 'דחייה'); } else go('new', from === 'ok' ? 'ביטול האישור' : 'החזרה לרשימה');
     c.append(b); return c;
   }
+  function ptCard(x) {                               // a point that a user put on the map: its words are already shown; each photo or clip waits here
+    const c = el('div', null, 'c'), h = el('p'); h.append(el('b', x.name), ' ', el('small', [x.trip ? 'נקודה של טיול' : 'במפה של כולם', x.by, x.m, x.off ? 'הוסרה' : ''].filter(Boolean).join(' · '))); c.append(h);
+    if (x.note) c.append(el('p', x.note)); const a = el('a', 'לראות במפה'); a.href = './#p=' + x.p[1] + ',' + x.p[0]; a.target = '_blank'; a.rel = 'noopener'; const p = el('p'); p.append(a); c.append(p);
+    const act = (body, txt, cls, done) => { const q = el('button', txt, cls); q.type = 'button'; q.onclick = async () => { q.disabled = true; try { await call(Object.assign({ pt: x.id }, body)); await load(done); } catch (e) { q.disabled = false; if (e.message === 'http') say('הקובץ עוד לא הגיע לשרת. אפשר לדחות, או לנסות מאוחר יותר.'); else fail(e); } }; return q; };
+    x.med.forEach(m => { const w = el('div', null, 'm'), g = document.createElement(m.v ? 'video' : 'img'); if (m.v) { g.controls = true; g.preload = 'metadata'; } else g.alt = 'תמונה ששלח משתמש'; g.onerror = () => g.replaceWith(el('p', 'הקובץ לא הגיע.', 's')); g.src = m.url; w.append(g);
+      const b = el('div', null, 'b'); if (m.st === 'new') b.append(act({ n: m.n, do: 'ok' }, 'אישור', 'y', 'אושר. מופיע לכולם.')); else w.append(el('p', 'מוצג לכולם', 's')); b.append(act({ n: m.n, do: 'no' }, m.st === 'new' ? 'דחייה' : 'הסרה', '', 'הוסר.')); w.append(b); c.append(w); });
+    const b = el('div', null, 'b'); b.append(act({ do: x.off ? 'on' : 'off' }, x.off ? 'להחזיר את הנקודה למפה' : 'להסיר את הנקודה מהמפה', '', x.off ? 'הוחזרה.' : 'הוסרה מהמפה.')); c.append(b); return c;
+  }
   async function load(done) {
-    const d = await call(), v = $('#v'); v.textContent = '';
-    say((done ? done + ' ' : '') + (d.new.length ? (d.new.length === 1 ? 'הצעה אחת מחכה' : d.new.length + ' הצעות מחכות') + ' לאישור.' : 'אין הצעות שמחכות.'));
+    const d = await call(), v = $('#v'), P = d.pts || [], wait = P.filter(x => x.med.some(m => m.st === 'new')), files = wait.reduce((a, x) => a + x.med.filter(m => m.st === 'new').length, 0); v.textContent = '';
+    say((done ? done + ' ' : '') + (d.new.length ? (d.new.length === 1 ? 'הצעה אחת מחכה' : d.new.length + ' הצעות מחכות') + ' לאישור.' : 'אין הצעות שמחכות.') + (files ? ' ' + (files === 1 ? 'תמונה או סרטון אחד מחכה.' : files + ' תמונות וסרטונים מחכים.') : ''));
+    const goes = (d.go || []).filter(x => x.board !== 'no').sort((a, b) => (a.board === 'new' ? 0 : 1) - (b.board === 'new' ? 0 : 1)); if (goes.length) v.append(el('h2', 'טיולים ללוח "טיולים קרובים"'));
+    goes.forEach(x => { const c = el('div', null, 'c'), days = Array.from({ length: x.days }, (_, i) => new Date(Date.parse(x.date) + i * 864e5)), h = el('p'); h.append(el('b', x.name), ' ', el('small', (x.org ? 'של העמותה' : 'של משתמש') + (x.board === 'ok' ? ' · מוצג' : ' · מחכה'))); c.append(h);
+      c.append(el('p', x.date.split('-').reverse().join('.') + (x.days > 1 ? ', ' + x.days + ' ימים' : '') + ' · ' + x.area)); if (days.some(q => q.getUTCDay() === 6)) c.append(el('p', 'שימו לב: בתאריכים יש שבת.')); if (x.lead) c.append(el('p', 'מארגן: ' + x.lead)); if (x.car) c.append(el('p', 'רכב: ' + x.car)); if (x.join) c.append(el('p', 'הצטרפות: ' + x.join, 's'));
+      const b = el('div', null, 'b'); for (const [to, txt, cls] of x.board === 'new' ? [['ok', 'אישור', 'y'], ['no', 'דחייה', '']] : [['no', 'הסרה', '']]) { const q = el('button', txt, cls); q.type = 'button'; q.onclick = async () => { q.disabled = true; try { await call({ go: x.id, do: to }); await load(to === 'ok' ? 'הטיול אושר.' : 'הטיול הוסר.'); } catch (e) { q.disabled = false; fail(e); } }; b.append(q); } c.append(b); v.append(c); });
+    if (wait.length) { v.append(el('h2', 'תמונות וסרטונים')); wait.forEach(x => v.append(ptCard(x))); if (d.new.length) v.append(el('h2', 'תיקונים')); }
     d.new.forEach(x => v.append(card(x, 'new')));
     v.append(el('h2', 'שימוש במסעי')); const t = el('table'), r = (a, k) => { const q = el('tr'); a.forEach(z => q.append(el(k || 'td', z))); t.append(q); };
     r(['יום', 'פתחו', 'נסיעות', 'שמעו'], 'th'); (d.count || []).slice(0, 14).forEach(c => r([c.sk.slice(8) + '.' + c.sk.slice(5, 7), c.open || 0, c.drive || 0, c.listen || 0])); v.append(d.count.length ? t : el('p', 'עוד אין נתונים.', 's'));
     v.append(el('p', 'ספירה אנונימית: טלפון נספר לכל היותר פעם ביום בכל עמודה. זמני נסיעה שנשלחו: ' + d.drives + '.', 's'));
     for (const id of Object.keys(d.times)) for (const k of Object.keys(d.times[id])) v.append(el('p', id + ' · ' + VEH[k] + ': ' + d.times[id][k][0] + ' עד ' + d.times[id][k][1] + ' דקות, ' + d.times[id][k][2] + ' נסיעות'));
+    const rest = P.filter(x => !wait.includes(x)); if (rest.length) { v.append(el('h2', 'נקודות שמשתמשים הוסיפו')); rest.forEach(x => v.append(ptCard(x))); }
+    if ((d.reps || []).length) { const K = { blocked: 'חסום', gate: 'שער סגור', mud: 'בוץ או חול עמוק', danger: 'סכנה', water: 'מים בנחל' }; v.append(el('h2', 'דיווחים מהדרך')); d.reps.forEach(x => { const c = el('div', null, 'c'), p = el('p'), a = el('a', 'לראות במפה'); a.href = './#p=' + x.p[1] + ',' + x.p[0]; a.target = '_blank'; a.rel = 'noopener'; p.append(el('b', K[x.k] || x.k), ' ', el('small', new Date(x.t * 1000).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })), ' · ', a); const b = el('div', null, 'b'), q = el('button', 'הסרה'); q.type = 'button'; q.onclick = async () => { q.disabled = true; try { await call({ rep: x.id }); await load('הדיווח הוסר.'); } catch (e) { q.disabled = false; fail(e); } }; b.append(q); c.append(p, b); v.append(c); }); }
     if (d.ok.length) { v.append(el('h2', 'אושרו')); d.ok.forEach(x => v.append(card(x, 'ok'))); } if (d.no.length) { v.append(el('h2', 'נדחו')); d.no.forEach(x => v.append(card(x, 'no'))); }
   }
   if (!key) say('הדף הזה נפתח רק מהקישור האישי שנשלח למייל של העמותה.'); else load().catch(fail);

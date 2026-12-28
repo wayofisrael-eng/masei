@@ -6,9 +6,9 @@ MAP DATA
 © OpenStreetMap contributors
 Open Database License (ODbL) 1.0
 https://www.openstreetmap.org/copyright
-The map tiles are built from an
-OpenStreetMap extract (Geofabrik,
-israel-and-palestine).
+The map tiles are built from
+OpenStreetMap data, by way of
+Geofabrik.
 The road network that the route
 planner reads (map/g1.bin to g5.bin)
 is built from the same extract, by
