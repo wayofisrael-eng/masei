@@ -1,6 +1,6 @@
 # בונה את האתר לשרת של העמותה: דף לכל כלי, קבצים משותפים עם סימן בשם, חדר הלימוד ודפי החלומות
 import re,json,os,hashlib,shutil,subprocess,html,sys
-import dreampages as DP,storypages as SP,extrapages as XP
+import dreampages as DP,storypages as SP,extrapages as XP,nachpages as NP
 OUT='/home/claude/masei/shemtov/site';A=OUT+'/a';HOST='https://shemtov.wayofisrael.co.il'
 shutil.rmtree(OUT,ignore_errors=True);os.makedirs(A)
 src=open('out/index.html').read()
@@ -32,7 +32,7 @@ T={'bayit':('שם טוב: לומדים ביחד מרחוק, פסוק לשם, ת�
 'kohelet':('ספר קהלת המלא, מנוקד, עם רש״י ומפרשים','כל 12 הפרקים, 222 פסוקים מנוקדים, עם רש״י, אבן עזרא, מצודת דוד וקהלת רבה. לבד, או עם חבר בחדר לימוד.')}
 titles={v:t[0]+' | שם טוב' for v,t in T.items()}
 data='self.PATHS=1;self.TT='+json.dumps(titles,ensure_ascii=False)+';'+data
-fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"],a[href^="/sipurim"],a[href^="/hatchala"]\'))a.target="_blank"}\n'
+fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"],a[href^="/sipurim"],a[href^="/nachman"],a[href^="/hatchala"]\'))a.target="_blank"}\n'
 djs=put('data.js',data+'\n'+fill);ajs=put('app.js',app)
 # לכל דף תמונה משלו (imgst.py), עם המידות: בלעדיהן וואטסאפ ופייסבוק עלולים להציג את השליחה הראשונה בלי תמונה
 OGI=lambda u:'og2/'+({'':'home','kohelet':'kohelet-sefer'}.get(u.strip('/'),u.strip('/').replace('/','-')))+'.jpg'
@@ -53,7 +53,10 @@ D=json.loads(re.search(r'const D=(\{.*?\});const SRC',data,re.S)[1]) if 'const S
 koh=put('kohelet.json',json.dumps(D['koh'],ensure_ascii=False,separators=(',',':')))
 sf={k:put(f's-{k}.json',json.dumps(v,ensure_ascii=False,separators=(',',':'))) for k,v in SP.T.items()}
 st=[{**{k:x[k] for k in ('id','lv','t','q','a','src','w')},'f':sf[x['id']]} for x in SP.I]
-hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/*ST*/[]',json.dumps(st,ensure_ascii=False,separators=(',',':'))).replace('/*LIB*/{}',json.dumps(SP.LIB,ensure_ascii=False,separators=(',',':'))).replace('/a/kohelet.json',koh))
+nf={k:put(f'n-{k}.json',json.dumps([[{'x':r['x'],'k':r['k']} for r in p] for p in v['p']],ensure_ascii=False,separators=(',',':'))) for k,v in NP.T.items()}
+nt=[{**{k:x[k] for k in ('id','lv','t','q','a','src','w','pt','u','nk','cl','pc')},'f':nf[x['id']]} for x in NP.I]
+assert not {x['id'] for x in NP.I}&({x['id'] for x in SP.I}|{b[0] for b in SP.BOOKS})
+hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/*ST*/[]',json.dumps(st,ensure_ascii=False,separators=(',',':'))).replace('/*NT*/[]',json.dumps(nt,ensure_ascii=False,separators=(',',':'))).replace('/*LIB*/{}',json.dumps(SP.LIB,ensure_ascii=False,separators=(',',':'))).replace('/a/kohelet.json',koh))
 hcss=put('heder.css',open('src2/heder.css').read())
 hh=open('src2/heder.html').read().replace('/a/base.css',base).replace('/a/heder.css',hcss).replace('/a/heder.js',hjs)
 # תוכן שנמצא בדף עוד לפני שהקוד רץ: גוגל, תצוגה מקדימה ורשת איטית
@@ -68,9 +71,10 @@ def hpage(id_,t,d,ogt,can,h,p,l):
         x,n=re.subn(a,lambda m:b,x,count=1,flags=re.S);assert n==1,a
     w(f'/heder/{id_}/index.html',x)
 for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/sipurim/{x["id"]}/',x['t'],[x['q'],x['src']],[(f'/sipurim/{x["id"]}/','הסיפור המלא'),*LK[:2]])
+for x in NP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/nachman/{x["id"]}/',x['t'],[x['q'],x['src']],[(f'/nachman/{x["id"]}/','הסיפור המלא'),('/nachman/','סיפורי רבי נחמן'),LK[0]])
 for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/',f'לומדים ביחד: {n_}',[d_+'.'],LK[:2]+LK[3:])
 assert os.path.isdir('img/og2'),'python3 imgst.py';shutil.copytree('img/og2',OUT+'/og2')
-scss=put('story.css',SP.CSS+XP.CSS+XP.ACSS)
+scss=put('story.css',SP.CSS+XP.CSS+XP.ACSS+NP.CSS)
 # דפי החלומות
 dcss=put('dream.css','''.dp{max-width:720px;margin:auto;padding:26px max(5vw,16px) 50px}.dp h1{font-size:clamp(36px,10vw,56px);font-weight:900}.dp h2{font-size:clamp(25px,6.4vw,31px);margin:34px 0 8px}.dp .lead{font-size:19px;margin-top:12px}.dp blockquote{margin:12px 0;background:var(--klaf);color:var(--ink);border-radius:16px;padding:16px 18px}.dp blockquote p{font:500 clamp(22px,5.8vw,27px)/1.65 "Frank Ruhl Libre",David,serif;margin:0 0 6px}.dp cite{font-style:normal;font-size:15px}.dp cite a{color:#53607a}.dp .row{margin-top:14px}.chip a{min-height:44px;padding:8px 16px;border-radius:99px;font-weight:400}nav a{flex:1 1 auto;max-width:170px;text-align:center;padding:14px 4px;color:var(--moon);text-decoration:none;font-size:17px}''')
 FL='<div class="fl"><a href="/hipus/">איפה זה כתוב?</a><a href="/odot/">אודות, פרטיות ונגישות</a><a href="/odot/#takala">משהו לא עובד?</a></div>'
@@ -86,9 +90,11 @@ def page(u,t,d,b,g,img=None,wide='',js=''):
 page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',SP.index(),'stories','og2/sipurim.jpg',' wide')
 page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',SP.start(),'start','og2/hatchala.jpg')
 for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og2/{x["id"]}.jpg',js='<script>'+ZJS+'</script>')
+page('/nachman/','סיפורי רבי נחמן מברסלב: כל סיפורי המעשיות, מנוקדים | שם טוב','כל 13 סיפורי המעשיות של רבי נחמן מברסלב, מנוקדים וכלשונם, ו-9 משלים קצרים: תרנגול ההודו, האוצר שמתחת לגשר, שבעת הקבצנים. לבד או עם חבר.',NP.index(),'nachman','og2/sipurei-nachman.jpg',' wide')
+for n,x in enumerate(NP.I): page(f'/nachman/{x["id"]}/',*NP.meta(x),NP.tale(n,HOST),'nachman_'+x['id'],f'og2/{x["id"]}.jpg',js='<script>'+ZJS+'</script>')
 tnk=json.load(open('tnk.json'));tnk['s']=XP.sdata();tj=put('tnk.json',json.dumps(tnk,ensure_ascii=False,separators=(',',':')))
 qjs=put('hipus.js',open('src2/hipus.js').read().replace('/a/tnk.json',tj))
-page('/hipus/','איפה זה כתוב? חיפוש מילה בכל התנ״ך ובסיפורי חז״ל | שם טוב','כותבים מילה ורואים איפה היא בתנ״ך: כל 23,206 הפסוקים, תורה, נביאים וכתובים, וגם 40 סיפורי חז״ל לפי נושא. חינם, בלי הרשמה.',XP.search(),'search',js=f'<script src="{qjs}"></script>')
+page('/hipus/','איפה זה כתוב? חיפוש מילה בכל התנ״ך ובסיפורי חז״ל | שם טוב','כותבים מילה ורואים איפה היא בתנ״ך: כל 23,206 הפסוקים, תורה, נביאים וכתובים, וגם סיפורי חז״ל ורבי נחמן לפי נושא. חינם, בלי הרשמה.',XP.search(),'search',js=f'<script src="{qjs}"></script>')
 page('/odot/','אודות, פרטיות ונגישות | שם טוב','מי אנחנו, מה נשמר ואיפה, הצהרת נגישות, מאיפה הטקסטים, ואיך מודיעים על תקלה.',XP.about(),'about',js='<script>'+XP.AJS+'</script>')
 w('/404.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta('הדף לא נמצא | שם טוב','הדף לא נמצא.','/')+f'<meta name="robots" content="noindex"><link rel="stylesheet" href="{dcss}"></head><body>{navd}<main class="dp" id="main" tabindex="-1"><h1>הדף הזה לא נמצא</h1><p class="lead">אולי הקישור לא הועתק עד הסוף.</p><div class="row"><a class="btn" href="/">לשם טוב</a><a class="btn q" href="/heder/">לחדר הלימוד</a><a class="btn q" href="/sipurim/">לסיפורים</a></div><p style="margin-top:22px">הקישור הגיע מחבר? מבקשים ממנו לשלוח אותו שוב. הקישור לחדר ארוך, וחייב להגיע שלם.</p></main><footer class="band" style="background:var(--deep)"><div class="in">'+FL+'</div></footer></body></html>')
 w('/robots.txt',f'User-agent: *\nAllow: /\nSitemap: {HOST}/sitemap.xml\n')
@@ -103,4 +109,4 @@ import glob
 _o={}
 for _f in glob.glob(OUT+'/**/*.html',recursive=True):
     _i=re.search(r'og:image" content="%s(/[^"]+)"'%re.escape(HOST),open(_f).read());assert _i and os.path.exists(OUT+_i[1]),_f;_o.setdefault(_i[1],[]).append(_f.replace(OUT,''))
-print('share pictures',len(_o),{k:v for k,v in _o.items() if len(v)>1 and not all('/heder/' in x or '/sipurim/' in x or '404' in x or x=='/index.html' for x in v)})
+print('share pictures',len(_o),{k:v for k,v in _o.items() if len(v)>1 and not all('/heder/' in x or '/sipurim/' in x or '/nachman/' in x or '404' in x or x=='/index.html' for x in v)})

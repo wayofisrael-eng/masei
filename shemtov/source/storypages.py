@@ -2,7 +2,7 @@
 import json,html,urllib.parse
 E=html.escape
 J=json.load(open('stories.json'));I,T=J['i'],J['t'];LIB=json.load(open('lib.json'))
-BOOKS=[('kohelet','קהלת','ספר קהלת, פרק אחד בכל פעם','תנ״ך'),('avot','פרקי אבות','משניות קצרות על איך לחיות עם אנשים','משנה'),('parasha','פרשת השבוע','הפרשה של השבוע, עלייה אחת בכל פעם','תורה'),('tehilim','תהילים','פרק אחד, עם רש״י ומפרשים','תנ״ך'),('mishlei','משלי','משפטים קצרים שאפשר לדבר עליהם שעה','תנ״ך'),('midrash','אגדה ומדרש','מדרש רבה, תנחומא, עין יעקב ועוד','ספרי האגדה')]
+BOOKS=[('kohelet','קהלת','ספר קהלת, פרק אחד בכל פעם','תנ״ך'),('avot','פרקי אבות','משניות קצרות על איך לחיות עם אנשים','משנה'),('parasha','פרשת השבוע','הפרשה של השבוע, עלייה אחת בכל פעם','תורה'),('tehilim','תהילים','פרק אחד, עם רש״י ומפרשים','תנ״ך'),('mishlei','משלי','משפטים קצרים שאפשר לדבר עליהם שעה','תנ״ך'),('midrash','אגדה ומדרש','מדרש רבה, תנחומא, עין יעקב ועוד','ספרי האגדה'),('nachman','סיפורי רבי נחמן','סיפורי מעשיות ומשלים קצרים, כלשונם','ברסלב'),('musar','מוסר וחסידות','מסילת ישרים, ליקוטי מוהר״ן, אורחות צדיקים ועוד','ספרי מוסר')]
 CSS='''.sp{max-width:760px;margin:auto;padding:26px max(5vw,16px) 50px}.sp h1{font-size:clamp(38px,10.5vw,60px);font-weight:900}.sp h2{font-size:clamp(26px,6.6vw,32px);margin:36px 0 8px}.sp .lead{font-size:20px;line-height:1.55;margin-top:12px}.sp .up{display:inline-block;color:var(--oil);text-decoration:none;font-size:16px;padding:8px 0}
 .sp .row{margin-top:16px}.sp .go{min-height:56px;font-size:18px}.sp .txt{background:var(--klaf);color:var(--ink);border-radius:20px;padding:18px 20px;margin-top:22px}.az{display:flex;gap:8px;margin-top:18px}.az button{min-height:44px;width:58px;padding:0}.sp .txt p{font:500 calc(clamp(21px,5.7vw,25px)*var(--z,1))/1.75 "Frank Ruhl Libre",David,serif;margin:0 0 12px;max-width:none}.sp .txt .e{color:#4a5873;font-weight:400}.sp .txt .h{color:#0d6847}.sp .txt .lgd{font:400 15px/1.6 Rubik,Arial;border-bottom:1px solid #16233f22;padding-bottom:10px;margin-bottom:14px;color:#53607a}.sp .txt .lgd b{color:var(--ink)}
 .sp details{border-top:1px solid #ffffff30}.sp summary{min-height:56px;font-weight:600}.sp details .txt{margin:6px 0 16px}
@@ -48,7 +48,9 @@ def index():
             if x['lv']==l: n+=1;b+=row(n,x)
         b+='</ul>'
     b+='</div>'
-    b+=f'<h2>כל ספרי האגדה והמדרש</h2><p>בחדר הלימוד פתוחים {len(LIB)} ספרים, מהפרק הראשון ועד האחרון. נוגעים בספר, והחדר נפתח עליו.</p><div class="row chip">'+''.join(f'<a class="btn q" href="/heder/midrash/#n={k}.1">{E(v["he"])}</a>' for k,v in LIB.items())+'</div>'
+    b+='<h2>סיפורי רבי נחמן</h2><p>שלושה עשר ״סיפורי מעשיות״, מנוקדים, ותשעה משלים קצרים: תרנגול ההודו, האוצר שמתחת לגשר, שבעת הקבצנים ועוד.</p><div class="row"><a class="btn q" href="/nachman/">לסיפורי רבי נחמן</a></div>'
+    ch=lambda g,p:'<div class="row chip">'+''.join(f'<a class="btn q" href="/heder/{p}/#n={k}.1">{E(v["he"])}</a>' for k,v in LIB.items() if bool(v.get('g'))==g)+'</div>'
+    b+=f'<h2>כל ספרי האגדה והמדרש</h2><p>בחדר הלימוד פתוחים {len([1 for v in LIB.values() if not v.get("g")])} ספרי אגדה ומדרש, מהפרק הראשון ועד האחרון. נוגעים בספר, והחדר נפתח עליו.</p>{ch(False,"midrash")}<h2>ספרי מוסר וחסידות</h2><p>איך להיות בן אדם טוב יותר, צעד אחר צעד. גם הם פתוחים בחדר, מהפרק הראשון.</p>{ch(True,"musar")}'
     return b
 def start():
     q=lambda t,s,u:f'<div class="pv"><p>{t}</p><a href="{u}" target="_blank" rel="noopener">{s}</a></div>'

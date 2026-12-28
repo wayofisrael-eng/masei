@@ -7,6 +7,7 @@ def ok(n,c,x=''):
     print('PASS' if c else 'FAIL',n,'' if c else x);c or bad.append(n)
 def mock(r):
     u=r.request.url;ref=u.split('/texts/')[1].split('?')[0] if '/texts/' in u else '';v={'versionTitle':'x','versionTitleInHebrew':'מהדורה','license':'Public Domain'}
+    if '%25' in u: return r.fulfill(status=404,json={},headers={'access-control-allow-origin':'*'})
     if '_on_' in ref: v['text']=['<b>דיבור.</b> פירוש [בסוגריים] '+ref]
     elif 'Ein_Yaakov' in ref: v['text']=['קטע <b>ראשון</b> של אגדה, '*12+'. '+'ועוד משפט ארוך מאוד שממשיך וממשיך עד שהוא נגמר בנקודה. '*4]*30
     elif 'Tanchuma' in ref: v['text']='אלה תולדות נח. '*30
@@ -26,7 +27,7 @@ with sync_playwright() as p:
         for r,x in g.evaluate(JS): eye.setdefault(x,(r,n))
         if not g.evaluate("document.documentElement.scrollWidth<=innerWidth"): bad.append('wide '+n);print('FAIL wide',n)
     a=phone();a.goto(U+'/heder/');ok('three levels, first is for who never learned',a.locator('.lv button').count()==3 and 'אף פעם' in a.locator('.lv .on').inner_text());ok('one story is offered','כל התורה על רגל אחת' in a.locator('.stp').inner_text(),a.locator('.stp').inner_text());look(a,'door');a.screenshot(path='n1.png',full_page=True)
-    a.locator('.stp button',has_text='סיפור אחר').click();ok('another story','הדרך הקצרה' in a.locator('.stp').inner_text());a.locator('.lv button').nth(2).click();ok('level 3: books and midrash',a.locator('.card select').is_visible() and a.locator('.card select option').count()==25);look(a,'door3');a.screenshot(path='n2.png',full_page=True)
+    a.locator('.stp button',has_text='סיפור אחר').click();ok('another story','הדרך הקצרה' in a.locator('.stp').inner_text());a.locator('.lv button').nth(2).click();ok('level 3: books and midrash',a.locator('.card select').is_visible() and a.locator('.card select option').count()==31);look(a,'door3');a.screenshot(path='n2.png',full_page=True)
     a.goto(U+'/heder/#lv=1');a.reload();a.goto(U+'/heder/regel/');h=a.content();ok('the page of a story has its own preview','content="עשר דקות ביחד? ״כל התורה על רגל אחת״"' in h and '/og2/regel.jpg' in h and '/heder/regel/"' in h and 'בחירת שמות' not in h);ok('it opens on the story',a.locator('#dc h1').inner_text()=='כל התורה על רגל אחת')
     a.fill('#dc input','עידן');a.click('#dc .go');ok('the story opens',until(a,"document.querySelectorAll('.pk').length===2"),a.locator('#page').inner_text()[:200]);ok('with translation and explanation',a.locator('.pk .h').count()>=2 and a.locator('.pk .e').count()>=2 and '[' in a.locator('#vs').inner_text());look(a,'alone');a.screenshot(path='n3.png')
     a.click('#wait button');tx=a.input_value('#shb textarea');print(tx);ok('a warm invitation','לא צריך לדעת כלום' in tx and '/heder/regel/#r=' in tx);look(a,'invite');a.screenshot(path='n4.png');a.locator('#shb .pick button').nth(2).click();ok('for the family','סבתא' in a.input_value('#shb textarea'));a.fill('#shb textarea','בואי נלמד');a.locator('#shb .go').click();w=a.evaluate("decodeURIComponent(__o[0])");L=re.search(r'http\S+#r=\S+',w.split('text=')[1])[0];ok('own words keep the link','בואי נלמד' in w,w);a.keyboard.press('Escape');time.sleep(2)

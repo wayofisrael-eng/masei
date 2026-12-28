@@ -1,1 +1,682 @@
-{"ey":{"he":"עין יעקב, אגדות התלמוד","en":"Ein Yaakov, ","n":296,"nd":[["ברכות","Berakhot",9],["שבת","Shabbat",24],["עירובין","Eiruvin",10],["פסחים","Pesakhim",10],["יומא","Yoma",8],["סוכה","Sukkah",5],["ביצה","Beitzah",5],["ראש השנה","Rosh Hashanah",4],["מגילה","Megillah",4],["תענית","Taanit",4],["מועד קטן","Moed Katan",3],["חגיגה","Khagigah",3],["יבמות","Yevamot",16],["כתובות","Ketubbot",13],["נדרים","Nedarim",11],["נזיר","Nazir",9],["גיטין","Gittin",9],["סוטה","Sotah",9],["קידושין","Kiddushin",4],["בבא קמא","Bava Kamma",10],["בבא מציעא","Bava Metzia",10],["בבא בתרא","Bava Batra",10],["סנהדרין","Sanhedrin",11],["מכות","Makkot",3],["שבועות","Shevuot",8],["עבודה זרה","Avodah Zarah",5],["הוריות","Horayot",3],["זבחים","Zevakhim",14],["מנחות","Menakhot",13],["חולין","Khullin",12],["בכורות","Bekhorot",9],["ערכין","Arakhin",8],["כריתות","Keritot",6],["תמיד","Tamid",4],["נידה","Niddah",10]],"w":"פרק"},"br":{"he":"בראשית רבה","en":"Bereshit Rabbah","n":100},"shr":{"he":"שמות רבה","en":"Shemot Rabbah","n":52},"vr":{"he":"ויקרא רבה","en":"Vayikra Rabbah","n":37},"bmr":{"he":"במדבר רבה","en":"Bamidbar Rabbah","n":23},"dr":{"he":"דברים רבה","en":"Devarim Rabbah","n":11},"shir":{"he":"שיר השירים רבה","en":"Shir HaShirim Rabbah","n":8},"ruth":{"he":"רות רבה","en":"Ruth Rabbah","n":8},"eic":{"he":"איכה רבה","en":"Eikhah Rabbah","n":5},"koh":{"he":"קהלת רבה","en":"Kohelet Rabbah","n":12},"est":{"he":"אסתר רבה","en":"Esther Rabbah","n":10},"tan":{"he":"מדרש תנחומא","en":"Midrash Tanchuma, ","n":828,"nd":[["בראשית","Bereshit",13],["נח","Noach",19],["לך לך","Lech Lecha",20],["וירא","Vayera",23],["חיי שרה","Chayei Sara",8],["תולדות","Toldot",14],["ויצא","Vayetzei",13],["וישלח","Vayishlach",10],["וישב","Vayeshev",9],["מקץ","Miketz",10],["ויגש","Vayigash",11],["ויחי","Vayechi",17],["שמות","Shemot",29],["וארא","Vaera",17],["בא","Bo",14],["בשלח","Beshalach",28],["יתרו","Yitro",17],["משפטים","Mishpatim",19],["תרומה","Terumah",11],["תצוה","Tetzaveh",15],["כי תשא","Ki Tisa",37],["ויקהל","Vayakhel",20],["פקודי","Pekudei",11],["ויקרא","Vayikra",8],["צו","Tzav",28],["שמיני","Shmini",12],["תזריע","Tazria",11],["מצורע","Metzora",9],["אחרי מות","Achrei Mot",12],["קדושים","Kedoshim",15],["אמור","Emor",24],["בהר","Behar",4],["בחוקתי","Bechukotai",6],["במדבר","Bamidbar",26],["נשא","Nasso",54],["בהעלותך","Beha'alotcha",16],["שלח","Sh'lach",15],["קרח","Korach",12],["חקת","Chukat",27],["בלק","Balak",21],["פנחס","Pinchas",17],["מטות","Matot",7],["מסעי","Masei",13],["דברים","Devarim",4],["ואתחנן","Vaetchanan",6],["עקב","Eikev",11],["ראה","Re'eh",18],["שופטים","Shoftim",19],["כי תצא","Ki Teitzei",11],["כי תבוא","Ki Tavo",8],["נצבים","Nitzavim",11],["וילך","Vayeilech",3],["האזינו","Ha'Azinu",8],["וזאת הברכה","V'Zot HaBerachah",7]],"w":"סימן"},"pdre":{"he":"פרקי דרבי אליעזר","en":"Pirkei DeRabbi Eliezer","n":54},"arn":{"he":"אבות דרבי נתן","en":"Avot DeRabbi Natan","n":41},"teh":{"he":"מדרש תהילים","en":"Midrash Tehillim","n":150,"x":[43,96,97,98,115,123,131]},"mis":{"he":"מדרש משלי","en":"Midrash Mishlei","n":31},"shm":{"he":"מדרש שמואל","en":"Midrash Shmuel","n":32},"tde":{"he":"תנא דבי אליהו רבה","en":"Tanna DeBei Eliyahu Rabbah","n":31},"tdz":{"he":"תנא דבי אליהו זוטא","en":"Tanna DeBei Eliyahu Zuta","n":15},"pdrk":{"he":"פסיקתא דרב כהנא","en":"Pesikta DeRav Kahana","n":28},"pesr":{"he":"פסיקתא רבתי","en":"Pesikta Rabbati","n":47},"agb":{"he":"אגדת בראשית","en":"Aggadat Bereshit","n":84},"sor":{"he":"סדר עולם רבה","en":"Seder Olam Rabbah","n":30},"mek":{"he":"מכילתא דרבי ישמעאל","en":"Mekhilta DeRabbi Yishmael, Tractate ","n":82,"nd":[["פסחא","Pischa",18],["ויהי בשלח","Vayehi Beshalach",7],["שירה","Shirah",10],["ויסע","Vayassa",7],["עמלק","Amalek",4],["בחודש","Bachodesh",11],["נזיקין","Nezikin",18],["כספא","Kaspa",5],["שבתא","Shabbata",2]],"w":"פרק"}}
+{
+"ey": {
+"he": "עין יעקב, אגדות התלמוד",
+"en": "Ein Yaakov, ",
+"n": 296,
+"nd": [
+[
+"ברכות",
+"Berakhot",
+9
+],
+[
+"שבת",
+"Shabbat",
+24
+],
+[
+"עירובין",
+"Eiruvin",
+10
+],
+[
+"פסחים",
+"Pesakhim",
+10
+],
+[
+"יומא",
+"Yoma",
+8
+],
+[
+"סוכה",
+"Sukkah",
+5
+],
+[
+"ביצה",
+"Beitzah",
+5
+],
+[
+"ראש השנה",
+"Rosh Hashanah",
+4
+],
+[
+"מגילה",
+"Megillah",
+4
+],
+[
+"תענית",
+"Taanit",
+4
+],
+[
+"מועד קטן",
+"Moed Katan",
+3
+],
+[
+"חגיגה",
+"Khagigah",
+3
+],
+[
+"יבמות",
+"Yevamot",
+16
+],
+[
+"כתובות",
+"Ketubbot",
+13
+],
+[
+"נדרים",
+"Nedarim",
+11
+],
+[
+"נזיר",
+"Nazir",
+9
+],
+[
+"גיטין",
+"Gittin",
+9
+],
+[
+"סוטה",
+"Sotah",
+9
+],
+[
+"קידושין",
+"Kiddushin",
+4
+],
+[
+"בבא קמא",
+"Bava Kamma",
+10
+],
+[
+"בבא מציעא",
+"Bava Metzia",
+10
+],
+[
+"בבא בתרא",
+"Bava Batra",
+10
+],
+[
+"סנהדרין",
+"Sanhedrin",
+11
+],
+[
+"מכות",
+"Makkot",
+3
+],
+[
+"שבועות",
+"Shevuot",
+8
+],
+[
+"עבודה זרה",
+"Avodah Zarah",
+5
+],
+[
+"הוריות",
+"Horayot",
+3
+],
+[
+"זבחים",
+"Zevakhim",
+14
+],
+[
+"מנחות",
+"Menakhot",
+13
+],
+[
+"חולין",
+"Khullin",
+12
+],
+[
+"בכורות",
+"Bekhorot",
+9
+],
+[
+"ערכין",
+"Arakhin",
+8
+],
+[
+"כריתות",
+"Keritot",
+6
+],
+[
+"תמיד",
+"Tamid",
+4
+],
+[
+"נידה",
+"Niddah",
+10
+]
+],
+"w": "פרק"
+},
+"br": {
+"he": "בראשית רבה",
+"en": "Bereshit Rabbah",
+"n": 100
+},
+"shr": {
+"he": "שמות רבה",
+"en": "Shemot Rabbah",
+"n": 52
+},
+"vr": {
+"he": "ויקרא רבה",
+"en": "Vayikra Rabbah",
+"n": 37
+},
+"bmr": {
+"he": "במדבר רבה",
+"en": "Bamidbar Rabbah",
+"n": 23
+},
+"dr": {
+"he": "דברים רבה",
+"en": "Devarim Rabbah",
+"n": 11
+},
+"shir": {
+"he": "שיר השירים רבה",
+"en": "Shir HaShirim Rabbah",
+"n": 8
+},
+"ruth": {
+"he": "רות רבה",
+"en": "Ruth Rabbah",
+"n": 8
+},
+"eic": {
+"he": "איכה רבה",
+"en": "Eikhah Rabbah",
+"n": 5
+},
+"koh": {
+"he": "קהלת רבה",
+"en": "Kohelet Rabbah",
+"n": 12
+},
+"est": {
+"he": "אסתר רבה",
+"en": "Esther Rabbah",
+"n": 10
+},
+"tan": {
+"he": "מדרש תנחומא",
+"en": "Midrash Tanchuma, ",
+"n": 828,
+"nd": [
+[
+"בראשית",
+"Bereshit",
+13
+],
+[
+"נח",
+"Noach",
+19
+],
+[
+"לך לך",
+"Lech Lecha",
+20
+],
+[
+"וירא",
+"Vayera",
+23
+],
+[
+"חיי שרה",
+"Chayei Sara",
+8
+],
+[
+"תולדות",
+"Toldot",
+14
+],
+[
+"ויצא",
+"Vayetzei",
+13
+],
+[
+"וישלח",
+"Vayishlach",
+10
+],
+[
+"וישב",
+"Vayeshev",
+9
+],
+[
+"מקץ",
+"Miketz",
+10
+],
+[
+"ויגש",
+"Vayigash",
+11
+],
+[
+"ויחי",
+"Vayechi",
+17
+],
+[
+"שמות",
+"Shemot",
+29
+],
+[
+"וארא",
+"Vaera",
+17
+],
+[
+"בא",
+"Bo",
+14
+],
+[
+"בשלח",
+"Beshalach",
+28
+],
+[
+"יתרו",
+"Yitro",
+17
+],
+[
+"משפטים",
+"Mishpatim",
+19
+],
+[
+"תרומה",
+"Terumah",
+11
+],
+[
+"תצוה",
+"Tetzaveh",
+15
+],
+[
+"כי תשא",
+"Ki Tisa",
+37
+],
+[
+"ויקהל",
+"Vayakhel",
+20
+],
+[
+"פקודי",
+"Pekudei",
+11
+],
+[
+"ויקרא",
+"Vayikra",
+8
+],
+[
+"צו",
+"Tzav",
+28
+],
+[
+"שמיני",
+"Shmini",
+12
+],
+[
+"תזריע",
+"Tazria",
+11
+],
+[
+"מצורע",
+"Metzora",
+9
+],
+[
+"אחרי מות",
+"Achrei Mot",
+12
+],
+[
+"קדושים",
+"Kedoshim",
+15
+],
+[
+"אמור",
+"Emor",
+24
+],
+[
+"בהר",
+"Behar",
+4
+],
+[
+"בחוקתי",
+"Bechukotai",
+6
+],
+[
+"במדבר",
+"Bamidbar",
+26
+],
+[
+"נשא",
+"Nasso",
+54
+],
+[
+"בהעלותך",
+"Beha'alotcha",
+16
+],
+[
+"שלח",
+"Sh'lach",
+15
+],
+[
+"קרח",
+"Korach",
+12
+],
+[
+"חקת",
+"Chukat",
+27
+],
+[
+"בלק",
+"Balak",
+21
+],
+[
+"פנחס",
+"Pinchas",
+17
+],
+[
+"מטות",
+"Matot",
+7
+],
+[
+"מסעי",
+"Masei",
+13
+],
+[
+"דברים",
+"Devarim",
+4
+],
+[
+"ואתחנן",
+"Vaetchanan",
+6
+],
+[
+"עקב",
+"Eikev",
+11
+],
+[
+"ראה",
+"Re'eh",
+18
+],
+[
+"שופטים",
+"Shoftim",
+19
+],
+[
+"כי תצא",
+"Ki Teitzei",
+11
+],
+[
+"כי תבוא",
+"Ki Tavo",
+8
+],
+[
+"נצבים",
+"Nitzavim",
+11
+],
+[
+"וילך",
+"Vayeilech",
+3
+],
+[
+"האזינו",
+"Ha'Azinu",
+8
+],
+[
+"וזאת הברכה",
+"V'Zot HaBerachah",
+7
+]
+],
+"w": "סימן"
+},
+"pdre": {
+"he": "פרקי דרבי אליעזר",
+"en": "Pirkei DeRabbi Eliezer",
+"n": 54
+},
+"arn": {
+"he": "אבות דרבי נתן",
+"en": "Avot DeRabbi Natan",
+"n": 41
+},
+"teh": {
+"he": "מדרש תהילים",
+"en": "Midrash Tehillim",
+"n": 150,
+"x": [
+43,
+96,
+97,
+98,
+115,
+123,
+131
+]
+},
+"mis": {
+"he": "מדרש משלי",
+"en": "Midrash Mishlei",
+"n": 31
+},
+"shm": {
+"he": "מדרש שמואל",
+"en": "Midrash Shmuel",
+"n": 32
+},
+"tde": {
+"he": "תנא דבי אליהו רבה",
+"en": "Tanna DeBei Eliyahu Rabbah",
+"n": 31
+},
+"tdz": {
+"he": "תנא דבי אליהו זוטא",
+"en": "Tanna DeBei Eliyahu Zuta",
+"n": 15
+},
+"pdrk": {
+"he": "פסיקתא דרב כהנא",
+"en": "Pesikta DeRav Kahana",
+"n": 28
+},
+"pesr": {
+"he": "פסיקתא רבתי",
+"en": "Pesikta Rabbati",
+"n": 47
+},
+"agb": {
+"he": "אגדת בראשית",
+"en": "Aggadat Bereshit",
+"n": 84
+},
+"sor": {
+"he": "סדר עולם רבה",
+"en": "Seder Olam Rabbah",
+"n": 30
+},
+"mek": {
+"he": "מכילתא דרבי ישמעאל",
+"en": "Mekhilta DeRabbi Yishmael, Tractate ",
+"n": 82,
+"nd": [
+[
+"פסחא",
+"Pischa",
+18
+],
+[
+"ויהי בשלח",
+"Vayehi Beshalach",
+7
+],
+[
+"שירה",
+"Shirah",
+10
+],
+[
+"ויסע",
+"Vayassa",
+7
+],
+[
+"עמלק",
+"Amalek",
+4
+],
+[
+"בחודש",
+"Bachodesh",
+11
+],
+[
+"נזיקין",
+"Nezikin",
+18
+],
+[
+"כספא",
+"Kaspa",
+5
+],
+[
+"שבתא",
+"Shabbata",
+2
+]
+],
+"w": "פרק"
+},
+"lm": {
+"he": "ליקוטי מוהר״ן",
+"en": "Likutei Moharan",
+"n": 411,
+"nd": [
+[
+"חלק א׳",
+"",
+286
+],
+[
+"חלק ב׳",
+", Part II",
+125
+]
+],
+"w": "תורה",
+"p": "איזה חלק?",
+"g": 1
+},
+"my": {
+"he": "מסילת ישרים",
+"en": "Mesillat Yesharim",
+"n": 26,
+"g": 1
+},
+"sp": {
+"he": "שמונה פרקים לרמב״ם",
+"en": "Eight Chapters",
+"n": 8,
+"g": 1
+},
+"ot": {
+"he": "אורחות צדיקים",
+"en": "Orchot Tzadikim",
+"n": 28,
+"w": "שער",
+"g": 1
+},
+"td": {
+"he": "תומר דבורה",
+"en": "Tomer Devorah",
+"n": 10,
+"g": 1
+},
+"ir": {
+"he": "איגרת הרמב״ן",
+"en": "Iggeret HaRamban",
+"n": 1,
+"one": 1,
+"g": 1
+}
+}

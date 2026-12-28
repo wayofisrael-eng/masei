@@ -1,7 +1,7 @@
 # תמונות השיתוף של כל הדפים. וואטסאפ חותך את התמונה ומציג את האמצע שלה (לפעמים ריבוע), ולכן כל הטקסט יושב בריבוע האמצעי.
 # אותיות על צילום הירח שלנו, בלי ציור. השמות ב-og2, כדי שאף שירות לא יציג תמונה ישנה מהזיכרון
 from playwright.sync_api import sync_playwright
-import re,os,shutil,storypages as SP
+import re,os,shutil,storypages as SP,nachpages as NP
 c=re.search(r'<style>(.*?)</style>',open('out/index.html').read(),re.S)[1];shutil.rmtree('img/og2',ignore_errors=True);os.makedirs('img/og2')
 CS='<style>%s body{margin:0;width:1200px;height:630px;background:linear-gradient(#0c1c3c44,#0c1c3caa),var(--mn) 50%% 30%%/cover;direction:rtl;overflow:hidden}.w{position:absolute;left:298px;top:20px;width:604px;height:640px;border-radius:290px 290px 0 0;background:radial-gradient(80%% 60%% at 50%% 72%%,#fff6cf,#f1e192 62%%,#d3b655);color:#132a55;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:76px 34px 40px;box-sizing:border-box;gap:18px;box-shadow:0 0 110px #e7dc7a44}h1{font:900 104px/.98 "Frank Ruhl Libre";margin:0;color:#132a55;text-wrap:balance;max-width:none}p{font:500 37px/1.3 Rubik;margin:0;max-width:none;color:#132a55;text-wrap:balance}.k{font:700 36px/1.2 "Frank Ruhl Libre";color:#5b4a12;max-width:330px}.b{font:700 36px/1.2 "Frank Ruhl Libre";color:#5b4a12}</style><body></body>'%c
 # שם הקובץ, למעלה, כותרת, שורה
@@ -19,7 +19,7 @@ L=[('home','טוב שם משמן טוב','שם טוב','לומדים ביחד, �
 ('odot','עמותת ידיעת דרך ישראל','אודות ״שם טוב״','פרטיות, נגישות ומקורות'),
 ('kohelet-sefer','דברי קהלת בן דוד','ספר קהלת','מנוקד, עם רש״י ומפרשים')]
 L+=[('halom-'+k,'מה חלמתם?','חלום על '+v,'איזה פסוק טוב אומרים בבוקר') for k,v in D.items()]
-L+=[(x['id'],x['ss'],x['t'],'סיפור אחד. עשר דקות. ביחד.') for x in SP.I]+[(i,'לומדים ביחד',n,'כל אחד מהבית שלו') for i,n,_,k in SP.BOOKS]+[('sipurim','גמרא ומדרש','סיפורי חז״ל','ארבעים סיפורים, כלשונם'),('hatchala','לא עליך המלאכה לגמור','אף פעם לא למדתי','מתחילים מסיפור אחד')]
+L+=[(x['id'],x['ss'],x['t'],'סיפור אחד. עשר דקות. ביחד.') for x in SP.I]+[(x['id'],'רבי נחמן מברסלב',x['t'],'סיפור אחד. ביחד.') for x in NP.I]+[('sipurei-nachman','מנוקדים וכלשונם','סיפורי רבי נחמן','13 סיפורי מעשיות, ו-9 משלים')]+[(i,'לומדים ביחד',n,'כל אחד מהבית שלו') for i,n,_,k in SP.BOOKS]+[('sipurim','גמרא ומדרש','סיפורי חז״ל','ארבעים סיפורים, כלשונם'),('hatchala','לא עליך המלאכה לגמור','אף פעם לא למדתי','מתחילים מסיפור אחד')]
 assert len({i for i,*_ in L})==len(L)
 E='/usr/bin/google-chrome'
 with sync_playwright() as p:
