@@ -36,10 +36,14 @@ fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).repla
 djs=put('data.js',data+'\n'+fill);ajs=put('app.js',app)
 meta=lambda t,d,u,img='og.jpg':f'''<meta charset="utf-8"><title>{html.escape(t)}</title><meta name="description" content="{html.escape(d)}"><link rel="canonical" href="{HOST}{u}"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c1c3c"><meta property="og:type" content="website"><meta property="og:title" content="{html.escape(t.split(' | ')[0])}"><meta property="og:description" content="{html.escape(d)}"><meta property="og:url" content="{HOST}{u}"><meta property="og:image" content="{HOST}/{img}"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="stylesheet" href="{base}">'''
 def w(p,t): os.makedirs(os.path.dirname(OUT+p) or OUT,exist_ok=True);open(OUT+p,'w').write(t)
+# כותרת ראשית אחת בכל דף, בשביל גוגל ובשביל קורא מסך
+H1={'shemot':'שמות מהתנ','bohrim':'בוחרים שם','mishpacha':'כל המשפחה בפסוק','bracha':'ברכה עם הפסוק','halom':'ספרו מה חלמתם','kohelet':'קהלת, כל הספר'}
 urls=['/heder/']
 for v in secs:
     u='/' if v=='bayit' else f'/{v}/';urls.append(u)
     sec=SEC[v].replace(f'<section id="s-{v}">',f'<section id="s-{v}" class="on">')
+    if v in H1:
+        sec,n=re.subn(r'<h2([^>]*)>(%s[^<]*)</h2>'%re.escape(H1[v]),r'<h1 class="t"\1>\2</h1>',sec,count=1);assert n==1,v
     w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(titles[v],T[v][1],u)+f'<link rel="stylesheet" href="{app_css}"></head><body>\n{nav}<main>{sec}</main>{foot}<script src="{djs}"></script><script src="{ajs}"></script></body></html>')
 # חדר הלימוד
 hc=re.search(r'const HC=\(\(\)=>.*?\}\)\(\);',open('hd_test.js').read(),re.S)[0]
@@ -49,15 +53,20 @@ sf={k:put(f's-{k}.json',json.dumps(v,ensure_ascii=False,separators=(',',':'))) f
 st=[{**{k:x[k] for k in ('id','lv','t','q','a','src','w')},'f':sf[x['id']]} for x in SP.I]
 hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/*ST*/[]',json.dumps(st,ensure_ascii=False,separators=(',',':'))).replace('/*LIB*/{}',json.dumps(SP.LIB,ensure_ascii=False,separators=(',',':'))).replace('/a/kohelet.json',koh))
 hcss=put('heder.css',open('src2/heder.css').read())
-hh=open('src2/heder.html').read().replace('/a/base.css',base).replace('/a/heder.css',hcss).replace('/a/heder.js',hjs);w('/heder/index.html',hh)
+hh=open('src2/heder.html').read().replace('/a/base.css',base).replace('/a/heder.css',hcss).replace('/a/heder.js',hjs)
+# תוכן שנמצא בדף עוד לפני שהקוד רץ: גוגל, תצוגה מקדימה ורשת איטית
+dc='<div class="card" id="dc"></div>';assert hh.count(dc)==1
+stat=lambda h,p,l:f'<div class="card" id="dc"><h1>{html.escape(h)}</h1>'+''.join(f'<p>{html.escape(x)}</p>' for x in p)+'<p>'+' · '.join(f'<a href="{u}">{html.escape(t)}</a>' for u,t in l)+'</p></div>'
+LK=[('/hatchala/','אף פעם לא למדתי'),('/sipurim/','סיפורי חז״ל'),('/kohelet/','קהלת'),('/heder/','חדר לימוד')]
+w('/heder/index.html',hh.replace(dc,stat('לומדים ביחד, גם מרחוק',['פותחים חדר, שולחים קישור לחבר, ולומדים מאותו דף תוך כדי שיחה. גם אם אף פעם לא למדתם. פעם אחת מספיקה, בלי הרשמה ובלי להתחייב.'],LK[:3])))
 # לכל נושא דף משלו לחדר, כדי שההזמנה בוואטסאפ תראה את הנושא הנכון
-def hpage(id_,t,d,ogt,can):
-    x=hh
+def hpage(id_,t,d,ogt,can,h,p,l):
+    x=hh.replace(dc,stat(h,p,l))
     for a,b in ((r'<title>.*?</title>',f'<title>{html.escape(t)}</title>'),(r'<meta name="description" content="[^"]*">',f'<meta name="description" content="{html.escape(d)}">'),(r'<link rel="canonical" href="[^"]*">',f'<link rel="canonical" href="{HOST}{can}">'),(r'og:title" content="[^"]*"',f'og:title" content="{html.escape(ogt)}"'),(r'og:description" content="[^"]*"',f'og:description" content="{html.escape(d)}"'),(r'og:image" content="[^"]*"',f'og:image" content="{HOST}/og/{id_}.jpg"'),(r'og:url" content="[^"]*"',f'og:url" content="{HOST}/heder/{id_}/"')):
         x,n=re.subn(a,lambda m:b,x,count=1,flags=re.S);assert n==1,a
     w(f'/heder/{id_}/index.html',x)
-for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/sipurim/{x["id"]}/')
-for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/')
+for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/sipurim/{x["id"]}/',x['t'],[x['q'],x['src']],[(f'/sipurim/{x["id"]}/','הסיפור המלא'),*LK[:2]])
+for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/',f'לומדים ביחד: {n_}',[d_+'.'],LK[:2]+LK[3:])
 if os.path.isdir('img/og'): shutil.copytree('img/og',OUT+'/og')
 scss=put('story.css',SP.CSS)
 # דפי החלומות
