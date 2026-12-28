@@ -124,7 +124,7 @@ async def main():
             await pg.mouse.click(xy[0], xy[1]); await pg.wait_for_timeout(2200)
             t = await title(); v = await ev("document.querySelector('#view').innerText")
             if nroutes: ok('tap on the road opens the route that runs on it', 'יאיר' in t, t)
-            else: ok('tap on a graded road opens its card with the grade', t == 'מעלה יאיר' and 'דירוג 5 במפה' in v, t + ' | ' + v[:160].replace('\n', ' / '))
+            else: ok('tap on a graded road opens its card with the grade', t == 'מעלה יאיר' and 'עד דירוג 5 במפה' in v and 'הכניסה מ' in v, t + ' | ' + v[:160].replace('\n', ' / '))
         else: print('note tap test skipped: road not in the free part of the screen', xy)
         print('LOGS', len(logs)); [print('  ', l) for l in logs[:20]]
         print('RESULT', 'all passed' if not bad and not logs else f'{len(bad)} failed: {bad}')

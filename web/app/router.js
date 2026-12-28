@@ -7,6 +7,7 @@
 //   ROUTER.route(a, b)                   the shortest way along the roads between two snapped points: { pts, m } or null
 //   ROUTER.route(a, b, { time: true })   the quickest way instead: every road counts by its class, a dirt track by its grade.
 //                                        The answer also holds parts: [[metres, class, grade], ...] in travel order.
+//   ROUTER.road(a)                       the whole dirt road that a snapped point stands on: { pts, m, ends: ['road'|'end'|'fork'|'gate'|'loop'|'far', ...] } or null
 (function (root) {
   'use strict';
   const K = 1e5, MY = 1.1057;                          // coordinates are integers of 1e-5 degree; one unit of latitude is about 1.1057 m
@@ -183,6 +184,40 @@
     return { pts: out, m: T ? parts.reduce((a, x) => a + x[0], 0) : best, cost: best, parts, edges: chain.length + 2, pops };
   }
 
-  const api = { init, ready, has, need, add, drop, snap, route, _bands: bands, _line: line };
+  // The dirt road that a point stands on, followed both ways until it ends: at an asphalt road, at a dead end, or at a fork with no way straight on.
+  function road(A, opt) {
+    const B0 = A && bands[A.b]; if (!B0 || (B0.eFlags[A.e] & 7) !== 0) return null;
+    const maxM = (opt && opt.maxM) || 20000, seen = new Set([A.b + ':' + A.e]), ends = [];
+    const ang = (P, Q) => Math.atan2((Q[1] - P[1]) * 1.1057, (Q[0] - P[0]) * 1.1132 * Math.cos(P[1] * Math.PI / 180)) * 180 / Math.PI;
+    const far = (pts, back) => { const n = pts.length; if (back) { const z = pts[n - 1]; for (let i = n - 2; i > 0; i--) if (Math.hypot(pts[i][0] - z[0], pts[i][1] - z[1]) > 0.00025) return pts[i]; return pts[0]; } for (let i = 1; i < n - 1; i++) if (Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]) > 0.00025) return pts[i]; return pts[n - 1]; };
+    const go = dir => {                                // dir 0: on to the edge's last node; 1: back to its first
+      let B = B0, e = A.e, d = dir, m = 0, why = 'end'; const pts = d ? part(B, e, A.along, 0) : part(B, e, A.along, A.len), parts = [[d ? A.along : A.len - A.along, B.eFlags[e] >> 3 & 7]]; m = parts[0][0];
+      for (;;) {
+        const gid = d ? B.base + B.eFrom[e] : B.eTo[e], N = bandOf(gid); if (!N) { why = 'far'; break; }
+        const li = gid - N.base; if (N.blocked[li]) { why = 'gate'; break; }
+        if (m >= maxM) { why = 'far'; break; }
+        const a = ang(far(pts, true), pts[pts.length - 1]); let best = null, asphalt = false, dirt = 0;
+        for (let k = N.adjOff[li]; k < N.adjOff[li + 1]; k++) {
+          const e2 = N.adj[k] >> 1, d2 = N.adj[k] & 1, c = N.eFlags[e2] & 7; if (N === B && e2 === e) continue;
+          if (c === 1 || c >= 3) { asphalt = true; continue; } if (c !== 0) continue;
+          const q = d2 ? part(N, e2, N.eLen[e2], 0) : part(N, e2, 0, N.eLen[e2]); dirt++;
+          let t = Math.abs(ang(q[0], far(q, false)) - a) % 360; if (t > 180) t = 360 - t;
+          if (N !== B && t > 179.5) continue;          // the same edge, seen from the next region's file
+          if (!best || t < best.t) best = { t, e: e2, d: d2, q };
+        }
+        if (asphalt) { why = 'road'; break; }
+        if (!best) break;
+        if (dirt > 1 && best.t > 55) { why = 'fork'; break; }
+        if (seen.has(N.i + ':' + best.e)) { why = 'loop'; break; } seen.add(N.i + ':' + best.e);
+        B = N; e = best.e; d = best.d; m += B.eLen[e]; parts.push([B.eLen[e], B.eFlags[e] >> 3 & 7]); for (let k = 1; k < best.q.length; k++) pts.push(best.q[k]);
+      }
+      ends.push(why); return { pts, m };
+    };
+    const back = go(1), on = go(0), out = [];
+    for (const q of back.pts.reverse().concat(on.pts)) { const c = [+q[0].toFixed(6), +q[1].toFixed(6)], l = out[out.length - 1]; if (!l || l[0] !== c[0] || l[1] !== c[1]) out.push(c); }
+    return out.length > 1 ? { pts: out, m: back.m + on.m, ends } : null;
+  }
+
+  const api = { init, ready, has, need, add, drop, snap, route, road, _bands: bands, _line: line };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ROUTER = api;
 })(typeof window !== 'undefined' ? window : globalThis);

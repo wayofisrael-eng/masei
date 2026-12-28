@@ -316,3 +316,14 @@ body.rest .search{visibility:hidden}body.rest #btnLayers{display:none}
 .rdy .mini{margin-inline-start:auto}
 .postimg{display:block;width:100%;max-width:340px;margin:8px auto 4px;border-radius:16px;border:1px solid var(--line)}
 .how .btn2{background:var(--panel)}
+
+/* a road of the map: its two ends */
+.pin b{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:#14110F;color:#fff;font:700 12.5px/1 inherit;font-family:inherit;padding:5px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.driving .pin b{display:none}
+.ends{margin:12px 0;padding:12px;border-radius:14px;background:var(--chip);display:grid;gap:10px}
+.ends .end{display:flex;gap:11px;align-items:flex-start;position:relative}
+.ends .end>i{flex:none;width:16px;height:16px;border-radius:50%;background:#E3A612;border:3px solid #14110F;margin-top:3px;box-sizing:border-box}
+.ends .end.out>i{background:#14110F;border-color:#E3A612}
+.ends .end:not(.out):not(:nth-last-child(2))::after{content:"";position:absolute;inset-inline-start:7px;top:22px;bottom:-12px;border-inline-start:2px dotted var(--soft)}
+.ends .end b{display:block;font-size:15.5px}.ends .btn2{margin:0;background:var(--panel)}.ends .end small{display:block;color:var(--soft);font-size:13.5px;line-height:1.45}
+.kmline{display:flex;align-items:baseline;gap:9px;margin:12px 2px 4px}.kmline b{font-size:26px;font-weight:800}.kmline span{color:var(--soft);font-size:14px;flex:1}.kmline .mini{align-self:center}

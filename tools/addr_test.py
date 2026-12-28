@@ -229,7 +229,7 @@ async def main():
         ctx, pg = await page(geo=(34.84276, 31.94289)); ev = pg.evaluate
         await pg.click('#btnLocate'); await wait_js(pg, '!!__masei.state.pos', 15000)
         await ev("__masei.addr.load()"); await pg.click('#q'); rows = await search(pg, 'מעלה עקרבים', 900)
-        await ev("[...document.querySelectorAll('#view .list .row')].find(r => r.querySelector('small').textContent.startsWith('דרך')).click()"); await pg.wait_for_timeout(1500)
+        ok('the climb is found by its exact name', 'מעלה עקרבים' in str(rows[:2]), rows[:2]); await pg.keyboard.press('Escape'); await ev("location.hash = '#p=30.90736,35.13161'"); await pg.wait_for_timeout(1500)      # a climb opens as a route of its own: the way to a point is asked for from a point
         t0 = await ev("performance.now()"); await ev("document.querySelector('#view [data-act=routeto]').click()"); await wait_js(pg, "__masei.state.routes.some(r => r.temp)", 60000); t1 = await ev("performance.now()"); await pg.wait_for_timeout(1000)
         r2 = await ev("(() => { const r = __masei.state.routes.find(x => x.temp); return { km: r.km, split: r.split, view: document.querySelector('#view').innerText.slice(0, 500) }; })()")
         ok('from a street in a town to a dirt road in the Negev: a long way, by road first; worked out in under 8 seconds', r2['km'] > 100 and r2['split']['road'] > 90000 and r2['split']['entryAt'] is not None and t1 - t0 < 8000, (r2['km'], r2['split'], t1 - t0))
