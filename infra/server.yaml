@@ -16,6 +16,17 @@ Resources:
       TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
       PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
       DeletionProtectionEnabled: true
+  Media:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub masei-media-${AWS::AccountId}
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
+      LifecycleConfiguration:
+        Rules: [{Id: not-approved, Status: Enabled, Prefix: new/, ExpirationInDays: 60}]
+      CorsConfiguration:
+        CorsRules: [{AllowedOrigins: ['https://wayofisrael-eng.github.io', 'https://masei.wayofisrael.co.il'], AllowedMethods: [POST, GET], AllowedHeaders: ['*'], MaxAge: 3600}]
   Topic:
     Type: AWS::SNS::Topic
     Properties:
@@ -38,6 +49,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query], Resource: !GetAtt Table.Arn}
+              - {Effect: Allow, Action: [s3:GetObject, s3:PutObject, s3:DeleteObject], Resource: !Sub '${Media.Arn}/*'}
               - {Effect: Allow, Action: sns:Publish, Resource: !Ref Topic}
               - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !Sub '${Logs.Arn}'}
   Fn:
@@ -50,9 +62,9 @@ Resources:
       Handler: app.handler
       Code: ../server
       MemorySize: 256
-      Timeout: 10
+      Timeout: 15
       Role: !GetAtt Role.Arn
-      Environment: {Variables: {TABLE: !Ref Table, TOPIC: !Ref Topic, SITE: !Ref Site}}
+      Environment: {Variables: {TABLE: !Ref Table, TOPIC: !Ref Topic, SITE: !Ref Site, BUCKET: !Ref Media}}
   Api:
     Type: AWS::ApiGatewayV2::Api
     Properties:
@@ -85,6 +97,30 @@ Resources:
   RAdminPost:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /admin', Target: !Sub 'integrations/${Integration}'}
+  RPt:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /pt', Target: !Sub 'integrations/${Integration}'}
+  RMedia:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /m/{id}/{n}', Target: !Sub 'integrations/${Integration}'}
+  RTripGet:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /trip', Target: !Sub 'integrations/${Integration}'}
+  RTripPost:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /trip', Target: !Sub 'integrations/${Integration}'}
+  RTripMe:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /trip/me', Target: !Sub 'integrations/${Integration}'}
+  RTripPub:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /trip/pub', Target: !Sub 'integrations/${Integration}'}
+  RGo:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /go', Target: !Sub 'integrations/${Integration}'}
+  RRep:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /rep', Target: !Sub 'integrations/${Integration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:

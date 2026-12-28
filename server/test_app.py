@@ -1,6 +1,6 @@
 """python3 server/test_app.py  - the whole server against a played AWS"""
 import os, sys, json, time
-os.environ.update(AWS_DEFAULT_REGION='il-central-1', AWS_ACCESS_KEY_ID='x', AWS_SECRET_ACCESS_KEY='x', TABLE='masei-main', SITE='https://s/')
+os.environ.update(AWS_DEFAULT_REGION='il-central-1', AWS_ACCESS_KEY_ID='x', AWS_SECRET_ACCESS_KEY='x', TABLE='masei-main', BUCKET='masei-media-x', AWS_REGION='il-central-1', SITE='https://s/')
 from moto import mock_aws
 import boto3
 bad = []
@@ -9,11 +9,12 @@ def ok(n, c, x=''):
     print('PASS' if c else 'FAIL', n, '' if c else x)
 with mock_aws():
     boto3.client('dynamodb').create_table(TableName='masei-main', BillingMode='PAY_PER_REQUEST', AttributeDefinitions=[{'AttributeName': a, 'AttributeType': 'S'} for a in ('pk', 'sk')], KeySchema=[{'AttributeName': 'pk', 'KeyType': 'HASH'}, {'AttributeName': 'sk', 'KeyType': 'RANGE'}])
+    boto3.client('s3').create_bucket(Bucket='masei-media-x', CreateBucketConfiguration={'LocationConstraint': 'il-central-1'})
     os.environ['TOPIC'] = boto3.client('sns').create_topic(Name='masei-notices')['TopicArn']
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import app
     mails = []; app.SNS = type('S', (), {'publish': staticmethod(lambda **k: mails.append(k))})
-    def call(m, path, body=None, key=None):
-        r = app.handler({'requestContext': {'http': {'method': m, 'sourceIp': '9.9.9.9'}}, 'rawPath': path, 'headers': {'authorization': 'Bearer ' + key} if key else {}, 'body': body if isinstance(body, str) else json.dumps(body) if body is not None else None}, None); return r['statusCode'], json.loads(r['body'])
+    def call(m, path, body=None, key=None, q=None):
+        r = app.handler({'queryStringParameters': q, 'requestContext': {'http': {'method': m, 'sourceIp': '9.9.9.9'}}, 'rawPath': path, 'headers': {'authorization': 'Bearer ' + key} if key else {}, 'body': body if isinstance(body, str) else json.dumps(body) if body is not None else None}, None); return r['statusCode'], json.loads(r['body'] or '{}') if r['statusCode'] != 302 else r['headers']
     F = {'k': 0, 'what': 'מעיין', 'name': 'עין עקב', 'to': 'עין עקב עליון <b>', 'why': 'הייתי', 'p': [34.81, 30.82], 'ver': '0.13'}
     ok('a suggestion is taken', call('POST', '/fix', F) == (200, {'ok': 1})); ok('one mail, without the words of the user', len(mails) == 1 and 'עקב' not in str(mails), mails)
     call('POST', '/fix', F); ok('a second one in the same hours sends no mail', len(mails) == 1)
@@ -36,6 +37,44 @@ with mock_aws():
     ok('refused: unknown route, vehicle, impossible speed, text', [call('POST', '/time', x)[0] for x in ({'rid': 'zz', 'mov': 60, 'veh': '4'}, {'rid': rid, 'mov': mv, 'veh': '9'}, {'rid': rid, 'mov': 1, 'veh': '4'}, {'rid': rid, 'mov': 0, 'veh': '4'}, {'rid': rid, 'mov': '60', 'veh': '4'})] == [400] * 5)
     for _ in range(3): call('POST', '/count', {'e': 'open'})
     ok('counted by day', call('GET', '/admin', key=key)[1]['count'][0]['open'] == 3); ok('refused: unknown event', call('POST', '/count', {'e': 'pk'})[0] == 400)
+    # ---- points and media
+    P = {'name': 'חניה ללילה', 'note': 'שטוח. www.spam.co עוד', 'by': 'דור', 'p': [34.8, 30.6], 'files': [{'ct': 'image/jpeg', 'size': 1000}, {'ct': 'video/mp4', 'size': 5000000}]}
+    s, a = call('POST', '/pt', P); i, tok = a['id'], a['tok']; ok('a point is taken, with a place to upload each file', s == 200 and len(a['up']) == 2 and a['up'][0]['fields']['Content-Type'] == 'image/jpeg', a)
+    d = call('GET', '/data')[1]['pts']; ok('its words are public at once, without a link and without the files', len(d) == 1 and 'spam' not in d[0]['note'] and d[0]['med'] == [] and 'h' not in d[0], d)
+    n = a['up'][0]['n']; ok('a file that was not approved is not served', call('GET', f'/m/{i}/{n}')[0] == 404)
+    ok('approving a file that never arrived fails', call('POST', '/admin', {'pt': i, 'n': n, 'do': 'ok'}, key)[0] == 404)
+    s3 = boto3.client('s3'); s3.put_object(Bucket='masei-media-x', Key=f'new/{i}/{n}', Body=b'x')
+    ok('no approval without the key', call('POST', '/admin', {'pt': i, 'n': n, 'do': 'ok'})[0] == 403); ok('approved', call('POST', '/admin', {'pt': i, 'n': n, 'do': 'ok'}, key)[0] == 200)
+    ok('now it is served by a short link, and the other is not', call('GET', f'/m/{i}/{n}')[0] == 302 and call('GET', '/data')[1]['pts'][0]['med'] == [{'n': n, 'v': 0}] and call('GET', f"/m/{i}/{a['up'][1]['n']}")[0] == 404)
+    ok('the approval list shows it', [x['id'] for x in call('GET', '/admin', key=key)[1]['pts']] == [i])
+    ok('only its owner edits it', call('POST', '/pt', {**P, 'files': [], 'id': i, 'tok': 'z' * 32})[0] == 403 and call('POST', '/pt', {**P, 'files': [], 'id': i, 'tok': tok, 'name': 'חדש'})[0] == 200 and call('GET', '/data')[1]['pts'][0]['name'] == 'חדש' and len(call('GET', '/data')[1]['pts'][0]['med']) == 1)
+    s3.put_object(Bucket='masei-media-x', Key=f"new/{i}/{a['up'][1]['n']}", Body=b'v'); call('POST', '/pt', {**P, 'files': [], 'id': i, 'tok': tok, 'rm': [a['up'][1]['n']]}); ok('and takes off one file', [o['Key'] for o in s3.list_objects_v2(Bucket='masei-media-x')['Contents']] == [f'ok/{i}/{n}'])
+    ok('refused: file type, size, abroad, no name', [call('POST', '/pt', {**P, **x})[0] for x in ({'files': [{'ct': 'text/html', 'size': 5}]}, {'files': [{'ct': 'image/jpeg', 'size': 5 << 20}]}, {'p': [2, 48]}, {'name': ' '}, {'files': [{'ct': ['a'], 'size': 5}]})] == [400] * 5)
+    call('POST', '/admin', {'pt': i, 'do': 'off'}, key); ok('the administrator can take it off', call('GET', '/data')[1]['pts'] == [] and call('GET', f'/m/{i}/{n}')[0] == 404); call('POST', '/admin', {'pt': i, 'do': 'on'}, key)
+    ok('its owner can delete it, with the files', call('POST', '/pt', {'id': i, 'tok': tok, 'del': 1})[0] == 200 and call('GET', '/data')[1]['pts'] == [] and not s3.list_objects_v2(Bucket='masei-media-x').get('Contents'))
+    # ---- reports from the road
+    import time; n0 = int(time.time()); R = {'k': 'gate', 'p': [35.1, 30.9], 't': n0}; ok('a report is seen by all, with the hour and without who', call('POST', '/rep', R)[0] == 200 and sorted(call('GET', '/data')[1]['reps'][0]) == ['k', 'p', 't'])
+    ok('one that is already over is not kept; broken ones are refused', call('POST', '/rep', {**R, 'k': 'water', 't': n0 - 90000})[0] == 200 and len(call('GET', '/data')[1]['reps']) == 1 and [call('POST', '/rep', {**R, **x})[0] for x in ({'k': 'ranger'}, {'t': n0 - 999999}, {'t': 'x'}, {'p': [1, 1]}, {'k': []})] == [400] * 5)
+    call('POST', '/admin', {'rep': call('GET', '/admin', key=key)[1]['reps'][0]['id']}, key); ok('the administrator can remove it', call('GET', '/data')[1]['reps'] == [])
+    # ---- a trip
+    import datetime; D = (datetime.date.today() + datetime.timedelta(days=9)).isoformat(); TR = {'name': 'טיול', 'date': D, 'days': 2, 'hour': '08:00', 'plan': ['א', 'ב'], 'names': ['גל', 'אבי'], 'routes': [{'l': 't=adasha', 'n': 'עדשה'}], 'mp': [35, 30], 'lat': [29.7, 30.9]}
+    s, a = call('POST', '/trip', TR); ti, tk = a['id'], a['key']; g = call('GET', '/trip', q={'id': ti}); ok('a trip is made and read by its link, without the key', s == 200 and g[1]['trip']['names'] == ['גל', 'אבי'] and tk not in str(g) and 'h' not in g[1]['trip'], g)
+    ok('only the organizer changes it', call('POST', '/trip', {**TR, 'id': ti, 'key': 'x'})[0] == 403 and call('POST', '/trip', {**TR, 'id': ti, 'key': tk, 'meet': 'צומת'})[0] == 200 and call('GET', '/trip', q={'id': ti})[1]['trip']['meet'] == 'צומת')
+    s, me = call('POST', '/trip/me', {'id': ti, 'name': 'גל', 'veh': '4', 'role': 'd', 'ready': 0}); ok('a participant signs in', s == 200)
+    ok('changes only his own line', call('POST', '/trip/me', {'id': ti, 'name': 'גל', 'ready': 1, 'pid': me['pid'], 'tok': 'x'})[0] == 403 and call('POST', '/trip/me', {'id': ti, 'name': 'גל', 'veh': '4', 'role': 'd', 'ready': 1, 'pid': me['pid'], 'tok': me['tok']})[0] == 200 and call('GET', '/trip', q={'id': ti})[1]['people'] == [{'name': 'גל', 'veh': '4', 'role': 'd', 'ready': 1}])
+    call('POST', '/pt', {**P, 'files': [], 'trip': ti}); ok('a point of the trip is seen in the trip only', len(call('GET', '/trip', q={'id': ti})[1]['pts']) == 1 and call('GET', '/data')[1]['pts'] == [])
+    PB = {'id': ti, 'key': tk, 'on': 1, 'area': 'מדבר יהודה', 'join': 'https://chat.whatsapp.com/AbCdEf123456', 'board': 1}
+    s, g = call('POST', '/trip/pub', PB); go = g.get('go'); v = call('GET', '/go', q={'id': go}); ok('a public page: no names, no meeting point, no key, no link of the group page', s == 200 and v[0] == 200 and not any(x in json.dumps(v[1], ensure_ascii=False) for x in ('אבי', 'צומת', tk, ti)), v)
+    ok('not on the board before approval', call('GET', '/data')[1]['go'] == [] and call('GET', '/admin', key=key)[1]['go'][0]['board'] == 'new')
+    ok('approved, and it is', call('POST', '/admin', {'go': go, 'do': 'ok'}, key)[0] == 200 and [x['id'] for x in call('GET', '/data')[1]['go']] == [go])
+    call('POST', '/trip', {**TR, 'id': ti, 'key': tk, 'meet': 'אחר'}); ok('a change of the meeting point keeps the approval', len(call('GET', '/data')[1]['go']) == 1); call('POST', '/trip', {**TR, 'id': ti, 'key': tk, 'name': 'שם חדש'}); ok('new words wait for approval again', call('GET', '/data')[1]['go'] == [])
+    ok('only the organizer, and only a WhatsApp group link', [call('POST', '/trip/pub', {**PB, **x})[0] for x in ({'key': 'x'}, {'join': 'https://evil.example/a'}, {'area': ''})] == [403, 400, 400])
+    call('POST', '/admin', {'go': go, 'do': 'no'}, key); ok('refused by the administrator: the page closes', call('GET', '/go', q={'id': go})[0] == 404); call('POST', '/trip/pub', {'id': ti, 'key': tk, 'on': 0}); ok('closed by the organizer', call('GET', '/go', q={'id': go})[0] == 404 and 'go' not in call('GET', '/trip', q={'id': ti})[1]['trip'])
+    ok('refused: broken trips', [call('POST', '/trip', {**TR, **x})[0] for x in ({'date': '2020-01-01'}, {'date': 'x'}, {'hour': '25:00'}, {'routes': [{'l': 'javascript:1'}]}, {'names': 'a'}, {'days': True}, {'lat': [1, 2]})] == [400] * 7, [call('POST', '/trip', {**TR, **x}) for x in ({'days': True},)])
+    ok('no trip without its link', [call('GET', '/trip', q=x)[0] for x in (None, {'id': 'x'}, {'id': '0' * 12})] == [404] * 3)
+    ok('he can leave, and the organizer can delete it all', call('POST', '/trip/me', {'id': ti, 'del': 1, 'pid': me['pid'], 'tok': me['tok']})[0] == 200 and call('POST', '/trip', {'id': ti, 'key': tk, 'del': 1})[0] == 200 and call('GET', '/trip', q={'id': ti})[0] == 404)
+    k = len(mails); ok('the nonprofit\'s trip is made once, and its links go by mail', app.handler({'masei': 'seed'}, None) == {'ok': 1} and app.handler({'masei': 'seed'}, None) == {'ok': 0} and len(mails) == k + 1 and '&k=' in mails[-1]['Message'])
+    ti = mails[-1]['Message'].split('#trip=')[1][:12]; ok('and it opens', call('GET', '/trip', q={'id': ti})[1]['trip']['date'] == '2027-01-14')
     app.DAY_CAP['fix'] = 0; ok('a flood is stopped for the day', call('POST', '/fix', F)[0] == 429)
     dump = json.dumps(boto3.client('dynamodb').scan(TableName='masei-main')['Items']); ok('no address of a device anywhere in the table', '9.9.9.9' not in dump)
     ok('unknown path', call('GET', '/x')[0] == 404 and call('GET', '/fix')[0] == 404)

@@ -1,17 +1,21 @@
-"""Masei server: suggestions of corrections, drive times by vehicle, anonymous daily counts. Standard library and boto3 only.
+"""Masei server: suggestions of corrections, drive times by vehicle, anonymous daily counts, points that users share, trips. Standard library and boto3 only.
 What is kept, and nothing else: see README.md in this folder. Addresses of devices are neither kept nor written to a log."""
 import base64, datetime, hashlib, hmac, json, os, re, secrets, time
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 import boto3
 from boto3.dynamodb.conditions import Key
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
 SNS, TOPIC, SITE = boto3.client('sns'), os.environ['TOPIC'], os.environ['SITE']
+REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKET']
+S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen')
-DAY_CAP = {'fix': 200, 'time': 500}
+DAY_CAP = {'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'tripme': 600}
+TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
 
@@ -55,7 +59,7 @@ def notify():                                          # at most one mail in six
     except ClientError as e:
         if e.response['Error']['Code'] == 'ConditionalCheckFailedException': return
         raise
-    SNS.publish(TopicArn=TOPIC, Subject='Masei: new correction suggestions', Message='יש הצעות תיקון חדשות במסעי, והן מחכות לאישור שלך.\n\nדף האישור:\n' + link() + '\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.\nשום תיקון לא מוצג למשתמשים לפני אישור.')
+    SNS.publish(TopicArn=TOPIC, Subject='Masei: waiting for your approval', Message='יש במסעי תיקונים, נקודות, תמונות או טיולים חדשים, והם מחכים לך.\n\nדף האישור:\n' + link() + '\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.\nתיקון, תמונה או סרטון לא מוצגים לאף אחד לפני אישור.')
 
 # ---- what anyone may send
 def post_fix(b):
@@ -80,6 +84,162 @@ def post_count(b):
     if b.get('e') not in EVENTS: raise Bad('e')
     bump('COUNT', now().strftime('%Y-%m-%d'), b['e']); return out(200, {'ok': 1})
 
+def words(v, n): return re.sub(r'(https?://|www\.)\S*', '', text(v, n), flags=re.I).strip()       # no links inside what others will read
+def place(p):
+    if not (isinstance(p, list) and len(p) == 2 and all(type(x) in (int, float) for x in p) and 34 < p[0] < 36 and 29 < p[1] < 33.6): raise Bad('p')
+    return [Decimal('%.5f' % x) for x in p]
+def rid(n=10): return secrets.token_hex(n // 2)
+def h(tok): return hashlib.sha256(tok.encode()).hexdigest()
+def same(tok, hh): return isinstance(tok, str) and len(tok) <= 80 and hmac.compare_digest(h(tok), hh)
+
+# ---- points that users share: the words at once, a photo or a clip only after approval. The phone that added a point holds its key.
+def post_pt(b):
+    pid = b.get('id'); old = None
+    if pid is not None:
+        if not isinstance(pid, str) or not re.fullmatch(r'[0-9a-f]{10}', pid): raise Bad('id')
+        old = T.get_item(Key={'pk': 'PT', 'sk': pid}).get('Item')
+        if not old: return out(404, {'error': 'gone'})
+        if not same(b.get('tok'), old['h']): return out(403, {'error': 'key'})
+        if b.get('del'): drop(old); return out(200, {'ok': 1})
+        if old.get('off'): return out(410, {'error': 'removed'})
+    name = words(b.get('name'), 60)
+    if not name: raise Bad('empty')
+    files = b.get('files') or []
+    if not isinstance(files, list) or len(files) > 6: raise Bad('files')
+    med = dict((old or {}).get('med') or {})
+    for n in (b.get('rm') if isinstance(b.get('rm'), list) else [])[:12]:                    # its owner takes a file off
+        if isinstance(n, str) and n in med:
+            med.pop(n)
+            for d in ('new', 'ok'): S3.delete_object(Bucket=BUCKET, Key=f'{d}/{pid}/{n}')
+    if len(med) + len(files) > 12: raise Bad('files')
+    for f in files:
+        if not isinstance(f, dict) or not isinstance(f.get('ct'), str) or f['ct'] not in TYPES or type(f.get('size')) is not int or not 0 < f['size'] <= TYPES[f['ct']][1] << 20: raise Bad('file')
+    trip = b.get('trip') if old is None else old.get('trip')
+    if trip and not get_trip(trip): raise Bad('trip')
+    cap('pt')
+    for f in files: cap('vid' if TYPES[f['ct']][0] else 'img')
+    tok = b['tok'] if old else secrets.token_hex(16); pid = pid or rid()
+    it = dict(old or {}, pk='PT', sk=pid, h=h(tok), name=name, note=words(b.get('note'), 400), by=words(b.get('by'), 30), p=place(b.get('p')), m=(old or {}).get('m') or now().strftime('%Y-%m'))
+    if trip: it['trip'] = trip
+    up = []
+    for f in files:
+        n = rid(8); key = f'new/{pid}/{n}'; med[n] = {'v': TYPES[f['ct']][0], 'ct': f['ct'], 'st': 'new'}
+        q = S3.generate_presigned_post(BUCKET, key, Fields={'Content-Type': f['ct']}, Conditions=[{'Content-Type': f['ct']}, ['content-length-range', 1, TYPES[f['ct']][1] << 20]], ExpiresIn=1800)
+        up.append({'url': q['url'], 'fields': q['fields'], 'n': n})
+    it['med'] = med; T.put_item(Item=it); notify(); return out(200, {'ok': 1, 'id': pid, 'tok': tok, 'up': up})
+# ---- what is on the road now: the kind, the place and the hour. It goes off by itself. Rangers are not reported here.
+REP_D = {'blocked': 7, 'gate': 7, 'mud': 4, 'danger': 4, 'water': 1}
+def post_rep(b):
+    k, t = b.get('k'), b.get('t'); n = int(time.time())
+    if not isinstance(k, str) or k not in REP_D or type(t) is not int or not n - 172800 < t <= n + 300: raise Bad('rep')
+    p = place(b.get('p')); cap('rep'); end = t + REP_D[k] * 86400
+    if end > n: T.put_item(Item={'pk': 'REP', 'sk': rid(), 'k': k, 'p': p, 't': t // 3600 * 3600, 'ttl': end})
+    return out(200, {'ok': 1})
+def reps(): n = int(time.time()); return [{'k': x['k'], 'p': x['p'], 't': x['t']} for x in query('REP') if x['ttl'] > n][-500:]
+def drop(it):
+    for n, f in (it.get('med') or {}).items():
+        for d in ('new', 'ok'): S3.delete_object(Bucket=BUCKET, Key=f"{d}/{it['sk']}/{n}")
+    T.delete_item(Key={'pk': 'PT', 'sk': it['sk']})
+def pub(it): return {'id': it['sk'], 'name': it['name'], 'note': it.get('note', ''), 'by': it.get('by', ''), 'p': it['p'], 'm': it['m'], 'med': [{'n': n, 'v': f['v']} for n, f in (it.get('med') or {}).items() if f['st'] == 'ok']}
+def get_media(path):
+    m = re.fullmatch(r'/m/([0-9a-f]{10})/([0-9a-f]{8})', path); it = m and T.get_item(Key={'pk': 'PT', 'sk': m[1]}).get('Item'); f = it and not it.get('off') and (it.get('med') or {}).get(m[2])
+    if not f or f['st'] != 'ok': return out(404, {'error': 'gone'})
+    return {'statusCode': 302, 'headers': {'location': S3.generate_presigned_url('get_object', Params={'Bucket': BUCKET, 'Key': f'ok/{m[1]}/{m[2]}'}, ExpiresIn=3600), 'cache-control': 'private, max-age=1800'}, 'body': ''}
+
+# ---- a trip: one link for everyone. Whoever holds the organizer's key changes it; a participant writes only his own line.
+def get_trip(i):
+    if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): return None
+    return T.get_item(Key={'pk': 'TRIP', 'sk': i}).get('Item')
+def lines(v, n, each):
+    if v is None: return []
+    if not isinstance(v, list) or len(v) > n: raise Bad('list')
+    return [x for x in (words(q, each) for q in v) if x]
+def put_trip(b, i, hh, old=None):
+    try: d = datetime.date.fromisoformat(text(b.get('date'), 10))
+    except ValueError: raise Bad('date')
+    if not -400 < (d - now().date()).days < 400: raise Bad('date')
+    name, days = words(b.get('name'), 70), b.get('days', 1)
+    if not name or type(days) is not int or not 1 <= days <= 10: raise Bad('trip')
+    rts = b.get('routes') or []
+    if not isinstance(rts, list) or len(rts) > 6: raise Bad('routes')
+    routes = []
+    for r in rts:
+        if not isinstance(r, dict) or not re.fullmatch(r'(t=[\w.:-]{1,64}|r=[A-Za-z0-9_-]{8,2600})', str(r.get('l', ''))): raise Bad('routes')
+        routes.append({'l': r['l'], 'n': words(r.get('n'), 60)})
+    hour = text(b.get('hour'), 5)
+    if hour and not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', hour): raise Bad('hour')
+    it = {'pk': 'TRIP', 'sk': i, 'h': hh, 'name': name, 'date': d.isoformat(), 'days': days, 'hour': hour, 'meet': words(b.get('meet'), 120), 'stay': words(b.get('stay'), 160), 'car': words(b.get('car'), 200), 'lead': words(b.get('lead'), 60),
+          'plan': lines(b.get('plan'), 40, 160), 'bring': lines(b.get('bring'), 40, 80), 'names': lines(b.get('names'), 40, 30), 'routes': routes, 'hard': 1 if b.get('hard') else 0, 'up': int(time.time()), 'ttl': int(time.mktime((d + datetime.timedelta(days=days + 60)).timetuple()))}
+    if b.get('mp') is not None: it['mp'] = place(b['mp'])
+    if b.get('lat') is not None:
+        q = b['lat']
+        if not (isinstance(q, list) and len(q) == 2 and all(type(x) in (int, float) and 29 < x < 33.6 for x in q)): raise Bad('lat')
+        it['lat'] = [Decimal('%.2f' % x) for x in q]
+    for k in ('go', 'area', 'join', 'board', 'org', 'site'):                                  # what the public page holds is changed in post_pub, not here
+        if old and k in old: it[k] = old[k]
+    if old and old.get('board') == 'ok' and any(it.get(k) != old.get(k) for k in PUBLIC): it['board'] = 'new'; notify()      # approved words that changed wait for approval again
+    T.put_item(Item=it); return it
+PUBLIC = ('name', 'car', 'lead')                      # what a user wrote and the board shows; dates and hours may move freely
+def post_trip(b):
+    if b.get('id') is not None:
+        old = get_trip(b['id'])
+        if not old: return out(404, {'error': 'gone'})
+        if not same(b.get('key'), old['h']): return out(403, {'error': 'key'})
+        if b.get('del'):
+            if old.get('go'): T.delete_item(Key={'pk': 'GO', 'sk': old['go']})
+            for x in query('TRIP#' + old['sk']): T.delete_item(Key={'pk': x['pk'], 'sk': x['sk']})
+            T.delete_item(Key={'pk': 'TRIP', 'sk': old['sk']}); return out(200, {'ok': 1})
+        put_trip(b, old['sk'], old['h'], old); return out(200, {'ok': 1, 'id': old['sk']})
+    cap('trip'); key, i = secrets.token_hex(16), rid(12); put_trip(b, i, h(key)); return out(200, {'ok': 1, 'id': i, 'key': key})
+def post_me(b):
+    t = get_trip(b.get('id'))
+    if not t: return out(404, {'error': 'gone'})
+    pid, tok = b.get('pid'), b.get('tok'); old = None
+    if pid is not None:
+        if not isinstance(pid, str) or not re.fullmatch(r'[0-9a-f]{10}', pid): raise Bad('pid')
+        old = T.get_item(Key={'pk': 'TRIP#' + t['sk'], 'sk': pid}).get('Item')
+        if old and not same(tok, old['h']): return out(403, {'error': 'key'})
+    if b.get('del'):
+        if old: T.delete_item(Key={'pk': old['pk'], 'sk': pid})
+        return out(200, {'ok': 1})
+    name = words(b.get('name'), 30)
+    if not name or str(b.get('veh', '')) not in ('', *VEH) or b.get('role', '') not in ('', 'd', 'n', 'p'): raise Bad('me')
+    if not old and len(query('TRIP#' + t['sk'])) >= 80: raise Bad('full')
+    cap('tripme')
+    if not old: pid, tok = rid(), secrets.token_hex(16)
+    T.put_item(Item={'pk': 'TRIP#' + t['sk'], 'sk': pid, 'h': h(tok), 'name': name, 'veh': str(b.get('veh', '')), 'role': b.get('role', ''), 'ready': 1 if b.get('ready') else 0, 'ttl': int(t['ttl']) - 46 * 86400}); return out(200, {'ok': 1, 'pid': pid, 'tok': tok})
+def read_trip(ev):
+    t = get_trip((ev.get('queryStringParameters') or {}).get('id'))
+    if not t: return out(404, {'error': 'gone'})
+    return out(200, {'trip': {k: v for k, v in t.items() if k not in ('pk', 'sk', 'h', 'ttl', 'board')} | {'id': t['sk']}, 'people': [{'name': x['name'], 'veh': x['veh'], 'role': x['role'], 'ready': x['ready']} for x in query('TRIP#' + t['sk'])], 'pts': [pub(x) for x in query('PT') if x.get('trip') == t['sk'] and not x.get('off')]})
+def post_pub(b):                                       # the organizer opens a public page for his trip, and may ask for a place on the board
+    t = get_trip(b.get('id'))
+    if not t: return out(404, {'error': 'gone'})
+    if not same(b.get('key'), t['h']): return out(403, {'error': 'key'})
+    if not b.get('on'):
+        if t.get('go'): T.delete_item(Key={'pk': 'GO', 'sk': t['go']})
+        for k in ('go', 'board'): t.pop(k, None)
+        T.put_item(Item=t); return out(200, {'ok': 1})
+    area, join = words(b.get('area'), 60), text(b.get('join'), 80)
+    if not area or join and not re.fullmatch(r'https://chat\.whatsapp\.com/[A-Za-z0-9]{10,40}', join): raise Bad('join' if area else 'area')
+    cap('trip'); changed = t.get('area') != area or t.get('join', '') != join
+    if not t.get('go'): t['go'] = rid(); T.put_item(Item={'pk': 'GO', 'sk': t['go'], 'trip': t['sk'], 'ttl': t['ttl']})
+    t['area'], t['join'] = area, join
+    if not b.get('board'): t.pop('board', None)
+    elif t.get('board') not in ('ok', 'no') or changed: t['board'] = 'new'; notify()
+    T.put_item(Item=t); return out(200, {'ok': 1, 'go': t['go'], 'board': t.get('board', '')})
+def go_pub(t): return {'id': t['go'], 'name': t['name'], 'date': t['date'], 'days': t['days'], 'area': t.get('area', ''), 'car': t.get('car', ''), 'lead': t.get('lead', ''), 'hard': t.get('hard', 0), 'join': t.get('join', ''), 'org': t.get('org', 0), 'site': t.get('site', ''), 'routes': [r['n'] for r in t.get('routes', []) if r.get('n')]}   # no names of participants, no meeting point
+def read_go(ev):
+    i = (ev.get('queryStringParameters') or {}).get('id')
+    g = isinstance(i, str) and re.fullmatch(r'[0-9a-f]{10}', i) and T.get_item(Key={'pk': 'GO', 'sk': i}).get('Item'); t = g and get_trip(g['trip'])
+    return out(200, {'go': go_pub(t)}) if t and t.get('go') == i and t.get('board') != 'no' else out(404, {'error': 'gone'})
+def board(): d = (now() - datetime.timedelta(days=1)).date().isoformat(); return sorted((go_pub(t) for t in query('TRIP') if t.get('go') and t.get('board') == 'ok' and t['date'] >= d), key=lambda x: (not x['org'], x['date']))[:40]
+def seed():                                            # the nonprofit's own trip: made once, and its two links go only to the nonprofit's mailbox
+    b = json.load(open(os.path.join(os.path.dirname(__file__), 'seed_trip.json'), encoding='utf-8')); mark = {'pk': 'SEED', 'sk': b['seed']}
+    if T.get_item(Key=mark).get('Item'): return {'ok': 0}
+    key, i = secrets.token_hex(16), rid(12); go = rid(); t = put_trip(b, i, h(key), {'org': 1, 'site': b['site'], 'area': b['area'], 'go': go, 'board': 'new', 'join': ''}); T.put_item(Item={'pk': 'GO', 'sk': go, 'trip': i, 'ttl': t['ttl']}); T.put_item(Item={**mark, 'id': i})
+    SNS.publish(TopicArn=TOPIC, Subject='Masei: the trip page is ready', Message=f"דף הטיול במסעי מוכן: {b['name']}\n\n1. הקישור שלך כמארגן. בו משנים מפגש, לינה, מסלול ומשתתפים. לא מעבירים אותו:\n{SITE}#trip={i}&k={key}\n\n2. הקישור לקבוצה, לכל המשתתפים:\n{SITE}#trip={i}\n\nכל שינוי שלך מופיע אצל כולם בפתיחה הבאה עם קליטה.\n\nדף האישור של תיקונים, נקודות ותמונות:\n" + link()); return {'ok': 1}
+
 # ---- what the app reads: times from three drives up, and corrections that were approved
 def times():
     by = {}
@@ -92,14 +252,37 @@ def times():
     return res
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:]}, 'public, max-age=900')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off')][-3000:]}, 'public, max-age=300')
 
 # ---- the approval page
+def admin_pt(x): return {'id': x['sk'], 'name': x['name'], 'note': x.get('note', ''), 'by': x.get('by', ''), 'p': x['p'], 'm': x['m'], 'trip': 1 if x.get('trip') else 0, 'off': 1 if x.get('off') else 0,
+    'med': [{'n': n, 'v': f['v'], 'st': f['st'], 'url': S3.generate_presigned_url('get_object', Params={'Bucket': BUCKET, 'Key': f"{'ok' if f['st'] == 'ok' else 'new'}/{x['sk']}/{n}"}, ExpiresIn=3600)} for n, f in (x.get('med') or {}).items() if f['st'] != 'no']}
+def admin_media(b):
+    it = T.get_item(Key={'pk': 'PT', 'sk': text(b['pt'], 10)}).get('Item'); do, n = b.get('do'), b.get('n')
+    if not it: return out(404, {'error': 'gone'})
+    if do in ('off', 'on'):
+        it.pop('off', None)
+        if do == 'off': it['off'] = 1
+    elif do in ('ok', 'no') and n in it.get('med', {}):
+        a, z = f"new/{it['sk']}/{n}", f"ok/{it['sk']}/{n}"
+        if do == 'ok' and it['med'][n]['st'] != 'ok':
+            try: S3.copy_object(Bucket=BUCKET, Key=z, CopySource={'Bucket': BUCKET, 'Key': a}, ContentType=it['med'][n]['ct'], MetadataDirective='REPLACE')
+            except ClientError: return out(404, {'error': 'file'})
+        if do == 'no': S3.delete_object(Bucket=BUCKET, Key=z)
+        S3.delete_object(Bucket=BUCKET, Key=a); it['med'][n]['st'] = do
+    else: raise Bad('do')
+    T.put_item(Item=it); return out(200, {'ok': 1})
 def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME'))})
+        return out(200, {'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t']} for x in query('REP') if x['ttl'] > time.time()][-100:]})
+    if b.get('rep'): T.delete_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}); return out(200, {'ok': 1})
+    if b.get('go'):                                    # a trip that asks for the board
+        g = T.get_item(Key={'pk': 'GO', 'sk': text(b['go'], 10)}).get('Item'); t = g and get_trip(g['trip'])
+        if not t or b.get('do') not in ('ok', 'no'): return out(404, {'error': 'gone'})
+        t['board'] = b['do']; T.put_item(Item=t); return out(200, {'ok': 1})
+    if b.get('pt'): return admin_media(b)
     sk, to = b.get('id'), b.get('to')
     if not isinstance(sk, str) or not re.fullmatch(r'\d{8}-[0-9a-f]{16}', sk) or to not in ('ok', 'no', 'new') or b.get('from') not in ('ok', 'no', 'new') or to == b['from']: raise Bad('move')
     it = T.get_item(Key={'pk': 'FIX#' + b['from'], 'sk': sk}).get('Item')
@@ -112,16 +295,20 @@ def admin(ev, method, b):
 
 def handler(ev, ctx):
     try:
+        if ev.get('masei') == 'seed': return seed()
         if ev.get('masei') == 'link': SNS.publish(TopicArn=TOPIC, Subject='Masei: your approval page', Message='דף האישור של מסעי:\n' + link() + '\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
         method, path = ev['requestContext']['http']['method'], ev.get('rawPath', '')
         raw = ev.get('body') or ''
         if ev.get('isBase64Encoded'): raw = base64.b64decode(raw).decode('utf-8')
-        if len(raw) > 6000: raise Bad('long')
+        if len(raw) > (20000 if path == '/trip' else 6000): raise Bad('long')
         b = json.loads(raw) if raw else {}
         if not isinstance(b, dict): raise Bad('body')
         if path == '/data' and method == 'GET': return get_data()
+        if method == 'GET' and path.startswith('/m/'): return get_media(path)
+        if path == '/trip' and method == 'GET': return read_trip(ev)
+        if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count}.get(path)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
