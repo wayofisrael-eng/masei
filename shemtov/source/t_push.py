@@ -39,7 +39,7 @@ with sync_playwright() as p:
     t=int(rows('DUE')[0]['sk'][:10]);pl=b.evaluate("_t.state().S.pl");import datetime;from zoneinfo import ZoneInfo;IL=ZoneInfo('Asia/Jerusalem');m=datetime.datetime.fromisoformat(pl['s']+'T'+pl['t']).replace(tzinfo=IL).timestamp();ok('a quarter of an hour before',m-t in (900,0),(m,t));srv.KNOCK.clear();srv.app.push.tick(t+5);ok('both are called, once',len(srv.KNOCK)==2 and not rows('DUE'),srv.KNOCK)
     # הטלפון, רבע שעה לפני: משנים את השעה בהצעה כך שהלימוד יתחיל עוד 15 דקות
     a.goto('about:blank');a.goto(L);until(a,"document.querySelector('#dc > .go')");a.click('#dc > .go');until(a,"!document.querySelector('#room').hidden");a.wait_for_timeout(1500);q=(datetime.datetime.now(IL)+datetime.timedelta(minutes=15)).strftime('%H:%M');a.evaluate("t=>{_t.state();}",q)
-    a.evaluate("t=>_t.poke(t)",q);a.wait_for_timeout(3500);clear(a);n=push(a);ok('the reminder',n and 'לומדים עם אור בעוד 1' in n[0]['t'] and q in n[0]['b'],n);a.screenshot(path='w_room.png')
+    a.evaluate("t=>_t.poke(t)",q);a.wait_for_timeout(200);a.evaluate("d=>_t.day(d)",datetime.datetime.now(IL).strftime('%Y-%m-%d'));a.wait_for_timeout(3500);clear(a);n=push(a);ok('the reminder',n and 'לומדים עם אור בעוד 1' in n[0]['t'] and q in n[0]['b'],n);a.screenshot(path='w_room.png')
     # כיבוי
     a.keyboard.press('Escape');a.click('#kmore');ok('the menu says so',B(a,'תזכורות לטלפון: פועל').is_visible());B(a,'תזכורות לטלפון').click();B(a,'לכבות').click();until(a,"/כבוי/.test(document.querySelector('#shb').textContent)");a.wait_for_timeout(500);ok('off',len(rows('W#'))==1,rows('W#'))
     # חדר שנמחק: לא נשאר כלום
