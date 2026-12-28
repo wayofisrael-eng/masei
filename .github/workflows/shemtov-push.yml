@@ -1,0 +1,17 @@
+# A real Chrome asks the real Shem Tov site for a reminder and waits for it. Only when the check itself changes, or by hand. It has no key and no right to write.
+name: shemtov-push
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['shemtov/check/**']
+permissions: {contents: read}
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
+          python3 -m pip install -q playwright
+          xvfb-run -a python3 shemtov/check/live_push.py
