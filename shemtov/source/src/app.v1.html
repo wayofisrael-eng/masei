@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<title>שם טוב</title>
+<meta name="claude:search" content="Hebrew name and birthday tool. A person types a name and a birth date and gets a Bible verse that starts and ends like the name, the Hebrew date, gematria and a blessing card to share, then learns the book of Ecclesiastes in twelve questions, alone or with a study partner. Night sky photo, pale lettering, right to left.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--sky:#132a55;--deep:#0c1c3c;--up:#1d3a70;--moon:#f6f3e7;--dim:#b9c6de;--oil:#e7dc7a;--klaf:#fbfaf3;--ink:#16233f}
+*{box-sizing:border-box;min-width:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--sky);color:var(--moon);font:17px/1.6 Rubik,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.v,.big{font-family:"Frank Ruhl Libre",David,serif;line-height:1.15;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,6vw,40px);font-weight:900}h3{font-size:23px;font-weight:700}p{margin:0 0 12px;max-width:62ch}
+button,.btn{font:600 17px Rubik,Arial;min-height:48px;padding:10px 20px;border:0;border-radius:10px;background:var(--oil);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+.q{background:transparent;color:var(--moon);box-shadow:inset 0 0 0 1.5px #ffffff66}
+:focus-visible{outline:3px solid var(--oil);outline-offset:2px}
+input,select,textarea{font:17px Rubik,Arial;width:100%;min-height:48px;padding:9px 12px;border-radius:10px;border:1.5px solid #ffffff55;background:var(--deep);color:var(--moon);color-scheme:dark}
+label{display:block;font-size:15px;color:var(--dim)}label>input:not([type=checkbox]),label>select,label>textarea{margin-top:4px;color:var(--moon)}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--moon);font-size:16px}.ck input{width:24px;min-height:24px;flex:none;accent-color:var(--oil)}
+.band{padding-block:clamp(28px,5vw,60px);padding-inline:max(5vw,16px)}.in{max-width:1060px;margin:auto}
+.row{display:flex;flex-wrap:wrap;gap:10px}.two{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}@media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+nav{position:sticky;top:0;z-index:5;background:var(--deep);display:flex;justify-content:center}
+nav a{flex:1;max-width:170px;text-align:center;padding:13px 4px;color:var(--dim);text-decoration:none;font-size:15px;border-bottom:3px solid transparent}nav a.on{color:var(--moon);border-color:var(--oil);font-weight:600}
+main>section{display:none}main>section.on{display:block}
+.src{color:var(--dim);font-size:15px}.klaf{background:var(--klaf);color:var(--ink)}.klaf .src{color:#53607a}.klaf .q{color:var(--ink);box-shadow:inset 0 0 0 1.5px #16233f77}
+.hi{color:var(--oil)}.klaf .hi{color:#8a6a00}
+small{font-size:14px;color:var(--dim)}
+</style></head><body>
+<nav id="nav"><a href="#shem">השם שלי</a><a href="#shemot">שמות מהתנ״ך</a><a href="#bracha">שולחים ברכה</a><!--K--><a href="#kohelet">קהלת</a><a href="#yachad">לומדים ביחד</a><!--/K--></nav>
+<main>
+
+<section id="s-shem">
+<style>
+.hero{position:relative;background:var(--sky) url(/*MOON*/) 50% 12%/cover;padding:26px max(5vw,16px) 34px}
+.hero .in{display:grid;gap:22px}
+.hero h1{font-size:clamp(20px,4.4vw,26px);font-weight:500}
+.nm{font-family:"Frank Ruhl Libre",David,serif;font-weight:900;font-size:clamp(84px,25vw,190px);line-height:.95;text-align:center;text-shadow:0 4px 30px #0c1c3c;padding-top:clamp(20px,7vw,60px);overflow-wrap:anywhere}
+.nm.l{font-size:clamp(56px,15vw,120px)}
+.hv{font-size:clamp(25px,6.4vw,40px);font-weight:500;line-height:1.5;text-align:center;max-width:22em;margin:0 auto;text-shadow:0 1px 14px #0c1c3c,0 0 3px #0c1c3c;text-wrap:balance}
+.hv b{font-weight:900;color:var(--oil);font-size:1.25em}
+.fm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;background:#0c1c3ce6;padding:16px;border-radius:14px;max-width:560px;margin:auto;width:100%}
+.fm .w{grid-column:1/-1}
+.c{text-align:center}
+#hs,.hero .nt{background:#0c1c3cd9;border-radius:12px;padding:6px 14px;width:fit-content;max-width:min(62ch,100%)}
+</style>
+<div class="hero"><div class="in">
+<h1 class="c">איזה פסוק מתחיל ומסתיים כמו השם שלך?</h1>
+<div class="nm" id="nm"></div>
+<div><p class="v hv" id="hv"></p><p class="src c" id="hs" style="margin:8px auto 0;color:var(--moon)"></p></div>
+<div class="fm">
+<label class="w">השם בעברית<input id="name" maxlength="24" autocomplete="off" placeholder="למשל: נועם"></label>
+<label>תאריך לידה<input id="bd" type="date" min="1900-01-01" max="2100-01-01"></label>
+<label>לשון<select id="sex"><option value="m">זכר</option><option value="f">נקבה</option></select></label>
+<label class="ck w"><input type="checkbox" id="sun">הלידה הייתה אחרי השקיעה</label>
+</div>
+<div class="row" style="justify-content:center"><a class="btn" href="#bracha">שלחו ברכה עם הפסוק</a><button class="q" id="cpv">העתיקו את הפסוק</button></div>
+<p class="src c nt" style="margin:auto;color:var(--moon)">רש״י (מיכה ו, ט) מביא: מי שאומר בכל יום פסוק שמתחיל ומסתיים כמו שמו, התורה מצילה אותו. רבים אומרים אותו בסוף תפילת העמידה.</p>
+</div></div>
+
+<style>
+.date .big{font-size:clamp(38px,10vw,64px);font-weight:900}
+.facts{display:grid;gap:0;margin:18px 0 0}.facts div{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:10px;padding:11px 0;border-top:1px solid #16233f22}.facts dt{color:#53607a}.facts dd{margin:0;font-weight:600}
+</style>
+<div class="band klaf date"><div class="in two">
+<div><h2 id="hd1"></h2><p class="big" id="hdate" style="margin-top:10px"></p><p id="hnext" style="font-size:19px"></p>
+<div class="row"><button id="ics">הוסיפו ליומן ל-10 שנים</button></div><p class="src" id="icsn" style="margin-top:8px">ככה זוכרים גם את התאריך העברי.</p></div>
+<div><dl class="facts" id="facts"></dl></div>
+</div></div>
+
+<style>
+.gem{background:var(--deep)}.lt{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:18px 0 6px}
+.lt span{display:grid;text-align:center;font:500 clamp(34px,9vw,54px)/1.1 "Frank Ruhl Libre",David,serif}.lt i{font:15px Rubik;color:var(--dim)}
+.lt .sum{font-weight:900;color:var(--oil);margin-inline-start:12px}
+.eq{list-style:none;margin:8px 0 20px;padding:0}.eq li{font:700 clamp(25px,6vw,34px)/1.5 "Frank Ruhl Libre",David,serif}.eq small{font:15px Rubik}
+</style>
+<div class="band gem"><div class="in two">
+<div><h2>הגימטריה של השם</h2><div class="lt" id="lt"></div><p id="eqh" style="margin-top:14px"></p><ul class="eq" id="eq"></ul></div>
+<div><h3>ומה קורה כשמחברים שני שמות?</h3><p>בני זוג, אמא וילד, שני חברים.</p><label>השם השני<input id="n2" maxlength="24" autocomplete="off" placeholder="עוד שם"></label><p id="g2" style="margin-top:14px;font-size:19px"></p><ul class="eq" id="eq2"></ul>
+<p class="src">״תקופות וגימטריאות, פרפראות לחכמה״ (אבות ג, יח). הגימטריה היא קינוח, לא ניבוי. היא לא אומרת מה יקרה, רק מזמינה לחשוב. שם ה׳ נספר 26.</p></div>
+</div></div>
+<!--K--><div class="band klaf"><div class="in"><h2>״טוֹב שֵׁם מִשֶּׁמֶן טוֹב״</h2><p style="margin-top:12px;font-size:19px">שלמה המלך כתב את זה בקהלת. שמן טוב יורד למטה, ושם טוב עולה. רוצים להבין למה? דקה אחת.</p><button id="k7">לומדים את הפסוק</button></div></div><!--/K-->
+</section>
+
+<section id="s-shemot">
+<style>
+.ng{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));grid-auto-flow:dense}
+.ng>li>button{width:100%;background:var(--deep);color:var(--moon);font:700 25px/1.2 "Frank Ruhl Libre",David,serif;padding:12px 4px}.ng>li>button[aria-expanded=true]{background:var(--oil);color:var(--ink)}
+.ng .nc{grid-column:1/-1;background:var(--klaf);color:var(--ink);border-radius:14px;padding:20px}.nc h3{font-size:40px;font-weight:900}.nc .v{font-size:clamp(24px,6vw,34px);font-weight:500;line-height:1.55;margin:14px 0 4px}.nc .v b{font-weight:900;color:#8a6a00}.nc .src{color:#53607a}.nc .q{color:var(--ink);box-shadow:inset 0 0 0 1.5px #16233f77}
+.nc p{margin-bottom:8px}
+</style>
+<div class="band"><div class="in"><h2>שמות מהתנ״ך ומקומות בארץ</h2><p style="margin-top:10px">בוחרים שם, ורואים את הפסוק שבו הוא מופיע. כשהפסוק עצמו מסביר למה קראו כך, זה כתוב.</p>
+<label style="max-width:420px">חיפוש שם<input id="nq" maxlength="20" autocomplete="off" placeholder="למשל: יעל"></label>
+<div class="chips" id="ncat" style="margin-top:14px"></div><p class="src" id="nn" role="status"></p><ul class="ng" id="ng"></ul>
+<p class="src" style="margin-top:24px">לא כתבנו כאן פירושים משלנו לשמות. לפני שבוחרים שם לתינוק כדאי להתייעץ עם רב.</p></div></div>
+</section>
+
+<section id="s-bracha">
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}.chips button{background:var(--deep);color:var(--moon);font-weight:400;font-size:16px;min-height:44px;padding:8px 14px}.chips button.on{background:var(--oil);color:var(--ink);font-weight:600}
+#cv{width:100%;max-width:440px;height:auto;display:block;margin:auto;border-radius:8px}
+.fs{display:grid;gap:12px}
+</style>
+<div class="band"><div class="in two">
+<div><h2>ברכה עם הפסוק של השם</h2><p style="margin-top:10px">כותבים שם, בוחרים אירוע, ושולחים. מי שמקבל רואה את השם שלו נדלק, ואת הפסוק שמתאים לשם.</p>
+<div class="fs"><label>למי הברכה?<input id="bn" maxlength="24" autocomplete="off"></label>
+<div><label style="margin-bottom:2px">מה חוגגים?</label><div class="chips" id="occ"></div></div>
+<label>ממי?<input id="bf" maxlength="40" autocomplete="off" placeholder="למשל: אמא ואבא"></label>
+<label>הברכה (אפשר לשנות)<textarea id="bt" rows="3" maxlength="170"></textarea></label>
+<div><label>רקע</label><div class="chips" id="bgs"></div></div>
+<div class="row"><button id="shr">שלחו</button><a class="btn q" id="wa" target="_blank" rel="noopener">בוואטסאפ</a><button class="q" id="prv">איך זה נפתח אצלם?</button></div>
+<p class="src" id="shn"></p></div></div>
+<canvas id="cv" width="1080" height="1350" role="img" aria-label="כרטיס הברכה"></canvas>
+</div></div>
+</section>
+
+<!--K--><section id="s-kohelet">
+<style>
+.kh{background:var(--deep)}.kh .v{font-size:clamp(34px,9vw,62px);font-weight:900}
+.kl{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:2px}@media(min-width:760px){.kl{grid-template-columns:1fr 1fr;column-gap:40px}}
+.kl button{width:100%;justify-content:flex-start;text-align:start;background:none;color:var(--ink);font:500 20px/1.35 Rubik;border-radius:0;padding:14px 0;border-bottom:1px solid #16233f26;gap:16px}
+.kl b{font:900 30px/1 "Frank Ruhl Libre",David,serif;width:1.5em;flex:none;text-align:center;color:#8a6a00}.kl .dn b{background:#8a6a00;color:#fff;border-radius:50%;width:44px;height:44px;line-height:44px;font-size:24px}
+.pr{height:8px;border-radius:9px;background:#16233f1c;margin-top:16px;overflow:hidden}.pr i{display:block;height:100%;background:#8a6a00}
+#ch{display:none}.ch .v{font-size:clamp(28px,7vw,44px);font-weight:700;line-height:1.55;margin:16px 0 4px}
+.ch blockquote{margin:22px 0;padding:0;font:500 clamp(22px,5vw,28px)/1.5 "Frank Ruhl Libre",David,serif}.ch blockquote footer{font:15px Rubik;color:#53607a;margin-top:4px}
+.ask{background:var(--sky);color:var(--moon)}.ask h3{font-size:clamp(25px,6vw,36px);font-weight:900;margin:6px 0 16px;max-width:20em}
+.full{font:400 21px/1.95 "Frank Ruhl Libre",David,serif;max-width:36em}.full sup{font:12px Rubik;color:#8a6a00;margin-inline:2px 4px}
+details summary{cursor:pointer;min-height:44px;font-weight:600;padding:10px 0}
+</style>
+<div id="kmap">
+<div class="band kh"><div class="in"><p class="v">הספר שחכמים כמעט גנזו</p><p style="margin-top:16px;font-size:19px">״ביקשו חכמים לגנוז ספר קהלת, מפני שדבריו סותרין זה את זה״ (שבת ל ע״ב). הוא אומר שהכול הבל, ואז אומר לשמוח. הוא שואל בלי לפחד. בסוף השאירו אותו, כי הוא מתחיל בדברי תורה ומסיים בדברי תורה.</p><p style="font-size:19px">12 פרקים. 12 שאלות שכולנו שואלים. שלוש דקות כל אחת.</p><button id="kgo"></button></div></div>
+<div class="band klaf"><div class="in"><h2>מה מעסיק אתכם עכשיו?</h2><div class="pr"><i id="kp"></i></div><p class="src" id="kpt" style="margin-top:8px"></p><ol class="kl" id="kl"></ol></div></div>
+</div>
+<div id="ch" class="ch">
+<div class="band klaf"><div class="in"><button class="q" id="kback">לכל השאלות</button><p class="src" id="cn" style="margin:20px 0 4px"></p><h2 id="cq"></h2><p class="v" id="cv1"></p><p class="src" id="cs"></p><p id="ct" style="font-size:19px;margin-top:16px"></p><blockquote><span id="cb"></span><footer id="cr"></footer></blockquote><p id="ce" style="font-size:19px"></p></div></div>
+<div class="band ask"><div class="in"><p class="src">שאלה לשניים</p><h3 id="cd"></h3><div class="row"><a class="btn" id="cinv" target="_blank" rel="noopener">שולחים לחבר ולומדים ביחד</a></div><p style="margin-top:24px"><b>משהו קטן להיום:</b> <span id="cw"></span></p><div class="row"><button id="cdone"></button></div></div></div>
+<div class="band klaf"><div class="in"><details id="cfd"><summary>קוראים את כל הפרק</summary><div class="full" id="cf"></div></details></div></div>
+</div>
+</section>
+
+<section id="s-yachad">
+<style>
+.yv{font-size:clamp(28px,7.4vw,48px);font-weight:900}.st{display:grid;gap:14px;margin:16px 0}.st .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mt{background:var(--deep);border-radius:14px;padding:20px;margin-top:18px}.mt .t{display:flex;flex-wrap:wrap;gap:22px;margin:12px 0}.mt .t div{font:700 24px/1.3 "Frank Ruhl Libre",David,serif}.mt .t small{display:block;font:15px Rubik}
+</style>
+<div class="band"><div class="in"><p class="v yv">טוֹבִים הַשְּׁנַיִם מִן־הָאֶחָד</p><p class="src">קהלת ד, ט</p>
+<div class="two" style="margin-top:26px">
+<div><h3>יש לי עם מי</h3><p style="margin-top:8px">בוחרים שאלה ושעה, ושולחים הזמנה. 20 דקות בטלפון.</p>
+<div class="st"><label>מה לומדים?<select id="yk"></select></label><div class="g"><label>יום<select id="yd"></select></label><label>שעה<input type="time" id="yh" value="20:30"></label></div></div>
+<a class="btn" id="yw" target="_blank" rel="noopener">שולחים הזמנה בוואטסאפ</a></div>
+<div><h3>חפשו לי חברותא</h3><p style="margin-top:8px">שלישייה, לא זוג. ״וְהַחוּט הַמְשֻׁלָּשׁ לֹא בִמְהֵרָה יִנָּתֵק״: אם אחד לא יכול השבוע, השניים ממשיכים.</p>
+<div class="st"><div class="g"><label>שם פרטי<input id="mn" maxlength="20"></label><label>לומדים עם<select id="ms"><option value="m">גברים</option><option value="f">נשים</option></select></label></div>
+<div class="g"><label>מה לומדים?<select id="mt"><option value="k">קהלת, פרק בשבוע</option><option value="p">פרשת השבוע</option></select></label><label>גיל<select id="ma"><option value="1">18 עד 29</option><option value="2" selected>30 עד 49</option><option value="3">50 ומעלה</option></select></label></div>
+<div><label>מתי נוח? (אפשר כמה)</label><div class="chips" id="mw"></div></div></div>
+<button id="mf">מראים לי איך זה עובד</button><p class="src" style="margin-top:10px">ההרשמה עוד לא פתוחה. זו הדגמה, ושום פרט לא נשמר ולא נשלח.</p></div>
+</div><div id="mr"></div></div></div>
+<div class="band klaf"><div class="in"><h3>איך נשמור על כולם</h3><p style="margin-top:10px">גברים עם גברים, נשים עם נשים, מגיל 18. מספר הטלפון נחשף רק אחרי ששלושתם לחצו ״מתאים לי״. יוצאים בלחיצה אחת, והפרטים נמחקים.</p></div></div>
+</section><!--/K-->
+</main>
+<footer class="band" style="background:var(--deep)"><div class="in"><p>״שם טוב״ הוא של עמותת ידיעת דרך ישראל. טיולי שטח, מורשת וחילוץ בהתנדבות. חינם, בלי הרשמה, והפרטים נשארים אצלכם בטלפון.</p>
+<div class="row"><a class="btn q" href="https://www.instagram.com/wayofisrael4x4" target="_blank" rel="noopener">עוקבים באינסטגרם</a><a class="btn q" href="https://www.facebook.com/wayofisrael4x4" target="_blank" rel="noopener">בפייסבוק</a><a class="btn q" href="https://www.wayofisrael.co.il/דרך-ומורשת" target="_blank" rel="noopener">תפילות וברכות</a></div>
+<p class="src" style="margin-top:18px">נוסח המקרא: כתב יד לנינגרד (Westminster Leningrad Codex, Open Scriptures Hebrew Bible, CC BY 4.0), בהשוואה ל״מקרא על פי המסורה״. שם ה׳ נכתב יְיָ, כמו בסידור.<!--K--> הפירושים מובאים כלשונם, בכתיב מלא, מתוך ספריא.<!--/K--></p></div></footer>
+
+<style>
+#rv{position:fixed;inset:0;z-index:20;display:none;background:var(--sky) url(/*MOON*/) 50% 12%/cover;overflow:auto;padding:24px max(6vw,18px)}#rv.on{display:grid;align-content:center;justify-items:center;text-align:center;gap:16px}
+#rv .nm span{opacity:0;animation:up 1s forwards}@keyframes up{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+#rv .af{opacity:0;animation:up 1s forwards;animation-delay:var(--d)}
+#rf{background:#0c1c3cd9;padding:8px 18px;border-radius:99px;margin:0}
+#rvs{background:#0c1c3cd9;border-radius:12px;padding:6px 14px;margin:0}
+#rt{font-size:21px;max-width:30em;text-shadow:0 1px 10px #0c1c3c}
+</style>
+<div id="rv" role="dialog" aria-modal="true" aria-label="ברכה"><p id="rf" style="font-size:20px"></p><div class="nm" id="rn"></div><p class="v hv af" id="rvv"></p><p class="src af" id="rvs" style="color:var(--moon)"></p><p class="af" id="rt"></p><div class="row af" style="justify-content:center"><button id="rk"></button><button class="q" id="rb">שולחים ברכה גם אנחנו</button><button class="q" id="rx">סגירה</button></div></div>
+<script>/*KQ*/
+const D=/*DATA*/;const PAR=/*PAR*/;</script>
+<script>/*APP*/</script>
+</body></html>

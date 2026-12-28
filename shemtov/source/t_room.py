@@ -15,17 +15,17 @@ srv.start()
 with sync_playwright() as p:
     br=p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required'])
     errs=[]
-    def phone(w=390,h=844,p2p=True):
+    def phone(w=390,h=844,p2p=True,lv=3):
         c=br.new_context(viewport={'width':w,'height':h},permissions=['microphone','camera','clipboard-write'],has_touch=True);g=c.new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.on('console',lambda m:m.type=='error' and 'Failed to load' not in m.text and errs.append(m.text));g.route('**/sefaria.org.il/**',mock);g.route('https://www.sefaria.org.il/**',mock)
         if not p2p: g.add_init_script("delete window.RTCPeerConnection")
-        g.add_init_script("window.__o=[];window.open=u=>{__o.push(u)}");return g
+        lv and g.add_init_script("localStorage.getItem('st_lv')||localStorage.setItem('st_lv','%d')"%lv);g.add_init_script("window.__o=[];window.open=u=>{__o.push(u)}");return g
     st=lambda g:g.evaluate("JSON.parse(JSON.stringify(_t.state()))")
     def until(g,js,t=15000):
         try: g.wait_for_function(js,timeout=t);return True
         except Exception: return False
-    a=phone();a.goto(U+'/heder/');a.screenshot(path='r1.png');ok('door: no name, no room',a.locator('#dc h1').inner_text()=='לומדים ביחד, גם מרחוק');a.click('.go');ok('asks for a name',a.locator('#door').is_visible())
-    a.fill('#dc input','עידן');a.click('.go');ok('a room opened',until(a,"!document.querySelector('#room').hidden&&document.querySelectorAll('.pk').length===18"),a.locator('body').inner_text()[:300])
-    ok('waiting card',a.locator('#wait').is_visible());a.screenshot(path='r2.png');a.click('#wait button');w=a.evaluate("decodeURIComponent(__o[0])");L=re.search(r'http\S+#r=\S+',w)[0];ok('invitation with the link',len(L)>60,w)
+    a=phone();a.goto(U+'/heder/#n=K.1');a.screenshot(path='r1.png');ok('door: no name, no room',a.locator('#dc h1').inner_text()=='לומדים ביחד, גם מרחוק');a.click('#dc .go');ok('asks for a name',a.locator('#door').is_visible())
+    a.fill('#dc input','עידן');a.click('#dc .go');ok('a room opened',until(a,"!document.querySelector('#room').hidden&&document.querySelectorAll('.pk').length===18"),a.locator('body').inner_text()[:300])
+    ok('waiting card',a.locator('#wait').is_visible());a.screenshot(path='r2.png');a.click('#wait button');a.locator('#shb button',has_text='לשלוח בוואטסאפ').click();a.keyboard.press('Escape');w=a.evaluate("decodeURIComponent(__o[0])");L=re.search(r'http\S+#r=\S+',w)[0];ok('invitation with the link',len(L)>60,w)
     time.sleep(2.5);b=phone();b.goto(L);ok('the friend sees who invites',until(b,"/עידן מחכה לך בפנים/.test(document.querySelector('#dc').textContent)"),b.locator('#dc').inner_text());b.screenshot(path='r3.png')
     b.fill('#dc input','נועם');ok('the typed name is readable',b.evaluate("getComputedStyle(document.querySelector('#dc input')).color")=='rgb(22, 35, 63)');b.click('.go')
     ok('both see each other',until(a,"_t.state().P[0]&&_t.state().P[0].nm==='נועם'") and until(b,"_t.state().P[0]&&_t.state().P[0].nm==='עידן'"),(st(a),st(b)))
@@ -40,7 +40,7 @@ with sync_playwright() as p:
     a.click('#kchat');a.fill('#shb input','תסתכל על פסוק <b>ט</b>');a.keyboard.press('Enter');ok('chat arrives as text',until(b,"/<b>ט<\\/b>/.test(document.querySelector('#toasts').textContent)"));ok('unread',b.locator('#un').inner_text()=='1');b.click('#kchat');b.fill('#shb input','ראיתי');b.keyboard.press('Enter');ok('reply in the open chat',until(a,"/ראיתי/.test(document.querySelector('.lg').textContent)"));a.screenshot(path='r7.png');a.keyboard.press('Escape');b.keyboard.press('Escape')
     a.click('#kturn');ok('turns: mine and yours',until(b,"/התור של עידן/.test(document.querySelector('#pill').textContent)"));a.locator('#pill button').click();ok('turn passes',until(b,"/תורך לקרוא/.test(document.querySelector('#pill').textContent)"));time.sleep(.8);b.screenshot(path='r8.png');a.click('#kturn');ok('turns end at both',until(b,"!document.querySelector('.tn')"))
     b.click('#kmore');b.locator('#shb button',has_text='המחברת').click();b.fill('#shb textarea','למדתי משהו');b.locator('#shb form button').click();ok('notebook at both',until(a,"_t.state().S.nt.length===1"));b.keyboard.press('Escape')
-    a.click('#bk');a.screenshot(path='r9.png');a.locator('.chs.w button',has_text='פרשת השבוע').click();a.locator('#shb .chs').nth(1).locator('button').nth(1).click()
+    a.click('#bk');a.screenshot(path='r9.png');a.locator('.chs.w button',has_text='פרשת השבוע').first.click();a.locator('#shb .chs').nth(1).locator('button').nth(1).click()
     ok('the portion opens at both',until(b,"document.querySelector('#bk').textContent.includes('פרשת שמות, שני')&&document.querySelectorAll('.pk').length===7"),b.locator('#page').inner_text()[:200]);tx=b.locator('.pk').first.inner_text();ok('clean text',"לַיְיָ" in tx and 'קרי' in tx and 'כתיב' not in tx and '{' not in b.locator('#vs').inner_text(),tx)
     ok('numbers across chapters',b.evaluate("[...document.querySelectorAll('.pk b.n')].map(x=>x.textContent).join()")=='יח,יט,כ,כא,כב,א,ב');b.locator('.pk').nth(6).click();b.locator('.pn button',has_text='אונקלוס').click();ok('Onkelos of the right verse',until(a,"/Onkelos_Exodus.2.2/.test(document.querySelector('.pn')?.textContent||'')"))
     b.locator('.pn button',has_text='לא הבנתי').click();time.sleep(.5);a.click('#fin');a.screenshot(path='r10.png');ok('summary',"לא ברור" in a.locator('.sum').inner_text(),a.locator('.sum').inner_text());a.screenshot(path='r10b.png',full_page=False);a.locator('#shb button',has_text='לקבוע').click()
@@ -48,7 +48,7 @@ with sync_playwright() as p:
     b.locator('#shb button',has_text='מתאים לי').click();ok('approval opens the calendar',until(b,"__o.some(u=>u.startsWith('https://calendar.google.com'))"));g=b.evaluate("decodeURIComponent(__o.find(u=>/calendar/.test(u)))");print(g[:420]);ok('weekly, with the material and without the key','RRULE:FREQ=WEEKLY;BYDAY=' in g and 'COUNT=26' in g and 'פרשת השבוע' in g and L.split('.')[-1] not in g,g)
     ok('the one who offered hears about it',until(a,"_t.state().S.pl.ok.length===2&&/מתאים לנועם/.test(document.querySelector('#toasts').textContent)"));b.screenshot(path='r18.png');a.keyboard.press('Escape');b.keyboard.press('Escape')
     a.click('#kmore');a.locator('#shb button',has_text='להקדיש').click();a.fill('#shb input','אברהם בן שרה');a.locator('#shb .go').click();ok('dedication at both',until(b,"/לעילוי נשמת אברהם בן שרה/.test(document.querySelector('#prg').textContent)"))
-    a.click('#kmore');a.locator('#shb button',has_text='מה כדאי').click();a.locator('#shb button',has_text='היה בסדר').click();a.fill('#shb textarea','כפתור גדול יותר');a.locator('#shb button',has_text='לשלוח').click();ok('a word to the nonprofit',until(a,"/תודה/.test(document.querySelector('#shb').textContent)") and len(srv.MAIL)==1 and 'כפתור גדול' in srv.MAIL[0]['Message'],srv.MAIL);a.keyboard.press('Escape')
+    a.click('#kmore');a.locator('#shb button',has_text='מה כדאי').click();a.locator('#shb button',has_text='היה בדיוק').click();a.fill('#shb textarea','כפתור גדול יותר');a.locator('#shb button',has_text='לשלוח').click();ok('a word to the nonprofit',until(a,"/תודה/.test(document.querySelector('#shb').textContent)") and len(srv.MAIL)==1 and 'כפתור גדול' in srv.MAIL[0]['Message'],srv.MAIL);a.keyboard.press('Escape')
     time.sleep(3)
     # חבר שלישי, ומי שחוזר
     c=phone(360,740);c.goto(L);until(c,"document.querySelector('#dc input')");c.fill('#dc input','דור');c.locator('.go',has_text='נכנסים').click();ok('a third joins, with the state',until(c,"_t.state().P.filter(p=>p.nm&&p.open).length===2") and st(c)['S']['nt'][0]['x']=='למדתי משהו' and 'שמות' in c.locator('#bk').inner_text(),st(c));c.screenshot(path='r11.png')
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     m=M('w',[2],'20:30','2027-04-06','A',0);ok('weekly: a holiday eve is skipped',[x[0][:10] for x in m][:4]==['2027-04-06','2027-04-13','2027-04-20','2027-05-04'] or [x[0][:10] for x in m],m)
     m=M('m',[],'20:30','2027-01-31','A',0);ok('monthly: end of month and Shabbat',len(m)==6,m);print(m)
     ok('Friday night is refused',M('w',[5],'20:30','2027-01-01','K',0)==[] and len(M('w',[5],'10:00','2027-01-01','K',0))==12);ok('once',len(M('o',[],'20:30','2027-01-05','K',3))==1)
-    g=phone(390,844);g.goto(U+'/heder/');g.fill('#dc input','אבי');g.click('.go');until(g,"document.querySelectorAll('.pk').length===18");g.click('#kmore');g.locator('#shb button',has_text='לקבוע').click();g.locator('#shb button',has_text='כל יום').click();g.locator('#shb button',has_text='להציע').click()
+    g=phone(390,844);g.goto(U+'/heder/#n=K.1');g.fill('#dc input','אבי');g.click('#dc .go');until(g,"document.querySelectorAll('.pk').length===18");g.click('#kmore');g.locator('#shb button',has_text='לקבוע').click();g.locator('#shb button',has_text='כל יום').click();g.locator('#shb button',has_text='להציע').click()
     with g.expect_download() as dw: g.locator('#shb button',has_text='לכל יומן').click()
     ic=open(dw.value.path(),encoding='utf8').read();ok('calendar file: every meeting with its chapter and a reminder',ic.count('BEGIN:VEVENT')==12 and 'קהלת\\, פרק י״ב' in ic and ic.count('TRIGGER:-PT15M')==12 and '#r=' not in ic,ic[:900]);print(ic[:520]);LG=g.evaluate('location.href');time.sleep(2.5);g.keyboard.press('Escape')
     g.click('#fin');g.locator('#shb button',has_text='סיימנו את הפרק').click();g.screenshot(path='r19.png');g.keyboard.press('Escape');ok('progress line','מתוך 12' in g.locator('#prg').inner_text(),g.locator('#prg').inner_text());time.sleep(2.5);g.screenshot(path='r20.png');g.click('#fin');g.locator('#shb button',has_text='לצאת').click();time.sleep(1)
@@ -71,7 +71,7 @@ with sync_playwright() as p:
         if i<11: g.keyboard.press('Escape');g.click('#nx');until(g,"document.querySelector('.pk')")
     ok('siyum',until(g,"/סיימתם את קהלת/.test(document.querySelector('#sht').textContent)"),g.locator('#sht').inner_text());time.sleep(.5);g.screenshot(path='r23.png')
     # חמישה ביחד
-    five=[phone(320,640) for _ in range(5)];five[0].goto(LG.split('#')[0]);five[0].fill('#dc input','א');five[0].click('.go');until(five[0],"document.querySelectorAll('.pk').length===18");L5=five[0].evaluate('location.href')
+    five=[phone(320,640) for _ in range(5)];five[0].goto(U+'/heder/#n=K.1');five[0].fill('#dc input','א');five[0].click('.go');until(five[0],"document.querySelectorAll('.pk').length===18");L5=five[0].evaluate('location.href')
     for n,x in zip('בגדה',five[1:]): x.goto(L5);until(x,"document.querySelector('#dc input')");x.fill('#dc input',n);x.click('.go');until(x,"!document.querySelector('#room').hidden")
     ok('five together, all connected',all(until(x,"_t.state().P.filter(p=>p.open&&p.nm).length===4",25000) for x in five),[st(x)['P'] for x in five]);ok('and it fits a small phone',five[2].evaluate("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#fin').getBoundingClientRect().left>=0"));five[2].screenshot(path='r24.png');z=phone();z.goto(L5);until(z,"document.querySelector('#dc input')");z.fill('#dc input','ו');z.click('.go');ok('a sixth is told',until(z,"/כבר חמישה/.test(document.querySelector('#dc').textContent)"))
     for x in five+[z,g]: x.close()

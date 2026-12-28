@@ -25,12 +25,15 @@ nav a.lg{font:900 23px/1 "Frank Ruhl Libre",serif;color:var(--oil);flex:0 0 auto
 nav a{flex:1 1 auto;max-width:170px;text-align:center;padding:14px 4px;color:var(--moon);text-decoration:none;font-size:17px;white-space:nowrap;border-bottom:3px solid transparent}nav a.on{color:var(--moon);border-color:var(--oil);font-weight:600}
 main>section{display:none}main>section.on{display:block}
 .src{color:var(--dim);font-size:15px}.klaf{background:var(--klaf);color:var(--ink)}.klaf .src{color:#53607a}.klaf .q{color:var(--ink);box-shadow:inset 0 0 0 1.5px #16233f77}
+/* שדה על רקע בהיר: תמיד לבן עם אותיות כהות, גם כשהוא בתוך תווית */
+.klaf :is(input,select,textarea):not([type=checkbox]):not(#_),.card :is(input,select,textarea):not([type=checkbox]):not(#_),#shb :is(input,select,textarea):not([type=checkbox]):not(#_){background:#fff;color:var(--ink);-webkit-text-fill-color:var(--ink);border-color:#16233f66;color-scheme:light;caret-color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#a9b7d2;opacity:1}#htx::placeholder{color:#5f6c85}.klaf a:not(.btn),.hres article a:not(.btn){color:#2f4470}.btn:not(.q):not(#_){color:var(--ink)}.klaf ::placeholder,.card ::placeholder,#shb ::placeholder{color:#5f6c85!important;-webkit-text-fill-color:#5f6c85}.klaf label{color:#53607a}.klaf .ck{color:var(--ink)}
 .hi{color:var(--oil)}.klaf .hi{color:#8a6a00}
 small{font-size:14px;color:var(--dim)}
 #hchips button{min-height:44px;padding:8px 16px;font-weight:400;border-radius:99px}
 </style></head><body>
 <nav id="nav"><a class="lg" href="#bayit">שם טוב</a><a href="/heder/" data-g="l">לומדים</a><a href="#shem" data-g="m">המשפחה</a><a href="#halom" data-g="h">חלום</a></nav>
-<div id="sub"><div data-g="l"><a href="/heder/">חדר לימוד</a><a href="#kohelet">קהלת, כל הספר</a></div><div data-g="m"><a href="#shem">השם שלי</a><a href="#bohrim">בוחרים שם</a><a href="#mishpacha">פסוק למשפחה</a><a href="#bracha">שולחים ברכה</a><a href="#azkara">תאריכים ואזכרה</a></div></div>
+<div id="sub"><div data-g="l"><a href="/heder/">חדר לימוד</a><a href="/hatchala/">אף פעם לא למדתי</a><a href="/sipurim/">סיפורי חז״ל</a><a href="#kohelet">קהלת, כל הספר</a></div><div data-g="m"><a href="#shem">השם שלי</a><a href="#bohrim">בוחרים שם</a><a href="#mishpacha">פסוק למשפחה</a><a href="#bracha">שולחים ברכה</a><a href="#azkara">תאריכים ואזכרה</a></div></div>
 <main>
 
 <section id="s-bayit">
@@ -45,7 +48,7 @@ small{font-size:14px;color:var(--dim)}
 .dr .ls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.dr .ls a{color:var(--moon);text-decoration:none;background:#ffffff14;border-radius:99px;padding:11px 16px;font-size:16px;line-height:1.25}.dr .ls a.b{background:var(--oil);color:var(--ink);font-weight:600}
 .wn{display:block;position:relative;width:116px;height:148px;border-radius:58px 58px 10px 10px;overflow:hidden;box-shadow:inset 0 0 0 3px #e7dc7a,0 0 34px #e7dc7a33;text-decoration:none;color:var(--ink)}
 .w1{background:linear-gradient(#fffbe6,#f3e8ae)}.w1 i{position:absolute;inset-inline:20px;height:5px;border-radius:9px;background:#16233f2e}.w1 i:nth-child(1){top:50px}.w1 i:nth-child(2){top:68px}.w1 i:nth-child(3){top:86px;inset-inline-end:36px}.w1 i:nth-child(4){top:104px}.w1 i:nth-child(5){top:122px;inset-inline-end:48px}
-.w1 b{position:absolute;width:27px;height:27px;border-radius:50%;font:700 14px/27px Rubik;text-align:center;right:12px}.w1 .m{background:var(--ink);color:#fff;top:38px;animation:wa 9s infinite}.w1 .f{background:#1c8a60;color:#fff;top:110px;right:auto;left:14px;animation:wb 9s infinite}
+.w1 b{position:absolute;width:27px;height:27px;border-radius:50%;font:700 14px/27px Rubik;text-align:center;right:12px}.w1 .m{background:var(--ink);color:#fff;top:38px;animation:wa 9s infinite}.w1 .f{background:#146b47;color:#fff;top:110px;right:auto;left:14px;animation:wb 9s infinite}
 @keyframes wa{0%,18%{top:38px}30%,62%{top:92px}80%,100%{top:38px}}@keyframes wb{0%,38%{top:110px}50%,70%{top:92px}88%,100%{top:110px}}
 .w2{background:linear-gradient(#24477f,#0c1c3c);color:var(--moon);display:grid;place-content:center;text-align:center;font:900 38px/1.05 "Frank Ruhl Libre",serif}.w2 em{font-style:normal;color:var(--oil)}.w2 small{font:500 15px/1.5 "Frank Ruhl Libre",serif;color:var(--moon);padding:4px 12px 0}
 .w3{background:var(--mn) 50% 22%/300%}
@@ -57,7 +60,7 @@ small{font-size:14px;color:var(--dim)}
 <div id="bk2"></div>
 <div class="dv"><b>פסוק להיום</b><p class="v" id="dvt"></p><div class="row"><span id="dvr"></span><button id="dvs" class="q" type="button">לשלוח למישהו</button><a class="btn q" href="/heder/">ללמוד עם חבר</a></div></div>
 <div class="drs">
-<article class="dr"><a class="wn w1" href="/heder/" aria-hidden="true" tabindex="-1"><i></i><i></i><i></i><i></i><i></i><b class="m">א</b><b class="f">נ</b></a><div><h2><a href="/heder/">לומדים ביחד</a></h2><p>שניים ועד חמישה חברים, כל אחד בבית שלו: מדברים, ורואים את אותו דף. פעם אחת, או קבוע ביומן.</p></div><div class="ls"><a class="b" href="/heder/">פותחים חדר</a><a href="/heder/#n=W.1" id="hpar">פרשת השבוע</a><a href="/heder/#n=A.1">פרקי אבות</a><a href="#kohelet">קהלת לבד</a></div></article>
+<article class="dr"><a class="wn w1" href="/heder/" aria-hidden="true" tabindex="-1"><i></i><i></i><i></i><i></i><i></i><b class="m">א</b><b class="f">נ</b></a><div><h2><a href="/heder/">לומדים ביחד</a></h2><p>שולחים קישור לחבר, מדברים, ולומדים מאותו דף. גם אם אף פעם לא למדתם. פעם אחת, או קבוע ביומן.</p></div><div class="ls"><a class="b" href="/heder/">פותחים חדר</a><a href="/hatchala/">אף פעם לא למדתי</a><a href="/sipurim/">סיפורי חז״ל</a><a href="/heder/parasha/" id="hpar">פרשת השבוע</a><a href="/heder/avot/">פרקי אבות</a><a href="#kohelet">קהלת</a></div></article>
 <article class="dr"><a class="wn w2" href="#shem" aria-hidden="true" tabindex="-1"><span id="hnm"></span></a><div><h2><a href="#shem">המשפחה</a></h2><p>לכל שם יש פסוק. לכל תאריך יש יום בלוח העברי.</p></div><div class="ls"><a class="b" href="#shem">הפסוק של השם שלי</a><a href="#bohrim">בוחרים שם לתינוק</a><a href="#bracha">שולחים ברכה</a><a href="#azkara">תאריך עברי ואזכרה</a><a href="#mishpacha">פסוק לכל המשפחה</a></div></article>
 <article class="dr"><a class="wn w3" href="#halom" aria-hidden="true" tabindex="-1"></a><div><h2><a href="#halom">חלום</a></h2><p>מה כתוב עליו בגמרא, ואיזה פסוק טוב אומרים בבוקר.</p></div><div class="ls"><a class="b" href="#halom">כותבים מה חלמתי</a><a href="/halom/shinayim/">שיניים</a><a href="/halom/nachash/">נחש</a><a href="/halom/mayim/">מים</a><a href="/halom/niftar/">מי שנפטר</a></div></article>
 </div>

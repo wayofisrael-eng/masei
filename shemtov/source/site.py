@@ -1,6 +1,6 @@
 # בונה את האתר לשרת של העמותה: דף לכל כלי, קבצים משותפים עם סימן בשם, חדר הלימוד ודפי החלומות
 import re,json,os,hashlib,shutil,subprocess,html,sys
-import dreampages as DP
+import dreampages as DP,storypages as SP
 OUT='/home/claude/masei/shemtov/site';A=OUT+'/a';HOST='https://shemtov.wayofisrael.co.il'
 shutil.rmtree(OUT,ignore_errors=True);os.makedirs(A)
 src=open('out/index.html').read()
@@ -32,7 +32,7 @@ T={'bayit':('שם טוב: לומדים ביחד מרחוק, פסוק לשם, ת�
 'kohelet':('ספר קהלת המלא, מנוקד, עם רש״י ומפרשים','כל 12 הפרקים, 222 פסוקים מנוקדים, עם רש״י, אבן עזרא, מצודת דוד וקהלת רבה. לבד, או עם חבר בחדר לימוד.')}
 titles={v:t[0]+' | שם טוב' for v,t in T.items()}
 data='self.PATHS=1;self.TT='+json.dumps(titles,ensure_ascii=False)+';'+data
-fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"]\'))a.target="_blank"}\n'
+fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"],a[href^="/sipurim"],a[href^="/hatchala"]\'))a.target="_blank"}\n'
 djs=put('data.js',data+'\n'+fill);ajs=put('app.js',app)
 meta=lambda t,d,u,img='og.jpg':f'''<meta charset="utf-8"><title>{html.escape(t)}</title><meta name="description" content="{html.escape(d)}"><link rel="canonical" href="{HOST}{u}"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c1c3c"><meta property="og:type" content="website"><meta property="og:title" content="{html.escape(t.split(' | ')[0])}"><meta property="og:description" content="{html.escape(d)}"><meta property="og:url" content="{HOST}{u}"><meta property="og:image" content="{HOST}/{img}"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="stylesheet" href="{base}">'''
 def w(p,t): os.makedirs(os.path.dirname(OUT+p) or OUT,exist_ok=True);open(OUT+p,'w').write(t)
@@ -45,9 +45,21 @@ for v in secs:
 hc=re.search(r'const HC=\(\(\)=>.*?\}\)\(\);',open('hd_test.js').read(),re.S)[0]
 D=json.loads(re.search(r'const D=(\{.*?\});const SRC',data,re.S)[1]) if 'const SRC' in data else None
 koh=put('kohelet.json',json.dumps(D['koh'],ensure_ascii=False,separators=(',',':')))
-hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/a/kohelet.json',koh))
+sf={k:put(f's-{k}.json',json.dumps(v,ensure_ascii=False,separators=(',',':'))) for k,v in SP.T.items()}
+st=[{**{k:x[k] for k in ('id','lv','t','q','a','src','w')},'f':sf[x['id']]} for x in SP.I]
+hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/*ST*/[]',json.dumps(st,ensure_ascii=False,separators=(',',':'))).replace('/*LIB*/{}',json.dumps(SP.LIB,ensure_ascii=False,separators=(',',':'))).replace('/a/kohelet.json',koh))
 hcss=put('heder.css',open('src2/heder.css').read())
-w('/heder/index.html',open('src2/heder.html').read().replace('/a/base.css',base).replace('/a/heder.css',hcss).replace('/a/heder.js',hjs))
+hh=open('src2/heder.html').read().replace('/a/base.css',base).replace('/a/heder.css',hcss).replace('/a/heder.js',hjs);w('/heder/index.html',hh)
+# לכל נושא דף משלו לחדר, כדי שההזמנה בוואטסאפ תראה את הנושא הנכון
+def hpage(id_,t,d,ogt,can):
+    x=hh
+    for a,b in ((r'<title>.*?</title>',f'<title>{html.escape(t)}</title>'),(r'<meta name="description" content="[^"]*">',f'<meta name="description" content="{html.escape(d)}">'),(r'<link rel="canonical" href="[^"]*">',f'<link rel="canonical" href="{HOST}{can}">'),(r'og:title" content="[^"]*"',f'og:title" content="{html.escape(ogt)}"'),(r'og:description" content="[^"]*"',f'og:description" content="{html.escape(d)}"'),(r'og:image" content="[^"]*"',f'og:image" content="{HOST}/og/{id_}.jpg"'),(r'og:url" content="[^"]*"',f'og:url" content="{HOST}/heder/{id_}/"')):
+        x,n=re.subn(a,lambda m:b,x,count=1,flags=re.S);assert n==1,a
+    w(f'/heder/{id_}/index.html',x)
+for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/sipurim/{x["id"]}/')
+for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/')
+if os.path.isdir('img/og'): shutil.copytree('img/og',OUT+'/og')
+scss=put('story.css',SP.CSS)
 # דפי החלומות
 dcss=put('dream.css','''.dp{max-width:720px;margin:auto;padding:26px max(5vw,16px) 50px}.dp h1{font-size:clamp(36px,10vw,56px);font-weight:900}.dp h2{font-size:clamp(25px,6.4vw,31px);margin:34px 0 8px}.dp .lead{font-size:19px;margin-top:12px}.dp blockquote{margin:12px 0;background:var(--klaf);color:var(--ink);border-radius:16px;padding:16px 18px}.dp blockquote p{font:500 clamp(22px,5.8vw,27px)/1.65 "Frank Ruhl Libre",David,serif;margin:0 0 6px}.dp cite{font-style:normal;font-size:15px}.dp cite a{color:#53607a}.dp .row{margin-top:14px}.chip a{min-height:44px;padding:8px 16px;border-radius:99px;font-weight:400}nav a{flex:1 1 auto;max-width:170px;text-align:center;padding:14px 4px;color:var(--moon);text-decoration:none;font-size:17px}''')
 navd='<nav><a class="lg" href="/">שם טוב</a><a href="/heder/">לומדים</a><a href="/shem/">המשפחה</a><a href="/halom/" class="on">חלום</a></nav>'
@@ -55,6 +67,12 @@ ga="self.dataLayer=self.dataLayer||[];self.gtag=function(){dataLayer.push(argume
 for p in DP.P:
     u=f'/halom/{p[0]}/';urls.append(u);t,d=DP.meta(p)
     w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(t,d,u)+f'<link rel="stylesheet" href="{dcss}"></head><body>{navd}<main class="dp">{DP.body(p)}</main><footer class="band" style="background:var(--deep)"><div class="in"><p>״שם טוב״ הוא של עמותת ידיעת דרך ישראל. חינם, בלי הרשמה. הציטוטים מובאים כלשונם מתוך ספריא: התלמוד ממהדורת וויליאם דוידסון (CC BY-NC).</p></div></footer><script>{ga%p[0]}</script></body></html>')
+ft='<footer class="band" style="background:var(--deep)"><div class="in"><p>״שם טוב״ הוא של עמותת ידיעת דרך ישראל. חינם, בלי הרשמה.</p><div class="row"><a class="btn q" href="https://www.wayofisrael.co.il/דרך-ומורשת" target="_blank" rel="noopener">תפילות וברכות</a><a class="btn q" href="https://www.wayofisrael.co.il" target="_blank" rel="noopener">לאתר העמותה</a></div></div></footer>'
+def page(u,t,d,b,g,img='og.jpg',wide=''):
+    urls.append(u);w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(t,d,u,img)+f'<link rel="stylesheet" href="{scss}"></head><body>{navd.replace(' class="on"','').replace('href="/heder/"','href="/heder/" class="on"')}<main class="sp{wide}">{b}</main>{ft}<script>{ga.replace("dream_%s",g)}</script></body></html>')
+page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',SP.index(),'stories','og/sipurim.jpg',' wide')
+page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',SP.start(),'start','og/hatchala.jpg')
+for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og/{x["id"]}.jpg')
 w('/404.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta('הדף לא נמצא | שם טוב','הדף לא נמצא.','/')+f'<meta name="robots" content="noindex"><link rel="stylesheet" href="{dcss}"></head><body>{navd}<main class="dp"><h1>הדף הזה לא נמצא</h1><p class="lead">אולי הקישור לא הועתק עד הסוף.</p><div class="row"><a class="btn" href="/">לשם טוב</a></div></main></body></html>')
 w('/robots.txt',f'User-agent: *\nAllow: /\nSitemap: {HOST}/sitemap.xml\n')
 w('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{HOST}{u}</loc></url>' for u in urls if u!='/shemot/')+'</urlset>\n')

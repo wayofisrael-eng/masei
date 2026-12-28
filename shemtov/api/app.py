@@ -11,7 +11,8 @@ T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
 SNS = boto3.client('sns')
 IL = ZoneInfo('Asia/Jerusalem')
 MAX_PEERS, ALIVE, KEEP = 5, 45, 45 * 86400        # people in a room (the first five), seconds until a silent phone counts as gone, how long an unused room is kept
-CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300}           # for one day, all rooms together
+CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300, 'sig': 20000}           # for one day, all rooms together
+SIG = re.compile(r'g[1-3][0-4]|r[1-3]|i[0-2]|s0|t\d{1,2}')            # what is counted: a step reached, easy or hard, kind of invitation, a book finished, a story finished
 ID, AUTH, PID, SEAL = (re.compile(p) for p in (r'[A-Za-z0-9_-]{14}', r'[A-Za-z0-9_-]{22}', r'[A-Za-z0-9_-]{8,16}', r'[A-Za-z0-9_-]+'))
 
 class Bad(Exception):
@@ -88,14 +89,41 @@ def room(b):
     return out(200, res)
 
 # what learners say about the tool itself. This is for the nonprofit to read, so it is not sealed, and the page says so. No name is asked for
+# once a week the nonprofit gets the counts, so that whoever keeps the tool knows what to improve: where learners stop, what is too hard, which stories are finished
+def week(now=None):
+    d = now or datetime.datetime.now(IL); y, w, _ = d.isocalendar()
+    try: T.put_item(Item={'pk': 'CAP', 'sk': 'week-%d-%02d' % (y, w), 'ttl': int(time.time()) + 40 * 86400}, ConditionExpression='attribute_not_exists(pk)')
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+        return None
+    a, z = ((d - datetime.timedelta(days=n)).strftime('%Y-%m-%d') for n in (7, 1)); c = {}
+    for x in T.query(KeyConditionExpression=Key('pk').eq('COUNT') & Key('sk').between(a, z))['Items']:
+        for k, v in x.items():
+            if k not in ('pk', 'sk', 'ttl'): c[k] = c.get(k, 0) + int(v)
+    if not c: return None
+    g = lambda k: c.get(k, 0)
+    m = ['שם טוב, חדר הלימוד: %s עד %s' % (a, z), 'ספירות בלבד, בלי שמות ובלי תוכן.', '', 'חדרים חדשים: %d. ימים שבהם נפגשו בחדר: %d.' % (g('rooms'), g('meets'))]
+    m += ['הובלה, %s: הגיעו לצעדים 1 עד 5: %s' % (n, ', '.join(str(g('g%d%d' % (l, k))) for k in range(5))) for l, n in ((1, 'אף פעם לא למדתי'), (2, 'למדתי פה ושם'), (3, 'לומדים קבוע'))]
+    m += ['איך היה: קל %d, בדיוק %d, קשה %d.' % (g('r1'), g('r2'), g('r3')), 'הזמנות: למי שלא למד %d, לחבר שלומד %d, למשפחה %d.' % (g('i0'), g('i1'), g('i2'))]
+    s = sorted(((v, k) for k, v in c.items() if re.fullmatch(r't\d+', k)), reverse=True)[:8]
+    if s: m.append('סיפורים שהושלמו (מספר הסיפור ברשימה): ' + ', '.join('%d: %d' % (int(k[1:]) + 1, v) for v, k in s))
+    m = '\n'.join(m)
+    try: SNS.publish(TopicArn=os.environ['TOPIC'], Subject='Shem Tov: the week in numbers', Message=m)
+    except ClientError: print('ERROR mail')
+    return m
+
 def say(b):
+    if 'e' in b:
+        if not isinstance(b['e'], str) or not SIG.fullmatch(b['e']): raise Bad('e')
+        cap('sig'); add('COUNT', day(), b['e']); week()
+        return out(200, {'ok': 1})
     r, x = number(b, 'r', 0, 3), b.get('x')
     if not isinstance(x, str) or len(x) > 600 or (not r and not x.strip()): raise Bad('say')
     x, w = (re.sub(r'[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]', ' ', str(v or ''))[:n].strip() for v, n in ((x, 600), (b.get('w'), 80)))
-    cap('say'); n = add('COUNT', day(), 'say%d' % r)
+    cap('say'); add('COUNT', day(), 'say')
     T.put_item(Item={'pk': 'SAY', 'sk': day() + '-' + secrets.token_hex(6), 'r': r, 'x': x, 'w': w, 'ttl': int(time.time()) + 365 * 86400})
     if x and add('CAP', day(), 'mail', 1, int(time.time()) + 3 * 86400) <= 20:
-        try: SNS.publish(TopicArn=os.environ['TOPIC'], Subject='Shem Tov: a word from a learner', Message='מישהו שלמד בחדר של ״שם טוב״ כתב מה כדאי לשפר.\nאיך היה: %s\n\n%s\n\n(%s. זה טקסט של משתמש, בלי שם.)' % (['לא סומן', 'מצוין', 'בסדר', 'קשה'][r], x, w))
+        try: SNS.publish(TopicArn=os.environ['TOPIC'], Subject='Shem Tov: a word from a learner', Message='מישהו שלמד בחדר של ״שם טוב״ כתב מה כדאי לשפר.\nאיך היה: %s\n\n%s\n\n(%s. זה טקסט של משתמש, בלי שם.)' % (['לא סומן', 'קל', 'בדיוק', 'קשה'][r], x, w))
         except ClientError: print('ERROR mail')
     return out(200, {'ok': 1})
 
