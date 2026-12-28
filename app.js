@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]);
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.15';
+  const APP_V = '0.15.1';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
@@ -191,6 +191,8 @@
     return out;
   }
   const fc = feats => ({ type: 'FeatureCollection', features: feats });
+  // days that a report lives. It stands here, before the map is made, because the first drawing of the map already reads the reports
+  const REP_D = { blocked: 7, gate: 7, mud: 4, danger: 4, water: 1, ranger: 1 };
   const mapData = () => ({
     routes: fc(state.routes.map(r => ({ type: 'Feature', properties: { id: r.id, name: r.name }, geometry: { type: 'MultiLineString', coordinates: r.parts.filter(p => p.length > 1) } }))),
     gaps: fc(state.routes.flatMap(r => r.gaps.map(g => ({ type: 'Feature', properties: { id: r.id }, geometry: { type: 'LineString', coordinates: g } })))),
@@ -222,7 +224,7 @@
     return LS.arr('masei.mine').length === mine.length;      // false when the device refused to keep it
   }
   let booted = false;                                // set once the map and the data are up: only then can a new route be studied on the spot
-  function addMine(r, pts, rec) { r.mine = true; r.rec = !!rec; r.imported = !rec; r.src = pts; state.routes.unshift(r); if (booted) { study(r); if (!IDX) ensureIdx().then(() => { enrichMine(r); if (!state.nav && !state.rec && cur !== home && /openRoute/.test(String(cur))) cur(); }); } return saveMine(); }
+  function addMine(r, pts, rec) { r.mine = true; r.rec = !!rec; r.imported = !rec; r.src = pts; state.routes.unshift(r); if (booted) { study(r); refreshData(); if (!IDX) ensureIdx().then(() => { enrichMine(r); if (!state.nav && !state.rec && cur !== home && /openRoute/.test(String(cur))) cur(); }); } return saveMine(); }
   for (const m of LS.arr('masei.mine').slice().reverse()) {
     try { if (Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(okP)) { const r = makeRoute(String(m.id || 'm' + Math.random().toString(36).slice(2, 9)), String(m.name == null ? 'מסלול שלי' : m.name), m.pts); r.mine = true; r.rec = !!m.rec; r.imported = !m.rec; r.src = m.pts; if (m.plan) { r.mineKind = 'plan'; r.planKind = m.plan === 2 || m.plan === 3 ? m.plan : 1; r.straightKm = +m.skm || 0; r.planned = true; }
         if (Array.isArray(m.wp) && m.wp.length > 1 && m.wp.length <= 400 && m.wp.every(okP)) { r.wp = m.wp.map(q => [+q[0], +q[1]]); r.lg = String(m.lg == null ? '' : m.lg).replace(/[^01]/g, '').slice(0, 400); }      // the taps, for a link to the route
@@ -289,12 +291,14 @@
   document.body.className = state.theme;
   const style = () => buildStyle(state.theme, state.manifest, mapData(), state.sel);
   let map;
-  try { map = new maplibregl.Map({ container: 'map', style: style(), center: [35.0, 31.2], zoom: 6.8, minZoom: 5, maxZoom: 18, maxBounds: [[31.5, 28.6], [38.2, 34.4]], attributionControl: false, maxPitch: 70, locale: { 'ScaleControl.Kilometers': 'ק"מ', 'ScaleControl.Meters': "מ'" } }); }
+  const openMap = () => { map = new maplibregl.Map({ container: 'map', style: style(), center: [35.0, 31.2], zoom: 6.8, minZoom: 5, maxZoom: 18, maxBounds: [[31.5, 28.6], [38.2, 34.4]], attributionControl: false, maxPitch: 70, locale: { 'ScaleControl.Kilometers': 'ק"מ', 'ScaleControl.Meters': "מ'" } }); };
+  // What is kept on the phone must never be able to stop the app from opening: if the first try fails for any reason but the browser's graphics, it is tried again without the kept reports and routes.
+  try { try { openMap(); } catch (e) { if (/webgl/i.test(String(e && e.message))) throw e; console.warn('MAPERR first try:', e && e.message); state.reports = []; LS.set('masei.srv', null); state.routes = state.routes.filter(r => !r.mine); $('#map').innerHTML = ''; openMap(); } }
   catch (e) {                                           // no WebGL: an old device, or a browser that has it switched off
     try { console.error('MAPERR map did not open:', e && e.message); } catch (x) { /* nothing */ }
     for (const q of ['#first', '#fabs', '#status', '.search', '#btnTheme']) { const el = $(q); if (el) el.style.display = 'none'; }
     $('#sheet').className = 'full';
-    $('#view').innerHTML = '<h2>המפה לא נפתחה</h2><p class="lead2">הדפדפן הזה לא מאפשר להציג מפה (חסר בו WebGL). אפשר לפתוח את מסעי בדפדפן אחר, או לעדכן את הדפדפן.</p><p class="note">נתקעתם בשטח? כותבים "חילוץ" ללירי, הבוט של העמותה בוואטסאפ. פצועים או סכנה מיידית: 100, 101 או 102.</p><a class="cta" target="_blank" rel="noopener" href="https://wa.me/' + LIRI + '?text=' + encodeURIComponent('חילוץ') + '">וואטסאפ מול לירי</a>';
+    $('#view').innerHTML = '<h2>המפה לא נפתחה</h2><p class="lead2">' + (/webgl/i.test(String(e && e.message)) ? 'הדפדפן הזה לא מאפשר להציג מפה (חסר בו WebGL). אפשר לפתוח את מסעי בדפדפן אחר, או לעדכן את הדפדפן.' : 'משהו השתבש בפתיחה. סוגרים את מסעי ופותחים שוב. המסלולים והנקודות שלכם נשארים שמורים.') + '</p><p class="note">נתקעתם בשטח? כותבים "חילוץ" ללירי, הבוט של העמותה בוואטסאפ. פצועים או סכנה מיידית: 100, 101 או 102.</p><a class="cta" target="_blank" rel="noopener" href="https://wa.me/' + LIRI + '?text=' + encodeURIComponent('חילוץ') + '">וואטסאפ מול לירי</a>';
     return;
   }
   map.addControl(new maplibregl.ScaleControl({ maxWidth: 90, unit: 'metric' }), 'top-right');
@@ -316,7 +320,6 @@
     peak: [null, 'peak'], pass: [null, 'pass'], gate: [null, 'gate']
   };
   // A report tells what is on the road now, so it goes off by itself: a closed gate after a week, water in a wadi after a day.
-  const REP_D = { blocked: 7, gate: 7, mud: 4, danger: 4, water: 1, ranger: 1 };
   function repsAll() { const s = typeof srvData === 'function' ? srvData().reps : []; return s.filter(x => x && REP_D[x.k] && x.k !== 'ranger' && okP(x.p)).map(x => ({ kind: x.k, p: x.p, t: +x.t * 1000, all: 1 })); }
   function repsNow() { const now = Date.now(), mine = state.reports.filter(x => REP_D[x.kind] && now - (+x.t || 0) < REP_D[x.kind] * 864e5); return mine.concat(repsAll().filter(x => now - x.t < REP_D[x.kind] * 864e5 && !mine.some(m => m.kind === x.kind && hav(m.p, x.p) < 60))); }
   const repAgo = t => { const h = Math.floor((Date.now() - t) / 36e5); return h < 1 ? 'בשעה האחרונה' : h === 1 ? 'לפני שעה' : h === 2 ? 'לפני שעתיים' : h < 24 ? `לפני ${h} שעות` : h < 48 ? 'אתמול' : `לפני ${Math.floor(h / 24)} ימים`; };

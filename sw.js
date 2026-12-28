@@ -1,12 +1,14 @@
 // Masei service worker. It keeps the app's own files, so the app opens without reception.
 // Map files are not kept here: the app saves each region itself when the user asks, and reads it from the device.
-const VERSION = "be5f84d640a1", CACHE = 'masei-shell-' + VERSION;
+const VERSION = "24e7986480dc", CACHE = 'masei-shell-' + VERSION;
 const SHELL = ["app.css", "app.js", "catalog.json", "far.json", "fonts/karantina-hebrew-700-normal.woff2", "fonts/karantina-latin-700-normal.woff2", "fonts/rubik-hebrew-400-normal.woff2", "fonts/rubik-hebrew-500-normal.woff2", "fonts/rubik-hebrew-700-normal.woff2", "fonts/rubik-latin-400-normal.woff2", "fonts/rubik-latin-500-normal.woff2", "fonts/rubik-latin-700-normal.woff2", "geo.js", "glyphs.json", "heritage.json", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/og.png", "index.html", "licenses.txt", "lines.json", "logo-dark.svg", "logo.svg", "manifest.webmanifest", "map/manifest.json", "mapstyle.js", "prayer.json", "router.js", "routes.json", "search.json", "streets.json", "terms.js", "terrain.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js", "vendor/rtl-text.js"];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE); await c.addAll(['./'].concat(SHELL).map(u => new Request(u, { cache: 'reload' })));
   // A phone that keeps an older version gets the app's own page at the introduction page's address, and it breaks there. When that page is open, this version takes over at once and opens it again; an app that is open beside it goes on as it is, and is not reloaded.
   const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (cs.some(x => new URL(x.url).pathname.includes('/welcome'))) await self.skipWaiting();
+  // versions 0.14 and 0.15 could not open again once a shared report was kept on the phone: this version takes over from them at once, without waiting to be asked
+  if ((await caches.keys()).some(k => ['masei-shell-604a424579e1', 'masei-shell-be5f84d640a1'].includes(k))) await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('masei-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(async () => {
   for (const c of await self.clients.matchAll({ type: 'window' })) if (new URL(c.url).pathname.includes('/welcome')) c.navigate(c.url).catch(() => {});
