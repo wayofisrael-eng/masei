@@ -13,8 +13,8 @@ with mock_aws():
     os.environ['TOPIC'] = boto3.client('sns').create_topic(Name='masei-notices')['TopicArn']
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import app
     mails = []; app.SNS = type('S', (), {'publish': staticmethod(lambda **k: mails.append(k))})
-    def call(m, path, body=None, key=None, q=None):
-        r = app.handler({'queryStringParameters': q, 'requestContext': {'http': {'method': m, 'sourceIp': '9.9.9.9'}}, 'rawPath': path, 'headers': {'authorization': 'Bearer ' + key} if key else {}, 'body': body if isinstance(body, str) else json.dumps(body) if body is not None else None}, None); return r['statusCode'], json.loads(r['body'] or '{}') if r['statusCode'] != 302 else r['headers']
+    def call(m, path, body=None, key=None, q=None, ip='9.9.9.9'):
+        r = app.handler({'queryStringParameters': q, 'requestContext': {'http': {'method': m, 'sourceIp': ip}}, 'rawPath': path, 'headers': {'authorization': 'Bearer ' + key} if key else {}, 'body': body if isinstance(body, str) else json.dumps(body) if body is not None else None}, None); return r['statusCode'], json.loads(r['body'] or '{}') if r['statusCode'] != 302 else r['headers']
     F = {'k': 0, 'what': 'מעיין', 'name': 'עין עקב', 'to': 'עין עקב עליון <b>', 'why': 'הייתי', 'p': [34.81, 30.82], 'ver': '0.13'}
     ok('a suggestion is taken', call('POST', '/fix', F) == (200, {'ok': 1})); ok('one mail, without the words of the user', len(mails) == 1 and 'עקב' not in str(mails), mails)
     call('POST', '/fix', F); ok('a second one in the same hours sends no mail', len(mails) == 1)
@@ -58,10 +58,11 @@ with mock_aws():
     call('POST', '/admin', {'rep': call('GET', '/admin', key=key)[1]['reps'][0]['id']}, key); ok('the administrator can remove it', call('GET', '/data')[1]['reps'] == [])
     Q = {**R, 'id': 'ab12cd34ef', 'tok': 'a' * 32}; L = lambda: call('GET', '/data')[1]['reps']; rp = lambda **x: call('POST', '/rep', {**Q, **x})[0]
     ok('the same report sent twice is one report', rp() == 200 and rp() == 200 and len(L()) == 1); ok('its sender changes the kind', rp(k='fence') == 200 and L()[0]['k'] == 'fence'); ok('no one else can change it or take it off', [rp(tok='b' * 32), rp(tok='b' * 32, **{'del': 1}), rp(tok=None, k='mud')] == [403] * 3 and L()[0]['k'] == 'fence')
-    ok('the key is never shown', 'h' not in L()[0] and 'tok' not in json.dumps(L())); V = lambda v, i='ab12cd34ef': call('POST', '/rep', {'id': i, 'v': v})
+    ok('the key is never shown', 'h' not in L()[0] and 'tok' not in json.dumps(L())); V = lambda v, i='ab12cd34ef', ip=[0]: (ip.__setitem__(0, ip[0] + 1), call('POST', '/rep', {'id': i, 'v': v}, ip=f'5.5.5.{ip[0]}'))[1]
     ok('"still there" is counted; one "gone" changes nothing', V(1)[0] == 200 and L()[0]['y'] == 1 and V(0)[0] == 200 and len(L()) == 1); V(0); ok('it goes off when two more say it is gone', len(L()) == 1 and V(0)[1].get('off') == 1 and L() == [])
-    ok('a word on a report that is not there', V(1)[0] == 404 and V(1, 'zz')[0] == 400 and V(5)[0] == 404); rp(); ok('its sender takes it off, and doing it twice is fine', rp(**{'del': 1}) == 200 and rp(**{'del': 1}) == 200 and L() == [])
+    ok('a word on a report that is not there', V(1)[0] == 404 and V(1, 'zz')[0] == 400 and V(5)[0] == 404); rp(); one = [call('POST', '/rep', {'id': 'ab12cd34ef', 'v': 0}, ip='7.7.7.7') for _ in range(6)]; ok('one person who insists does not take a report off', one[0][1] == {'ok': 1} and one[5][1].get('again') == 1 and len(L()) == 1 and '7.7.7.7' not in json.dumps(L())); ok('its sender takes it off, and doing it twice is fine', rp(**{'del': 1}) == 200 and rp(**{'del': 1}) == 200 and L() == [])
     ok('all the kinds that the app offers are taken', [call('POST', '/rep', {**R, 'k': k})[0] for k in ('sand', 'slide', 'hole', 'works', 'animal', 'fire')] == [200] * 6); ok('errors of the app are counted by kind only', call('POST', '/count', {'e': 'err-boot'})[0] == 200 and call('POST', '/count', {'e': 'err-x'})[0] == 400)
+    k0 = len(mails); ok('a mail when something is down, once in six hours', app.handler({'masei': 'down', 'what': 'x'}, None) == {'ok': 1} and app.handler({'masei': 'down', 'what': 'x'}, None) == {'ok': 0} and len(mails) == k0 + 1)
     # ---- a trip
     import datetime; D = (datetime.date.today() + datetime.timedelta(days=9)).isoformat(); TR = {'name': 'טיול', 'date': D, 'days': 2, 'hour': '08:00', 'plan': ['א', 'ב'], 'names': ['גל', 'אבי'], 'routes': [{'l': 't=adasha', 'n': 'עדשה'}], 'mp': [35, 30], 'lat': [29.7, 30.9]}
     s, a = call('POST', '/trip', TR); ti, tk = a['id'], a['key']; g = call('GET', '/trip', q={'id': ti}); ok('a trip is made and read by its link, without the key', s == 200 and g[1]['trip']['names'] == ['גל', 'אבי'] and tk not in str(g) and 'h' not in g[1]['trip'], g)

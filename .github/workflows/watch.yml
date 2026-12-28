@@ -1,0 +1,27 @@
+# Every half hour: does the live Masei answer and open? If it fails three times in a row, one mail to the nonprofit's mailbox. Rests on Shabbat.
+name: watch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '11,41 * * * 0-4'
+    - cron: '11,41 0-11 * * 5'
+    - cron: '11,41 18-23 * * 6'
+permissions: {id-token: write, contents: read}
+concurrency: masei-watch
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
+          python3 -m pip install -q playwright
+      - id: look
+        run: python3 tools/watch.py
+      - if: failure()
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with: {role-to-assume: 'arn:aws:iam::223271593035:role/masei-deploy', role-session-name: masei-watch, aws-region: il-central-1}
+      - if: failure()
+        run: |
+          python3 -c "import json; print(json.dumps({'masei': 'down', 'what': open('/tmp/why', encoding='utf-8').read()}))" > /tmp/p.json
+          aws lambda invoke --function-name masei-api --cli-binary-format raw-in-base64-out --payload file:///tmp/p.json /tmp/o.json && cat /tmp/o.json

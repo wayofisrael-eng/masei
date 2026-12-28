@@ -133,12 +133,19 @@ def post_pt(b):
 # The phone chooses the report's number and holds its key, so sending the same one again changes nothing, and only its sender can change its kind, move it or take it off.
 # Others can say "still there" (it lives on) or "gone": it goes off when two more say "gone" than "still there".
 REP_D = {'blocked': 7, 'gate': 7, 'mud': 4, 'sand': 7, 'danger': 4, 'water': 1, 'slide': 7, 'hole': 7, 'fence': 7, 'works': 7, 'animal': 1, 'fire': 1}
-def post_rep(b):
+def voter(ev, sk):                                     # one word from one connection on one report: a keyed digest that means nothing outside this report, and goes with it
+    ip = str(((ev.get('requestContext') or {}).get('http') or {}).get('sourceIp') or '')
+    if ':' in ip: ip = ':'.join(ip.split(':')[:4])
+    return hmac.new(secret(), f'vote:{sk}:{ip}'.encode(), hashlib.sha256).hexdigest()[:12] if ip else ''
+def post_rep(b, ev=None):
     n, sk = int(time.time()), b.get('id')
     if sk is not None and not (isinstance(sk, str) and re.fullmatch(r'[0-9a-f]{10}', sk)): raise Bad('id')
     old = T.get_item(Key={'pk': 'REP', 'sk': sk}).get('Item') if sk else None
     if 'v' in b:                                       # a word from someone who passed there
         if b['v'] not in (0, 1) or not old or old['ttl'] <= n: return out(404, {'error': 'gone'})
+        w = voter(ev or {}, sk); said = list(old.get('w') or [])
+        if w and w in said: return out(200, {'ok': 1, 'again': 1})
+        if w: old['w'] = (said + [w])[-60:]
         cap('repv'); f = 'y' if b['v'] else 'n'; old[f] = int(old.get(f, 0)) + 1
         if int(old.get('n', 0)) - int(old.get('y', 0)) >= 2: T.delete_item(Key={'pk': 'REP', 'sk': sk}); return out(200, {'ok': 1, 'off': 1})
         if b['v']: old['ttl'] = min(n + REP_D[old['k']] * 86400, int(old['t']) + 30 * 86400)
@@ -316,6 +323,13 @@ def admin(ev, method, b):
 def handler(ev, ctx):
     try:
         if ev.get('masei') == 'seed': return seed()
+        if ev.get('masei') == 'down':                  # the outside watch (.github/workflows/watch.yml) found something wrong: one mail in six hours at most
+            t = int(time.time())
+            try: T.put_item(Item={'pk': 'CAP', 'sk': 'down', 'at': t}, ConditionExpression='attribute_not_exists(pk) OR #a < :x', ExpressionAttributeNames={'#a': 'at'}, ExpressionAttributeValues={':x': t - 6 * 3600})
+            except ClientError as e:
+                if e.response['Error']['Code'] == 'ConditionalCheckFailedException': return {'ok': 0}
+                raise
+            SNS.publish(TopicArn=TOPIC, Subject='Masei: something is down', Message='הבדיקה האוטומטית של מסעי נכשלה שלוש פעמים ברצף:\n\n' + str(ev.get('what', ''))[:600] + '\n\nהכתובת: ' + SITE); return {'ok': 1}
         if ev.get('masei') == 'link': SNS.publish(TopicArn=TOPIC, Subject='Masei: your approval page', Message='דף האישור של מסעי:\n' + link() + '\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
         method, path = ev['requestContext']['http']['method'], ev.get('rawPath', '')
         raw = ev.get('body') or ''
@@ -329,6 +343,7 @@ def handler(ev, ctx):
         if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
         f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep}.get(path)
+        if f is post_rep and method == 'POST': return f(b, ev)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
