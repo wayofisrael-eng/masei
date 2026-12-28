@@ -103,13 +103,15 @@
       { id: 'rt-sel', type: 'line', source: 'routes', filter: isSel, layout: round, paint: { 'line-color': P.gold, 'line-width': z(6, 3, 14, 6.5, 18, 11) } },
       // where the chosen route runs on a road that the map grades 3 to 5, the grade's colour runs inside the gold line
       { id: 'rt-grade', type: 'line', source: 'grade', layout: round, paint: { 'line-color': ['match', ['get', 'g'], 3, P.g3, 4, P.g4, 5, P.g5, P.g4], 'line-width': z(6, 1.2, 14, 3, 18, 5.5) } },
+      { id: 'rt-done', type: 'line', source: 'done', layout: round, paint: { 'line-color': '#8F877B', 'line-width': z(6, 3, 14, 6.5, 18, 11) } },      // what is already behind the vehicle
+      { id: 'rt-arrow', type: 'symbol', source: 'routes', filter: isSel, minzoom: 12.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'rt-arr', 'icon-size': z(12, 0.55, 17, 1), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map' } },      // which way the route goes
       { id: 'rt-km-dot', type: 'circle', source: 'km', minzoom: 8.5, paint: { 'circle-radius': z(9, 6.5, 14, 9.5), 'circle-color': '#14110F', 'circle-stroke-color': P.gold, 'circle-stroke-width': 1.5 } },
       { id: 'rt-km-txt', type: 'symbol', source: 'km', minzoom: 8.5, layout: { 'text-field': ['get', 'km'], 'text-font': ['RubikBold'], 'text-size': z(9, 8.5, 14, 11.5), 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#F3EFE6' } },
       { id: 'rec-case', type: 'line', source: 'rec', filter: ['!=', ['get', 'st'], 1], layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': z(6, 4, 14, 8) } },
       { id: 'rec-line', type: 'line', source: 'rec', filter: ['!=', ['get', 'st'], 1], layout: round, paint: { 'line-color': '#D8432F', 'line-width': z(6, 2.4, 14, 5) } },
       { id: 'rec-dash', type: 'line', source: 'rec', filter: ['==', ['get', 'st'], 1], paint: { 'line-color': '#D8432F', 'line-width': z(6, 2, 14, 4), 'line-dasharray': [0.9, 1.7] } },      // a straight leg of a plan: no road there in the map
       { id: 'rt-hit', type: 'line', source: 'routes', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 22 } },
-      { id: 'reports', type: 'symbol', source: 'reports', layout: { 'icon-image': ['concat', 'rep-', ['get', 'kind']], 'icon-size': 0.5, 'icon-allow-overlap': true } }
+      { id: 'reports', type: 'symbol', source: 'reports', layout: { 'icon-image': ['concat', 'rep-', ['get', 'kind']], 'icon-size': z(6, 0.5, 11, 0.8, 15, 1), 'icon-anchor': 'bottom', 'icon-allow-overlap': true } }
     ];
   }
 
@@ -138,6 +140,7 @@
       gaps: { type: 'geojson', data: data.gaps },
       reports: { type: 'geojson', data: data.reports },
       km: { type: 'geojson', data: data.km || { type: 'FeatureCollection', features: [] } },
+      done: { type: 'geojson', data: data.done || { type: 'FeatureCollection', features: [] } },
       grade: { type: 'geojson', data: data.grade || { type: 'FeatureCollection', features: [] } },
       rec: { type: 'geojson', data: data.rec || { type: 'FeatureCollection', features: [] } },
       heritage: { type: 'geojson', data: data.heritage || { type: 'FeatureCollection', features: [] } }
@@ -166,6 +169,7 @@
         { id: 'far-land', type: 'fill', source: 'far', filter: ['==', ['get', 'k'], 'land'], paint: { 'fill-color': P.land } });
     }
     if (!srcs.length) layers.push(...routeLayers(P, sel).filter(l => !layers.find(x => x.id === l.id)));
+    { const i = layers.findIndex(l => l.id === 'reports'); if (i >= 0) layers.push(layers.splice(i, 1)[0]); }      // reports stand over everything, the names of places too
     return { version: 8, glyphs: 'glyph://{fontstack}/{range}', sources, layers };
   };
 })();

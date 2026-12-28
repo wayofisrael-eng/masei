@@ -1,6 +1,6 @@
 // Masei service worker. It keeps the app's own files, so the app opens without reception.
 // Map files are not kept here: the app saves each region itself when the user asks, and reads it from the device.
-const VERSION = "24e7986480dc", CACHE = 'masei-shell-' + VERSION;
+const VERSION = "8282b39e5b74", CACHE = 'masei-shell-' + VERSION;
 const SHELL = ["app.css", "app.js", "catalog.json", "far.json", "fonts/karantina-hebrew-700-normal.woff2", "fonts/karantina-latin-700-normal.woff2", "fonts/rubik-hebrew-400-normal.woff2", "fonts/rubik-hebrew-500-normal.woff2", "fonts/rubik-hebrew-700-normal.woff2", "fonts/rubik-latin-400-normal.woff2", "fonts/rubik-latin-500-normal.woff2", "fonts/rubik-latin-700-normal.woff2", "geo.js", "glyphs.json", "heritage.json", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/og.png", "index.html", "licenses.txt", "lines.json", "logo-dark.svg", "logo.svg", "manifest.webmanifest", "map/manifest.json", "mapstyle.js", "prayer.json", "router.js", "routes.json", "search.json", "streets.json", "terms.js", "terrain.json", "vendor/maplibre-gl.css", "vendor/maplibre-gl.js", "vendor/pmtiles.js", "vendor/rtl-text.js"];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(CACHE); await c.addAll(['./'].concat(SHELL).map(u => new Request(u, { cache: 'reload' })));
