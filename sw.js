@@ -10,7 +10,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url), scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const rel = url.pathname.slice(scope.pathname.length);
-  if (rel === 'admin.html') return;                  // the approval page always comes from the network
+  if (rel === 'admin.html' || rel.startsWith('welcome')) return;                  // the approval page always comes from the network
   if (req.mode === 'navigate') { e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(r => r || fetch(req))); return; }
   if (!SHELL.includes(rel)) return;                 // map files and everything else go straight to the network
   e.respondWith(caches.open(CACHE).then(c => c.match(rel)).then(r => r || fetch(req)));
