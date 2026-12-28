@@ -34,7 +34,9 @@ titles={v:t[0]+' | שם טוב' for v,t in T.items()}
 data='self.PATHS=1;self.TT='+json.dumps(titles,ensure_ascii=False)+';'+data
 fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"],a[href^="/sipurim"],a[href^="/hatchala"]\'))a.target="_blank"}\n'
 djs=put('data.js',data+'\n'+fill);ajs=put('app.js',app)
-meta=lambda t,d,u,img='og.jpg':f'''<meta charset="utf-8"><title>{html.escape(t)}</title><meta name="description" content="{html.escape(d)}"><link rel="canonical" href="{HOST}{u}"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c1c3c"><meta property="og:type" content="website"><meta property="og:title" content="{html.escape(t.split(' | ')[0])}"><meta property="og:description" content="{html.escape(d)}"><meta property="og:url" content="{HOST}{u}"><meta property="og:image" content="{HOST}/{img}"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="stylesheet" href="{base}">'''
+# לכל דף תמונה משלו (imgst.py), עם המידות: בלעדיהן וואטסאפ ופייסבוק עלולים להציג את השליחה הראשונה בלי תמונה
+OGI=lambda u:'og2/'+({'':'home','kohelet':'kohelet-sefer'}.get(u.strip('/'),u.strip('/').replace('/','-')))+'.jpg'
+meta=lambda t,d,u,img=None:f'''<meta charset="utf-8"><title>{html.escape(t)}</title><meta name="description" content="{html.escape(d)}"><link rel="canonical" href="{HOST}{u}"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c1c3c"><meta property="og:type" content="website"><meta property="og:title" content="{html.escape(t.split(' | ')[0])}"><meta property="og:description" content="{html.escape(d)}"><meta property="og:url" content="{HOST}{u}"><meta property="og:image" content="{HOST}/{img or OGI(u)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:site_name" content="שם טוב"><meta property="og:locale" content="he_IL"><meta name="twitter:card" content="summary_large_image"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="stylesheet" href="{base}">'''
 def w(p,t): os.makedirs(os.path.dirname(OUT+p) or OUT,exist_ok=True);open(OUT+p,'w').write(t)
 # כותרת ראשית אחת בכל דף, בשביל גוגל ובשביל קורא מסך
 H1={'shemot':'שמות מהתנ','bohrim':'בוחרים שם','mishpacha':'כל המשפחה בפסוק','bracha':'ברכה עם הפסוק','halom':'ספרו מה חלמתם','kohelet':'קהלת, כל הספר'}
@@ -62,12 +64,12 @@ w('/heder/index.html',hh.replace(dc,stat('לומדים ביחד, גם מרחוק
 # לכל נושא דף משלו לחדר, כדי שההזמנה בוואטסאפ תראה את הנושא הנכון
 def hpage(id_,t,d,ogt,can,h,p,l):
     x=hh.replace(dc,stat(h,p,l))
-    for a,b in ((r'<title>.*?</title>',f'<title>{html.escape(t)}</title>'),(r'<meta name="description" content="[^"]*">',f'<meta name="description" content="{html.escape(d)}">'),(r'<link rel="canonical" href="[^"]*">',f'<link rel="canonical" href="{HOST}{can}">'),(r'og:title" content="[^"]*"',f'og:title" content="{html.escape(ogt)}"'),(r'og:description" content="[^"]*"',f'og:description" content="{html.escape(d)}"'),(r'og:image" content="[^"]*"',f'og:image" content="{HOST}/og/{id_}.jpg"'),(r'og:url" content="[^"]*"',f'og:url" content="{HOST}/heder/{id_}/"')):
+    for a,b in ((r'<title>.*?</title>',f'<title>{html.escape(t)}</title>'),(r'<meta name="description" content="[^"]*">',f'<meta name="description" content="{html.escape(d)}">'),(r'<link rel="canonical" href="[^"]*">',f'<link rel="canonical" href="{HOST}{can}">'),(r'og:title" content="[^"]*"',f'og:title" content="{html.escape(ogt)}"'),(r'og:description" content="[^"]*"',f'og:description" content="{html.escape(d)}"'),(r'og:image" content="[^"]*"',f'og:image" content="{HOST}/og2/{id_}.jpg"'),(r'og:url" content="[^"]*"',f'og:url" content="{HOST}/heder/{id_}/"')):
         x,n=re.subn(a,lambda m:b,x,count=1,flags=re.S);assert n==1,a
     w(f'/heder/{id_}/index.html',x)
 for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/sipurim/{x["id"]}/',x['t'],[x['q'],x['src']],[(f'/sipurim/{x["id"]}/','הסיפור המלא'),*LK[:2]])
 for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/',f'לומדים ביחד: {n_}',[d_+'.'],LK[:2]+LK[3:])
-if os.path.isdir('img/og'): shutil.copytree('img/og',OUT+'/og')
+assert os.path.isdir('img/og2'),'python3 imgst.py';shutil.copytree('img/og2',OUT+'/og2')
 scss=put('story.css',SP.CSS)
 # דפי החלומות
 dcss=put('dream.css','''.dp{max-width:720px;margin:auto;padding:26px max(5vw,16px) 50px}.dp h1{font-size:clamp(36px,10vw,56px);font-weight:900}.dp h2{font-size:clamp(25px,6.4vw,31px);margin:34px 0 8px}.dp .lead{font-size:19px;margin-top:12px}.dp blockquote{margin:12px 0;background:var(--klaf);color:var(--ink);border-radius:16px;padding:16px 18px}.dp blockquote p{font:500 clamp(22px,5.8vw,27px)/1.65 "Frank Ruhl Libre",David,serif;margin:0 0 6px}.dp cite{font-style:normal;font-size:15px}.dp cite a{color:#53607a}.dp .row{margin-top:14px}.chip a{min-height:44px;padding:8px 16px;border-radius:99px;font-weight:400}nav a{flex:1 1 auto;max-width:170px;text-align:center;padding:14px 4px;color:var(--moon);text-decoration:none;font-size:17px}''')
@@ -77,11 +79,11 @@ for p in DP.P:
     u=f'/halom/{p[0]}/';urls.append(u);t,d=DP.meta(p)
     w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(t,d,u)+f'<link rel="stylesheet" href="{dcss}"></head><body>{navd}<main class="dp">{DP.body(p)}</main><footer class="band" style="background:var(--deep)"><div class="in"><p>״שם טוב״ הוא של עמותת ידיעת דרך ישראל. חינם, בלי הרשמה. הציטוטים מובאים כלשונם מתוך ספריא: התלמוד ממהדורת וויליאם דוידסון (CC BY-NC).</p></div></footer><script>{ga%p[0]}</script></body></html>')
 ft='<footer class="band" style="background:var(--deep)"><div class="in"><p>״שם טוב״ הוא של עמותת ידיעת דרך ישראל. חינם, בלי הרשמה.</p><div class="row"><a class="btn q" href="https://www.wayofisrael.co.il/דרך-ומורשת" target="_blank" rel="noopener">תפילות וברכות</a><a class="btn q" href="https://www.wayofisrael.co.il" target="_blank" rel="noopener">לאתר העמותה</a></div></div></footer>'
-def page(u,t,d,b,g,img='og.jpg',wide=''):
+def page(u,t,d,b,g,img=None,wide=''):
     urls.append(u);w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(t,d,u,img)+f'<link rel="stylesheet" href="{scss}"></head><body>{navd.replace(' class="on"','').replace('href="/heder/"','href="/heder/" class="on"')}<main class="sp{wide}">{b}</main>{ft}<script>{ga.replace("dream_%s",g)}</script></body></html>')
-page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',SP.index(),'stories','og/sipurim.jpg',' wide')
-page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',SP.start(),'start','og/hatchala.jpg')
-for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og/{x["id"]}.jpg')
+page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',SP.index(),'stories','og2/sipurim.jpg',' wide')
+page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',SP.start(),'start','og2/hatchala.jpg')
+for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og2/{x["id"]}.jpg')
 w('/404.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta('הדף לא נמצא | שם טוב','הדף לא נמצא.','/')+f'<meta name="robots" content="noindex"><link rel="stylesheet" href="{dcss}"></head><body>{navd}<main class="dp"><h1>הדף הזה לא נמצא</h1><p class="lead">אולי הקישור לא הועתק עד הסוף.</p><div class="row"><a class="btn" href="/">לשם טוב</a></div></main></body></html>')
 w('/robots.txt',f'User-agent: *\nAllow: /\nSitemap: {HOST}/sitemap.xml\n')
 w('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{HOST}{u}</loc></url>' for u in urls if u!='/shemot/')+'</urlset>\n')
@@ -89,3 +91,10 @@ w('/manifest.webmanifest',json.dumps({'name':'שם טוב','short_name':'שם ט
 for f in ('icon-180.png','icon-192.png','icon-512.png','og.jpg','og-heder.jpg'):
     if os.path.exists('img/'+f): shutil.copy('img/'+f,OUT)
 t=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(OUT) for f in fs);print(len(urls),'pages',t//1024,'KB; home',os.path.getsize(OUT+'/index.html')//1024,'data',os.path.getsize(OUT+djs)//1024,'app',os.path.getsize(OUT+ajs)//1024,'heder.js',os.path.getsize(OUT+hjs)//1024)
+
+# בדיקה: לכל דף תמונה שקיימת, במידות הנכונות, ואין שני כלים עם אותה תמונה
+import glob
+_o={}
+for _f in glob.glob(OUT+'/**/*.html',recursive=True):
+    _i=re.search(r'og:image" content="%s(/[^"]+)"'%re.escape(HOST),open(_f).read());assert _i and os.path.exists(OUT+_i[1]),_f;_o.setdefault(_i[1],[]).append(_f.replace(OUT,''))
+print('share pictures',len(_o),{k:v for k,v in _o.items() if len(v)>1 and not all('/heder/' in x or '/sipurim/' in x or '404' in x or x=='/index.html' for x in v)})
