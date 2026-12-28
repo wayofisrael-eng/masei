@@ -13,8 +13,8 @@ SNS, TOPIC, SITE = boto3.client('sns'), os.environ['TOPIC'], os.environ['SITE']
 REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKET']
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
-KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen')
-DAY_CAP = {'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'tripme': 600}
+KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
+DAY_CAP = {'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -82,7 +82,9 @@ def post_time(b):
     T.put_item(Item={'pk': 'TIME', 'sk': f'{rid}#{veh}#{secrets.token_hex(8)}', 'mov': mov, 'm': now().strftime('%Y-%m')}); return out(200, {'ok': 1})
 def post_count(b):
     if b.get('e') not in EVENTS: raise Bad('e')
-    bump('COUNT', now().strftime('%Y-%m-%d'), b['e']); return out(200, {'ok': 1})
+    c = bump('COUNT', now().strftime('%Y-%m-%d'), b['e'])
+    if b['e'] == 'err-boot' and c == 2: SNS.publish(TopicArn=TOPIC, Subject='Masei: did not open on two phones today', Message='היום היו שני טלפונים שבהם מסעי לא נפתחה כמו שצריך. אין כאן שום פרט על מי שהשתמש. כדאי לבדוק את הגרסה האחרונה.')      # once a day: the third and on are only counted
+    return out(200, {'ok': 1})
 
 def words(v, n): return re.sub(r'(https?://|www\.)\S*', '', text(v, n), flags=re.I).strip()       # no links inside what others will read
 def place(p):
@@ -128,14 +130,32 @@ def post_pt(b):
         up.append({'url': q['url'], 'fields': q['fields'], 'n': n})
     it['med'] = med; T.put_item(Item=it); notify(); return out(200, {'ok': 1, 'id': pid, 'tok': tok, 'up': up})
 # ---- what is on the road now: the kind, the place and the hour. It goes off by itself. Rangers are not reported here.
-REP_D = {'blocked': 7, 'gate': 7, 'mud': 4, 'danger': 4, 'water': 1}
+# The phone chooses the report's number and holds its key, so sending the same one again changes nothing, and only its sender can change its kind, move it or take it off.
+# Others can say "still there" (it lives on) or "gone": it goes off when two more say "gone" than "still there".
+REP_D = {'blocked': 7, 'gate': 7, 'mud': 4, 'sand': 7, 'danger': 4, 'water': 1, 'slide': 7, 'hole': 7, 'fence': 7, 'works': 7, 'animal': 1, 'fire': 1}
 def post_rep(b):
-    k, t = b.get('k'), b.get('t'); n = int(time.time())
-    if not isinstance(k, str) or k not in REP_D or type(t) is not int or not n - 172800 < t <= n + 300: raise Bad('rep')
+    n, sk = int(time.time()), b.get('id')
+    if sk is not None and not (isinstance(sk, str) and re.fullmatch(r'[0-9a-f]{10}', sk)): raise Bad('id')
+    old = T.get_item(Key={'pk': 'REP', 'sk': sk}).get('Item') if sk else None
+    if 'v' in b:                                       # a word from someone who passed there
+        if b['v'] not in (0, 1) or not old or old['ttl'] <= n: return out(404, {'error': 'gone'})
+        cap('repv'); f = 'y' if b['v'] else 'n'; old[f] = int(old.get(f, 0)) + 1
+        if int(old.get('n', 0)) - int(old.get('y', 0)) >= 2: T.delete_item(Key={'pk': 'REP', 'sk': sk}); return out(200, {'ok': 1, 'off': 1})
+        if b['v']: old['ttl'] = min(n + REP_D[old['k']] * 86400, int(old['t']) + 30 * 86400)
+        T.put_item(Item=old); return out(200, {'ok': 1})
+    if old and not same(b.get('tok'), old.get('h', '')): return out(403, {'error': 'key'})
+    if b.get('del'):
+        if old: T.delete_item(Key={'pk': 'REP', 'sk': sk})
+        return out(200, {'ok': 1})
+    k, t = b.get('k'), b.get('t')
+    if not isinstance(k, str) or k not in REP_D or type(t) is not int or not n - 172800 - (691200 if old else 0) < t <= n + 300: raise Bad('rep')
+    if sk and not (isinstance(b.get('tok'), str) and re.fullmatch(r'[0-9a-f]{32}', b['tok'])): raise Bad('tok')
     p = place(b.get('p')); cap('rep'); end = t + REP_D[k] * 86400
-    if end > n: T.put_item(Item={'pk': 'REP', 'sk': rid(), 'k': k, 'p': p, 't': t // 3600 * 3600, 'ttl': end})
+    it = {'pk': 'REP', 'sk': sk or rid(), 'k': k, 'p': p, 't': t // 3600 * 3600, 'ttl': end}
+    if sk: it['h'] = h(b['tok'])
+    if end > n: T.put_item(Item=it)
     return out(200, {'ok': 1})
-def reps(): n = int(time.time()); return [{'k': x['k'], 'p': x['p'], 't': x['t']} for x in query('REP') if x['ttl'] > n][-500:]
+def reps(): n = int(time.time()); return [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'y': int(x.get('y', 0))} for x in query('REP') if x['ttl'] > n][-500:]
 def drop(it):
     for n, f in (it.get('med') or {}).items():
         for d in ('new', 'ok'): S3.delete_object(Bucket=BUCKET, Key=f"{d}/{it['sk']}/{n}")
