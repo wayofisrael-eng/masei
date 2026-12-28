@@ -32,6 +32,7 @@ with mock_aws():
     ok('a late friend starts from now, with the state', (lambda c: c['msgs'] == [] and c['n'] == 4 and c['snap'] == 'state1')(call('phone_cc', after=-1)[1]))
     call('phone_dd', after=-1); ok('a fifth person enters', call('phone_e5', after=-1)[0] == 200); ok('a sixth does not', call('phone_ee', after=-1) == (409, {'error': 'full'}))
     call('phone_dd', bye=True, after=4); ok('leaving frees the place', call('phone_ee', after=-1)[0] == 200 and 'phone_dd' not in call(after=4)[1]['peers'])
+    call('phone_dd', after=4); ok('a late call does not bring back who left', 'phone_dd' not in call(after=4)[1]['peers'])
     app.add('R#' + R, 'meta', 'n'); call('phone_bb', after=4, out=['six']); ok('a note that is still being written is waited for', call(after=4)[1]['msgs'] == [] and call(after=4)[1]['n'] == 4)
     boto3.resource('dynamodb').Table('masei-room').put_item(Item={'pk': 'R#' + R, 'sk': 'M#000000005', 'f': 'phone_bb', 'b': 'five', 'at': int(time.time())}); ok('and then both arrive', [x[2] for x in call(after=4)[1]['msgs']] == ['five', 'six'])
     app.ALIVE = -5; ok('a silent phone is gone', call(after=4)[1]['peers'] == []); app.ALIVE = 45

@@ -59,10 +59,12 @@ def room(b):
     res = {'peers': here, 'sv': int(m['sv'])}
     if b.get('peek') is True: return out(200, {**res, 'snap': m.get('snap')})
     if b.get('bye') is True:
-        T.delete_item(Key={'pk': pk, 'sk': 'P#' + pid})
+        T.put_item(Item={'pk': pk, 'sk': 'P#' + pid, 'at': 0, 'left': 1, 'ttl': now + 86400})      # a mark, not a deletion: a call that was already on its way must not bring the phone back
     else:
         if len(here) >= MAX_PEERS: raise Bad('full', 409)
-        T.put_item(Item={'pk': pk, 'sk': 'P#' + pid, 'at': now, 'ttl': now + 86400})
+        try: T.put_item(Item={'pk': pk, 'sk': 'P#' + pid, 'at': now, 'ttl': now + 86400}, ConditionExpression='attribute_not_exists(#l)', ExpressionAttributeNames={'#l': 'left'})
+        except ClientError as e:
+            if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
         if here and m.get('met') != day():
             T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET met = :d', ExpressionAttributeValues={':d': day()}); add('COUNT', day(), 'meets')
     if notes or snap: cap('kb', 1 + sum(map(len, notes)) // 1024 + len(snap or '') // 1024)
