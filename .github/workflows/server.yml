@@ -60,3 +60,6 @@ jobs:
             grep -qi '^access-control-allow-origin: https://wayofisrael-eng.github.io' /tmp/h && [ "$c" -lt 300 ] || { echo "::error title=preflight::$x answered $c"; exit 1; }
           done
           echo "::notice title=preflight::all allowed"
+      - name: The nonprofit's own trip page (made once; its links go to the nonprofit's mailbox only)
+        run: |
+          aws lambda invoke --function-name masei-api --cli-binary-format raw-in-base64-out --payload '{"masei":"seed"}' /tmp/s.json >/dev/null && echo "::notice title=trip::$(cat /tmp/s.json)"
