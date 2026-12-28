@@ -32,6 +32,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - {Effect: Allow, Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Query], Resource: !GetAtt Table.Arn}
+              - {Effect: Allow, Action: sns:Publish, Resource: !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:masei-notices'}
               - {Effect: Allow, Action: [logs:CreateLogStream, logs:PutLogEvents], Resource: !Sub '${Logs.Arn}'}
   Fn:
     Type: AWS::Lambda::Function
@@ -45,7 +46,7 @@ Resources:
       MemorySize: 512
       Timeout: 10
       Role: !GetAtt Role.Arn
-      Environment: {Variables: {TABLE: !Ref Table}}
+      Environment: {Variables: {TABLE: !Ref Table, TOPIC: !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:masei-notices'}}
   Api:
     Type: AWS::ApiGatewayV2::Api
     Properties: {Name: masei-room, ProtocolType: HTTP}
@@ -55,6 +56,9 @@ Resources:
   Route:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /api/room', Target: !Sub 'integrations/${Integration}'}
+  Say:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /api/say', Target: !Sub 'integrations/${Integration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:

@@ -50,3 +50,9 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
 .sum{background:#fff;border-radius:16px;padding:16px;box-shadow:0 0 0 1px #16233f1c}.sum .v{font-size:21px;line-height:1.6;margin:6px 0 0}.two2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(min-width:1000px){#sheet{inset:64px auto 72px 0;width:390px;max-height:none;border-radius:0 0 18px 0;box-shadow:0 0 30px #0003}#veil{display:none!important}#toasts{inset:auto 12px 170px}.lg{min-height:40dvh}}
 @media(max-width:350px){.keys button{font-size:12.5px}.top #fin{padding:6px 10px}}
+
+.fc.f4{background:#e3b5ea}.eye i.f4{background:#e3b5ea}#faces.many .fc{margin-inline-start:-15px;box-shadow:0 0 0 2px var(--deep)}#faces.many .fc:first-child{margin:0}#faces.many .fc.spk{box-shadow:0 0 0 4px #fff}
+.dd{margin:2px 0 8px;font:500 19px/1.4 "Frank Ruhl Libre",serif;color:#7a5c00}.lts{display:flex;gap:5px;margin:6px 0 4px;max-width:420px}.lts i{flex:1;height:9px;border-radius:9px;background:#16233f1f}.lts i.on{background:#d9b935}.lts i.at{box-shadow:inset 0 0 0 2px #8a6a00}#prg p{margin-bottom:6px}
+#shb .pick button{min-height:46px;font:600 16px Rubik}#shb .big.on{background:var(--friendbg)}#shb .v{font-size:23px;line-height:1.5;margin:4px 0 8px}#shb .two2{margin:14px 0 10px}#shb .go{min-height:54px}#shb .pick+.pick{margin-top:12px}
+.ofr{background:var(--mebg);border-radius:16px;padding:14px 16px;margin-top:16px}.ofr p{margin:4px 0 0}.ofr .v{font-size:21px;line-height:1.5}.ofr .big{width:100%;justify-content:start;margin-top:8px;background:#fff;color:var(--ink)}
+.card label>input:not([type=checkbox]),#shb label>input,#shb input,#shb textarea{color:var(--ink)}#shb .big,.ofr .big{font:600 17px Rubik,Arial}#stat{min-width:0}

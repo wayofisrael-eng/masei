@@ -1,6 +1,6 @@
 """python3 shemtov/api/test_api.py  - the room server against a played AWS"""
 import os, sys, json, time
-os.environ.update(AWS_DEFAULT_REGION='il-central-1', AWS_ACCESS_KEY_ID='x', AWS_SECRET_ACCESS_KEY='x', TABLE='masei-room')
+os.environ.update(AWS_DEFAULT_REGION='il-central-1', AWS_ACCESS_KEY_ID='x', AWS_SECRET_ACCESS_KEY='x', TABLE='masei-room', TOPIC='t')
 from moto import mock_aws
 import boto3
 bad = []
@@ -30,12 +30,16 @@ with mock_aws():
     ok('the newest state stays', call('phone_cc', peek=True)[1] == {'peers': ['phone_aa', 'phone_bb'], 'sv': 100, 'snap': 'state1'} )
     ok('state is sent only to who lacks it', 'snap' not in call(after=4, sv=100)[1] and call('phone_bb', after=4, sv=50)[1]['snap'] == 'state1')
     ok('a late friend starts from now, with the state', (lambda c: c['msgs'] == [] and c['n'] == 4 and c['snap'] == 'state1')(call('phone_cc', after=-1)[1]))
-    call('phone_dd', after=-1); ok('a fifth person does not enter', call('phone_ee', after=-1) == (409, {'error': 'full'}))
+    call('phone_dd', after=-1); ok('a fifth person enters', call('phone_e5', after=-1)[0] == 200); ok('a sixth does not', call('phone_ee', after=-1) == (409, {'error': 'full'}))
     call('phone_dd', bye=True, after=4); ok('leaving frees the place', call('phone_ee', after=-1)[0] == 200 and 'phone_dd' not in call(after=4)[1]['peers'])
     app.add('R#' + R, 'meta', 'n'); call('phone_bb', after=4, out=['six']); ok('a note that is still being written is waited for', call(after=4)[1]['msgs'] == [] and call(after=4)[1]['n'] == 4)
     boto3.resource('dynamodb').Table('masei-room').put_item(Item={'pk': 'R#' + R, 'sk': 'M#000000005', 'f': 'phone_bb', 'b': 'five', 'at': int(time.time())}); ok('and then both arrive', [x[2] for x in call(after=4)[1]['msgs']] == ['five', 'six'])
     app.ALIVE = -5; ok('a silent phone is gone', call(after=4)[1]['peers'] == []); app.ALIVE = 45
     for n, k in [('room id', {'id': 'x/../y'}), ('phone', {'p': 'é' * 9}), ('note type', {'out': [1]}), ('note with other characters', {'out': ['<b>']}), ('too many', {'out': ['a'] * 25}), ('a long note', {'out': ['a' * 32001]}), ('after', {'after': '3'}), ('bool after', {'after': True}), ('state', {'snap': 'a' * 60001})]: ok('refused: ' + n, call(**{'after': 0, **k})[0] == 400, call(**{'after': 0, **k}))
+    mails = []; app.SNS = type('S', (), {'publish': staticmethod(lambda **k: mails.append(k))})
+    def tell(**k): r = app.handler({'rawPath': '/api/say', 'body': json.dumps(k)}, None); return r['statusCode']
+    ok('a word from a learner is kept and mailed', tell(r=2, x='אותיות\u202e גדולות', w='390px') == 200 and len(mails) == 1 and 'אותיות  גדולות' in mails[0]['Message'], mails)
+    ok('only a mark: kept, no mail', tell(r=1, x='') == 200 and len(mails) == 1); ok('refused: nothing, too long, not a mark', [tell(**k) for k in ({'x': ' '}, {'x': 'a' * 601}, {'r': 9, 'x': 'a'}, {'r': 1})] == [400] * 4)
     ok('refused: not json, a list', [call(raw=x)[0] for x in ('{', '[1]')] == [400] * 2)
     I = db.scan(TableName='masei-room')['Items']; dump = json.dumps(I); ok('no address of a device anywhere', '9.9.9.9' not in dump)
     ok('everything has an end', all('ttl' in x for x in I if x['pk']['S'] != 'COUNT' and x.get('b', {}).get('S') != 'five'), I)

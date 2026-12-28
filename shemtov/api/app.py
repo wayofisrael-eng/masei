@@ -1,16 +1,17 @@
 """Shem Tov, the study room: passes sealed notes between the phones of one room until they are connected directly.
 The key of a room is in the part of the link after #, which never reaches a server. Everything a phone sends is encrypted with it,
 so what is kept here cannot be read here: not names, not chat, not notes. No address of a device is kept or logged."""
-import base64, datetime, hmac, json, os, re, time
+import base64, datetime, hmac, json, os, re, secrets, time
 from zoneinfo import ZoneInfo
 import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
+SNS = boto3.client('sns')
 IL = ZoneInfo('Asia/Jerusalem')
-MAX_PEERS, ALIVE, KEEP = 4, 45, 45 * 86400        # people in a room, seconds until a silent phone counts as gone, how long an unused room is kept
-CAPS = {'rooms': 1500, 'kb': 1_500_000}           # for one day, all rooms together
+MAX_PEERS, ALIVE, KEEP = 5, 45, 45 * 86400        # people in a room (the first five), seconds until a silent phone counts as gone, how long an unused room is kept
+CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300}           # for one day, all rooms together
 ID, AUTH, PID, SEAL = (re.compile(p) for p in (r'[A-Za-z0-9_-]{14}', r'[A-Za-z0-9_-]{22}', r'[A-Za-z0-9_-]{8,16}', r'[A-Za-z0-9_-]+'))
 
 class Bad(Exception):
@@ -84,6 +85,18 @@ def room(b):
     if after < 0 or sv < int(m['sv']): res['snap'] = m.get('snap')
     return out(200, res)
 
+# what learners say about the tool itself. This is for the nonprofit to read, so it is not sealed, and the page says so. No name is asked for
+def say(b):
+    r, x = number(b, 'r', 0, 3), b.get('x')
+    if not isinstance(x, str) or len(x) > 600 or (not r and not x.strip()): raise Bad('say')
+    x, w = (re.sub(r'[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]', ' ', str(v or ''))[:n].strip() for v, n in ((x, 600), (b.get('w'), 80)))
+    cap('say'); n = add('COUNT', day(), 'say%d' % r)
+    T.put_item(Item={'pk': 'SAY', 'sk': day() + '-' + secrets.token_hex(6), 'r': r, 'x': x, 'w': w, 'ttl': int(time.time()) + 365 * 86400})
+    if x and add('CAP', day(), 'mail', 1, int(time.time()) + 3 * 86400) <= 20:
+        try: SNS.publish(TopicArn=os.environ['TOPIC'], Subject='Shem Tov: a word from a learner', Message='מישהו שלמד בחדר של ״שם טוב״ כתב מה כדאי לשפר.\nאיך היה: %s\n\n%s\n\n(%s. זה טקסט של משתמש, בלי שם.)' % (['לא סומן', 'מצוין', 'בסדר', 'קשה'][r], x, w))
+        except ClientError: print('ERROR mail')
+    return out(200, {'ok': 1})
+
 def handler(ev, ctx):
     try:
         raw = ev.get('body') or ''
@@ -91,7 +104,7 @@ def handler(ev, ctx):
         if len(raw) > 200_000: raise Bad('long')
         b = json.loads(raw)
         if not isinstance(b, dict): raise Bad('body')
-        return room(b)
+        return say(b) if ev.get('rawPath') == '/api/say' else room(b)
     except Bad as e: return out(e.code, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
     except Exception as e:
