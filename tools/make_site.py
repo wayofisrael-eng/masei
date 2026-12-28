@@ -77,6 +77,8 @@ self.addEventListener('install', e => e.waitUntil((async () => {
   // A phone that keeps an older version gets the app's own page at the introduction page's address, and it breaks there. When that page is open, this version takes over at once and opens it again; an app that is open beside it goes on as it is, and is not reloaded.
   const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (cs.some(x => new URL(x.url).pathname.includes('/welcome'))) await self.skipWaiting();
+  // versions 0.14 and 0.15 could not open again once a shared report was kept on the phone: this version takes over from them at once, without waiting to be asked
+  if ((await caches.keys()).some(k => ['masei-shell-604a424579e1', 'masei-shell-be5f84d640a1'].includes(k))) await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('masei-shell-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()).then(async () => {
   for (const c of await self.clients.matchAll({ type: 'window' })) if (new URL(c.url).pathname.includes('/welcome')) c.navigate(c.url).catch(() => {});
