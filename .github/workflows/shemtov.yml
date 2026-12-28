@@ -16,7 +16,7 @@ jobs:
         run: |
           git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
       - name: Tests
-        run: python3 -m pip install -q 'moto[dynamodb]' boto3 && python3 shemtov/api/test_api.py
+        run: python3 -m pip install -q 'moto[dynamodb]' boto3 cryptography && python3 shemtov/api/test_api.py
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::223271593035:role/masei-deploy
@@ -53,3 +53,6 @@ jobs:
           echo "::notice title=url::$U"
           sleep 5
           echo "::notice title=alive::page $(curl -sS -o /dev/null -w '%{http_code}' $U/), missing page $(curl -sS -o /dev/null -w '%{http_code}' $U/none.txt), no room $(curl -sS -X POST -d '{"id":"aaaaaaaaaaaaaa","a":"aaaaaaaaaaaaaaaaaaaaaa","p":"aaaaaaaa"}' $U/api/room | cut -c1-100)"
+          # do the push services accept our signature? an address that does not exist answers 404 or 410 (or 400); 401 or 403 means that the signature is wrong
+          k() { curl -sS -X POST -d "$1" $U/api/push | cut -c1-140; }
+          echo "::notice title=push::key $(k '{"k":true}'), google $(k '{"test":true,"e":"https://fcm.googleapis.com/fcm/send/none-such-'$GITHUB_RUN_ID'"}'), apple $(k '{"test":true,"e":"https://web.push.apple.com/none-such-'$GITHUB_RUN_ID'"}'), mozilla $(k '{"test":true,"e":"https://updates.push.services.mozilla.com/wpush/v2/none-such-'$GITHUB_RUN_ID'"}')"

@@ -45,8 +45,32 @@ with mock_aws():
     app.T.put_item(Item={'pk': 'COUNT', 'sk': (app.datetime.datetime.now(app.IL) - app.datetime.timedelta(days=2)).strftime('%Y-%m-%d'), 'g10': 7, 'g14': 3, 'r3': 2, 't0': 4, 'rooms': 9}); n = len(mails); w = app.week(app.datetime.datetime.now(app.IL) + app.datetime.timedelta(days=3 if app.datetime.datetime.now(app.IL).weekday() > 3 else 0)); w = w or app.T.delete_item(Key={'pk': 'CAP', 'sk': 'week-%d-%02d' % app.datetime.datetime.now(app.IL).isocalendar()[:2]}) and app.week()
     ok('the week in numbers, once', 'הגיעו לצעדים 1 עד 5: 7, 0, 0, 0, 3' in w and 'קשה 2' in w and '1: 4' in w and len(mails) == n + 1 and app.week() is None, w)
     ok('refused: not json, a list', [call(raw=x)[0] for x in ('{', '[1]')] == [400] * 2)
+    # ---- reminders
+    import base64, hashlib, push
+    GOT = []; push.post = lambda e, ttl: GOT.append((e, ttl)) or (410 if 'gone' in e else 201)
+    def bell(**k): r = app.handler({'rawPath': '/api/push', 'body': json.dumps({'id': R, 'a': A, **k})}, None); return r['statusCode'], json.loads(r['body'])
+    E1, E2, E3 = 'https://fcm.googleapis.com/fcm/send/abcdefgh', 'https://web.push.apple.com/QHhhhhhhhhhh', 'https://updates.push.services.mozilla.com/wpush/v2/gone'
+    now = int(time.time()); pub = bell(k=True)[1]['k']; ok('a public key, the same each time', len(base64.urlsafe_b64decode(pub + '==')) == 65 and bell(k=True)[1]['k'] == pub)
+    ok('only push services, only https', [bell(e=x, on=True)[0] for x in ('http://fcm.googleapis.com/fcm/send/abcdefgh', 'https://169.254.169.254/latest/meta-data/', 'https://fcm.googleapis.com.evil.com/aaaaaaa', 'https://a@fcm.googleapis.com/aaaaaaaaaaa', 'https://fcm.googleapis.com:81/aaaaaaaaaa', 'https://evilpush.apple.com/aaaaaaaaaaaa', 5)] == [400] * 7)
+    ok('another key does not listen', bell(a='z' * 22, e=E1, on=True)[0] == 401); bell(at=[now + 60]); ok('no hours without a listener', not [x for x in db.scan(TableName='masei-room')['Items'] if x['sk']['S'] == 'T'])
+    ok('two listen', bell(e=E1, on=True, at=[now + 60, now + 700000])[0] == 200 and bell(e=E2, on=True)[0] == 200 and bell(e=E3, on=True)[0] == 200)
+    ok('a knock: all but who sent', bell(e=E1, ring=True)[1]['n'] == 1 and {x[0] for x in GOT} == {E2, E3}, GOT); GOT.clear(); bell(e=E1, ring=True); ok('a closed one is forgotten', [x[0] for x in GOT] == [E2], GOT); GOT.clear()
+    tick = lambda t: push.tick(t); ok('not before time', tick(now + 30) == 0 and not GOT); ok('in time, to both, once', tick(now + 61) == 2 and tick(now + 62) == 0 and len(GOT) == 2, GOT); GOT.clear()
+    ok('the next one waits', [x['sk']['S'][:10] for x in db.scan(TableName='masei-room')['Items'] if x['pk']['S'] == 'DUE'] == [str(now + 700000)])
+    bell(at=[now + 5000]); ok('a changed hour replaces', tick(now + 4000) == 0 and tick(now + 5001) == 2, GOT); GOT.clear(); bell(at=[now + 100]); ok('too late is silent, and goes', tick(now + 5000) == 0 and not GOT and tick(now + 5001) == 0)
+    bell(at=[now + 90]); bell(at=[]); ok('a cancelled hour', tick(now + 91) == 0 and not GOT); bell(at=[now + 90]); bell(e=E1, on=False); bell(e=E2, on=False); ok('nobody listens: nothing kept', not [x for x in db.scan(TableName='masei-room')['Items'] if x['pk']['S'] == 'DUE' or x['sk']['S'][:2] in ('W#', 'T')])
+    bell(e=E1, on=True, at=[now + 90]); bell(wipe=True); ok('a deleted room', tick(now + 91) == 0 and not GOT); ok('a try goes to who asked', bell(e=E2, test=True)[1]['ok'] == 1 and GOT == [(E2, 300)]); ok('and not without end', [bell(e=E2, test=True)[0] for _ in range(10)][-1] == 429)
+    ok('the minute', app.handler({'source': 'aws.events'}, None) == 0 and app.handler({'source': 'aws.events', 'rawPath': '/api/room', 'body': '{}'}, None)['statusCode'] == 400)
+    ok('bad hours', [bell(at=x)[0] for x in ('5', [now] * 61, ['1'], [5], [True])] == [400] * 5)
+    try:
+        from cryptography.hazmat.primitives.asymmetric import ec, utils; from cryptography.hazmat.primitives import hashes
+        q = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), base64.urlsafe_b64decode(pub + '=='))
+        for o in ('https://fcm.googleapis.com', 'https://web.push.apple.com') * 5:
+            push.JWT.clear(); t = push.ticket(o).split('t=')[1].split(',')[0]; m, s = t.rsplit('.', 1); s = base64.urlsafe_b64decode(s + '=='); q.verify(utils.encode_dss_signature(int.from_bytes(s[:32], 'big'), int.from_bytes(s[32:], 'big')), m.encode(), ec.ECDSA(hashes.SHA256()))
+        ok('signed as the standard asks', json.loads(base64.urlsafe_b64decode(m.split('.')[1] + '=='))['aud'] == o)
+    except ImportError: print('no cryptography here, the signature was not checked')
     I = db.scan(TableName='masei-room')['Items']; dump = json.dumps(I); ok('no address of a device anywhere', '9.9.9.9' not in dump)
-    ok('everything has an end', all('ttl' in x for x in I if x['pk']['S'] != 'COUNT' and x.get('b', {}).get('S') != 'five'), I)
+    ok('everything has an end', all('ttl' in x for x in I if x['pk']['S'] not in ('COUNT', 'KEY') and x.get('b', {}).get('S') != 'five'), I)
     c = [x for x in I if x['pk']['S'] == 'COUNT' and 'meets' in x][0]; ok('counted: one room, one meeting', c['rooms']['N'] == '1' and c['meets']['N'] == '1', c)
     app.CAPS['kb'] = 0; ok('a flood is stopped for the day', call(after=4, out=['x'])[0] == 429); app.CAPS['rooms'] = 0; ok('also of rooms', call(id='q' * 14, new=True)[0] == 429)
 print('RESULT', 'all passed' if not bad else bad); sys.exit(bool(bad))

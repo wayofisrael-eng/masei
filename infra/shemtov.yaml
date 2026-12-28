@@ -59,6 +59,15 @@ Resources:
   Say:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /api/say', Target: !Sub 'integrations/${Integration}'}
+  Bell:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /api/push', Target: !Sub 'integrations/${Integration}'}
+  Minute:                                             # reminders before a lesson: once a minute, a look at the nearest hours
+    Type: AWS::Events::Rule
+    Properties: {Name: masei-room-minute, ScheduleExpression: rate(1 minute), Targets: [{Id: room, Arn: !GetAtt Fn.Arn}]}
+  AllowMinute:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Fn, Action: lambda:InvokeFunction, Principal: events.amazonaws.com, SourceArn: !GetAtt Minute.Arn}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:

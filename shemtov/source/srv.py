@@ -7,6 +7,7 @@ R='/home/claude/masei/shemtov';m=mock_aws();m.start()
 boto3.client('dynamodb').create_table(TableName='masei-room',BillingMode='PAY_PER_REQUEST',AttributeDefinitions=[{'AttributeName':a,'AttributeType':'S'} for a in('pk','sk')],KeySchema=[{'AttributeName':'pk','KeyType':'HASH'},{'AttributeName':'sk','KeyType':'RANGE'}])
 sys.path.insert(0,R+'/api');import app
 MAIL=[];app.SNS=type('S',(),{'publish':staticmethod(lambda **k:MAIL.append(k))})
+KNOCK=[];app.push.post=lambda e,ttl:KNOCK.append((e,ttl)) or 201
 L=threading.Lock();N=[0]
 class H(http.server.SimpleHTTPRequestHandler):
     def __init__(s,*a,**k): super().__init__(*a,directory=R+'/site',**k)

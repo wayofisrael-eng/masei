@@ -100,7 +100,8 @@ w('/404.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta('הדף �
 w('/robots.txt',f'User-agent: *\nAllow: /\nSitemap: {HOST}/sitemap.xml\n')
 w('/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>{HOST}{u}</loc></url>' for u in urls if u!='/shemot/')+'</urlset>\n')
 w('/manifest.webmanifest',json.dumps({'name':'שם טוב','short_name':'שם טוב','lang':'he','dir':'rtl','start_url':'/','scope':'/','display':'standalone','background_color':'#132a55','theme_color':'#0c1c3c','icons':[{'src':'/icon-192.png','sizes':'192x192','type':'image/png'},{'src':'/icon-512.png','sizes':'512x512','type':'image/png'}]},ensure_ascii=False))
-for f in ('icon-180.png','icon-192.png','icon-512.png','og.jpg','og-heder.jpg'):
+w('/sw.js',open('src2/sw.js').read())
+for f in ('badge.png','icon-180.png','icon-192.png','icon-512.png','og.jpg','og-heder.jpg'):
     if os.path.exists('img/'+f): shutil.copy('img/'+f,OUT)
 t=sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(OUT) for f in fs);print(len(urls),'pages',t//1024,'KB; home',os.path.getsize(OUT+'/index.html')//1024,'data',os.path.getsize(OUT+djs)//1024,'app',os.path.getsize(OUT+ajs)//1024,'heder.js',os.path.getsize(OUT+hjs)//1024)
 

@@ -1,17 +1,19 @@
 """Shem Tov, the study room: passes sealed notes between the phones of one room until they are connected directly.
 The key of a room is in the part of the link after #, which never reaches a server. Everything a phone sends is encrypted with it,
-so what is kept here cannot be read here: not names, not chat, not notes. No address of a device is kept or logged."""
+so what is kept here cannot be read here: not names, not chat, not notes. No network address is kept or logged.
+Reminders are in push.py: only for a phone that asked for them."""
 import base64, datetime, hmac, json, os, re, secrets, time
 from zoneinfo import ZoneInfo
 import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
+import push
 
-T = boto3.resource('dynamodb').Table(os.environ['TABLE'])
+T = boto3.resource('dynamodb').Table(os.environ['TABLE']); push.T = T
 SNS = boto3.client('sns')
 IL = ZoneInfo('Asia/Jerusalem')
 MAX_PEERS, ALIVE, KEEP = 5, 45, 45 * 86400        # people in a room (the first five), seconds until a silent phone counts as gone, how long an unused room is kept
-CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300, 'sig': 20000}           # for one day, all rooms together
+CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300, 'sig': 20000, 'push': 20000, 'test': 500}           # for one day, all rooms together
 SIG = re.compile(r'(?:g[1-3][0-4]|r[1-3]|i[0-2]|s0|t\d{1,2})|c[01]|p0')            # what is counted: a step reached, easy or hard, kind of invitation, a book finished, a story finished
 ID, AUTH, PID, SEAL = (re.compile(p) for p in (r'[A-Za-z0-9_-]{14}', r'[A-Za-z0-9_-]{22}', r'[A-Za-z0-9_-]{8,16}', r'[A-Za-z0-9_-]+'))
 
@@ -128,14 +130,47 @@ def say(b):
         except ClientError: print('ERROR mail')
     return out(200, {'ok': 1})
 
+def bell(b):
+    if b.get('k') is True: return out(200, {'k': push.keys()['k']})
+    now = int(time.time()); e = b.get('e')
+    if e is not None and not push.good(e): raise Bad('e')
+    if b.get('test') is True:                                    # to the phone that asks, so that its owner sees that it works
+        if e is None: raise Bad('e')
+        if add('CAP', day(), 'test-' + push.mark(e), 1, now + 3 * 86400) > 10: raise Bad('busy', 429)
+        cap('test'); s = push.post(e, 300); return out(200, {'ok': int(200 <= s < 300), 's': s})
+    rid, auth = field(b, 'id', ID), field(b, 'a', AUTH); pk = 'R#' + rid
+    m = T.get_item(Key={'pk': pk, 'sk': 'meta'}, ConsistentRead=True).get('Item')
+    if not m: raise Bad('none', 404)
+    if not hmac.compare_digest(m['a'], auth): raise Bad('key', 401)
+    if b.get('wipe') is True: push.wipe(rid, now); return out(200, {'ok': 1})
+    at = b.get('at')
+    if at is not None and (not isinstance(at, list) or len(at) > 60 or any(type(t) is not int or not now - 90 * 86400 < t < now + 800 * 86400 for t in at)): raise Bad('at')
+    if e and b.get('on') is not None:
+        w = {'pk': pk, 'sk': 'W#' + push.mark(e)}
+        if b['on'] is True:
+            L = push.subs(rid)
+            if len(L) >= 10 and w['sk'] not in [x['sk'] for x in L]: raise Bad('full', 409)
+            cap('push'); T.put_item(Item={**w, 'e': e, 'ttl': now + KEEP})
+        else:
+            T.delete_item(Key=w)
+            if not push.subs(rid): push.due(rid, [], now)
+    # the hours are kept only while somebody in the room wants a reminder
+    if at is not None and push.subs(rid): cap('push'); push.due(rid, at, now)
+    n = 0
+    if b.get('ring') is True:
+        if add('CAP', day(), 'ring-' + rid, 1, now + 3 * 86400) > 60: raise Bad('busy', 429)
+        cap('push'); n = push.knock(rid, 14400, push.mark(e) if e else '')
+    return out(200, {'ok': 1, 'n': n})
+
 def handler(ev, ctx):
+    if ev.get('source') == 'aws.events' and 'rawPath' not in ev: return push.tick()
     try:
         raw = ev.get('body') or ''
         if ev.get('isBase64Encoded'): raw = base64.b64decode(raw).decode('utf-8')
         if len(raw) > 200_000: raise Bad('long')
         b = json.loads(raw)
         if not isinstance(b, dict): raise Bad('body')
-        return say(b) if ev.get('rawPath') == '/api/say' else room(b)
+        return {'/api/say': say, '/api/push': bell}.get(ev.get('rawPath'), room)(b)
     except Bad as e: return out(e.code, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
     except Exception as e:
