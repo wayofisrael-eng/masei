@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.16';
+  const APP_V = '0.17';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
@@ -218,20 +218,24 @@
   state.routes = (routes || []).map(finish);
   // Routes the user imported or recorded are kept on the device, thinned so that a long recording still fits.
   const thin = (pts, max) => { if (pts.length <= max) return pts; const k = (pts.length - 1) / (max - 1), out = []; for (let i = 0; i < max; i++) out.push(pts[Math.round(i * k)]); return out; };
+  let held = [];                                     // saved routes that could not be read or shown this time: they stay on the phone as they are
   function saveMine() {
     const mine = state.routes.filter(r => r.mine && !r.temp).map(r => ({ id: r.id, name: r.name, dst: r.dest || undefined, eta: r.eta || undefined, sp: r.split || undefined, rec: !!r.rec, plan: r.mineKind === 'plan' ? (r.planKind || 1) : 0, skm: r.straightKm || undefined, wp: r.wp || undefined, lg: r.wp ? r.lg || '' : undefined, lk: r.linked ? 1 : undefined, fm: r.fromMap ? 1 : undefined, sm: r.simp || undefined, pts: thin(r.src, 4000).map(q => [+q[0].toFixed(5), +q[1].toFixed(5), q[2] == null ? null : Math.round(q[2])]) }));
-    LS.set('masei.mine', mine);
-    return LS.arr('masei.mine').length === mine.length;      // false when the device refused to keep it
+    const all = mine.concat(held.filter(h => !h.id || !mine.some(m => m.id === h.id)));
+    LS.set('masei.mine', all);
+    return LS.arr('masei.mine').length === all.length;      // false when the device refused to keep it
   }
   let booted = false;                                // set once the map and the data are up: only then can a new route be studied on the spot
   function addMine(r, pts, rec) { r.mine = true; r.rec = !!rec; r.imported = !rec; r.src = pts; state.routes.unshift(r); if (booted) { study(r); refreshData(); if (!IDX) ensureIdx().then(() => { enrichMine(r); if (!state.nav && !state.rec && cur !== home && /openRoute/.test(String(cur))) cur(); }); } return saveMine(); }
   for (const m of LS.arr('masei.mine').slice().reverse()) {
+    const n0 = state.routes.length;
     try { if (Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(okP)) { const r = makeRoute(String(m.id || 'm' + Math.random().toString(36).slice(2, 9)), String(m.name == null ? 'מסלול שלי' : m.name), m.pts); r.mine = true; r.rec = !!m.rec; r.imported = !m.rec; r.src = m.pts; if (m.plan) { r.mineKind = 'plan'; r.planKind = m.plan === 2 || m.plan === 3 ? m.plan : 1; r.straightKm = +m.skm || 0; r.planned = true; }
         if (Array.isArray(m.wp) && m.wp.length > 1 && m.wp.length <= 400 && m.wp.every(okP)) { r.wp = m.wp.map(q => [+q[0], +q[1]]); r.lg = String(m.lg == null ? '' : m.lg).replace(/[^01]/g, '').slice(0, 400); }      // the taps, for a link to the route
         if (m.lk) r.linked = true; if (m.fm) r.fromMap = true; if (m.eta > 0) r.eta = +m.eta; if (r.wp && m.sm > 0 && m.sm <= 60) r.simp = Math.round(+m.sm);
         if (m.dst && typeof m.dst.name === 'string' && okP(m.dst.p)) { r.dest = { name: m.dst.name.slice(0, 80), p: [+m.dst.p[0], +m.dst.p[1]], q: typeof m.dst.q === 'string' ? m.dst.q.slice(0, 120) : '' };
           const s = m.sp; if (s && [s.dirt, s.road].every(v => Number.isFinite(v) && v >= 0 && v < 2e6)) r.split = { dirt: s.dirt, road: s.road, exitAt: Number.isFinite(s.exitAt) ? s.exitAt : null, entryAt: Number.isFinite(s.entryAt) ? s.entryAt : null }; }
-        state.routes.unshift(r); } } catch (e) { /* a saved route that no longer reads is skipped */ }
+        state.routes.unshift(r); } } catch (e) { /* a saved route that no longer reads is not shown */ }
+    if (state.routes.length === n0) held.push(m);
   }
   { const d = LS.get('masei.recdraft', null);          // a recording that was cut off (the browser was closed): keep what there is
     if (d && typeof d === 'object' && Array.isArray(d.pts) && d.pts.length > 1 && d.pts.every(okP)) { try { const r = makeRoute('rec' + (d.t0 || Date.now()), 'הקלטה ' + new Date(d.t0 || Date.now()).toLocaleDateString('he-IL') + ' (שוחזרה)', d.pts); addMine(r, d.pts, true); } catch (e) { /* nothing to keep */ } }
@@ -293,7 +297,7 @@
   let map;
   const openMap = () => { map = new maplibregl.Map({ container: 'map', style: style(), center: [35.0, 31.2], zoom: 6.8, minZoom: 5, maxZoom: 18, maxBounds: [[31.5, 28.6], [38.2, 34.4]], attributionControl: false, maxPitch: 70, locale: { 'ScaleControl.Kilometers': 'ק"מ', 'ScaleControl.Meters': "מ'" } }); };
   // What is kept on the phone must never be able to stop the app from opening: if the first try fails for any reason but the browser's graphics, it is tried again without the kept reports and routes.
-  try { try { openMap(); } catch (e) { if (/webgl/i.test(String(e && e.message))) throw e; console.warn('MAPERR first try:', e && e.message); state.bootErr = true; state.reports = []; LS.set('masei.srv', null); state.routes = state.routes.filter(r => !r.mine); $('#map').innerHTML = ''; openMap(); } }
+  try { try { openMap(); } catch (e) { if (/webgl/i.test(String(e && e.message))) throw e; console.warn('MAPERR first try:', e && e.message); state.bootErr = true; LS.set('masei.reports.kept', LS.get('masei.reports', [])); held = LS.arr('masei.mine'); state.reports = []; LS.set('masei.srv', null); state.routes = state.routes.filter(r => !r.mine); $('#map').innerHTML = ''; openMap(); } }
   catch (e) {                                           // no WebGL: an old device, or a browser that has it switched off
     try { console.error('MAPERR map did not open:', e && e.message); } catch (x) { /* nothing */ } LS.set('masei.booterr', 1);
     for (const q of ['#first', '#fabs', '#status', '.search', '#btnTheme']) { const el = $(q); if (el) el.style.display = 'none'; }
@@ -610,12 +614,12 @@
       ${r.cat === 'trail' ? (FRAMED ? '' : `<button class="cta" data-act="go">${r.bike ? 'ניווט לאורך השביל' : 'הליכה לאורך השביל'}</button>`) : FRAMED ? '<button class="cta" data-act="demo">נסיעת הדגמה במסלול</button>' : '<button class="cta" data-act="go">ניווט במסלול</button>'}
       <div class="two" style="margin-top:8px">${r.dest ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(wazeTo(r.dest.p, r.dest.q))}">ליעד ב-Waze</a>` : `<a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">${r.cat ? 'לכניסה ב-Waze' : 'להתחלה ב-Waze'}</a>`}${FRAMED || r.cat === 'trail' ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
       ${splitHTML(r)}
-      ${(() => { const b = [FRAMED || r.cat === 'trail' ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>', FRAMED ? '' : '<button class="btn2" data-act="prayer">תפילת הדרך</button>', r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : '', !FRAMED ? '<button class="btn2" data-act="rlink">שליחת קישור למסלול</button>' : '', !FRAMED && r.cat && SNAP_OK ? '<button class="btn2" data-act="toentry">מסלול מכאן לכניסה</button>' : '', !FRAMED && r.cat && r.cat !== 'trail' ? '<button class="btn2" data-act="catkeep">שמירה במסלולים שלי</button>' : ''].filter(Boolean), rows = [];
+      ${(() => { const b = [FRAMED || r.cat === 'trail' ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>', FRAMED ? '' : '<button class="btn2" data-act="prayer">תפילת הדרך</button>', r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : '', !FRAMED ? '<button class="btn2" data-act="rlink">שליחת קישור למסלול</button>' : '', !FRAMED && r.cat && SNAP_OK ? '<button class="btn2" data-act="toentry">מסלול מכאן לכניסה</button>' : '', !FRAMED && r.cat && r.cat !== 'trail' ? '<button class="btn2" data-act="catkeep">שמירה במסלולים שלי</button>' : '', r.cat !== 'trail' && !r.temp ? '<button class="btn2" data-act="edit">עריכה וחיבור מסלולים</button>' : ''].filter(Boolean), rows = [];
         for (let i = 0; i < b.length; i += 2) rows.push(b[i + 1] ? `<div class="two" style="margin-top:8px">${b[i]}${b[i + 1]}</div>` : `<div style="margin-top:8px">${b[i]}</div>`); return rows.join(''); })()}
       ${FRAMED ? '' : `<div id="readyBox">${readyHTML(r)}</div>`}
       ${FRAMED ? '' : `<div id="wxBox">${wxHTML(r)}</div>`}
       ${SRV && !r.temp && r.cat !== 'trail' && r.cat !== 'road' && r.cat !== 'scenic' ? '<button class="btn2" data-act="crewwith">טיול עם חברים במסלול הזה</button>' : ''}
-      ${repsOnRoute(r)}${rtPtsHTML(r)}${usrOnRoute(r)}
+      ${stopsHTML(r)}${repsOnRoute(r)}${rtPtsHTML(r)}${usrOnRoute(r)}
       ${notesOfRoute(r)}${routeNotes(r)}
       <div id="herBox">${herAlongHTML(r)}</div>
       <p class="note">${FRAMED ? 'ניווט לפי המיקום האמיתי שלכם עובד בכתובת של מסעי עצמה. כאן אפשר לראות איך זה נראה. ' : 'בזמן הניווט המסך נשאר דולק, והחץ מראה את הפנייה הבאה. אם יורדים מהמסלול, מסעי אומרת ומראה לאן לחזור. '}${r.cat ? 'הקו נלקח מהמפה הפתוחה כמו שהוא, וייתכנו בו קטעים חסרים או שגויים. ' + (r.fill ? fmtKm(r.fill / 1000) + ' ק"מ מתוכו הושלמו לפי רשת הדרכים שבמפה. ' : '') : ''}${r.cat === 'trail' ? 'השביל לא נבדק, וההליכה באחריות ההולך.' : 'המסלול לא נבדק, והנסיעה באחריות הנהג.'}</p>
@@ -2072,10 +2076,11 @@
   let voiceEl = null;
   const ptMarks = new Map();
   function drawPts() {
-    for (const [id, m] of ptMarks) { const x = state.pts.find(q => q.id === id); if (!x) { m.remove(); ptMarks.delete(id); } else m.getElement().classList.toggle('rt', !!x.rid); }
+    for (const [id, m] of ptMarks) { const x = state.pts.find(q => q.id === id); if (!x || m.getElement()._st !== x.st) { m.remove(); ptMarks.delete(id); } else m.getElement().classList.toggle('rt', !!x.rid); }
     for (const x of state.pts) if (!ptMarks.has(x.id)) {
-      const d = document.createElement('button'); d.className = 'mypin' + (x.rid ? ' rt' : ''); d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 22s7-6.700 7-12a7 7 0 0 0-14 0c0 5.300 7 12 7 12z"/><circle cx="12" cy="10" r="2.600"/></svg>';
+      const d = document.createElement('button'); d.className = 'mypin' + (x.rid ? ' rt' : '') + (STOP[x.st] ? ' stp' : ''); d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 22s7-6.700 7-12a7 7 0 0 0-14 0c0 5.300 7 12 7 12z"/><circle cx="12" cy="10" r="2.600"/></svg>';
       d.addEventListener('click', ev => { ev.stopPropagation(); if (!state.nav && !state.plan) openPt(x.id); });
+      if (STOP[x.st]) { d.textContent = STOP[x.st][0]; } d._st = x.st;
       ptMarks.set(x.id, mark(d, x.p, 'נקודה שלי: ' + (x.name || ''), { anchor: 'bottom' }));
       d.removeAttribute('role');                          // it is a real button, so it keeps a button's role and only takes the label
     }
@@ -2099,7 +2104,7 @@
     toast(kept ? `${x.name} נשמרה ${n ? 'במסלול' : 'בהקלטה'}. שם, הערה ותמונה מוסיפים בעצירה.` : 'במכשיר אין מקום לשמור את הנקודה.', 5200);
   }
   function rtPtsHTML(r) {
-    const ps = ptsOf(r);
+    const ps = ptsOf(r).filter(q => !STOP[q.x.st]);
     return `<h3>נקודות במסלול${ps.length ? ` <small>${plural(ps.length, 'נקודה אחת', 'נקודות')}</small>` : ''}</h3>
       ${ps.length ? `<ul class="list">${ps.map(({ x, s, d }) => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה במסלול')}</b><small>ק"מ ${fmtKm(s / 1000)} במסלול${d > 150 ? ' · ' + fmtD(d / 1000) + ' מהקו' : ''}${x.note ? ' · ' + esc(x.note.slice(0, 50)) : ''}${x.media && x.media.length ? ' · ' + plural(x.media.length, 'קובץ אחד', 'קבצים') : ''}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`
         : '<p class="note">עוד אין נקודות במסלול הזה. מסמנים חניה, תצפית, מעבר קשה או כל מקום אחר: בוחרים מקום על המפה, או שומרים בלחיצה אחת בזמן הנסיעה.</p>'}
@@ -2109,7 +2114,7 @@
     if (state.pick && state.pick.rep) { const x = repFind(state.pick.rep); if (!x) { state.pick = null; return home(); } cur = pickBar; view.innerHTML = `<div class="pickbar"><div><b>נוגעים במפה, במקום הנכון</b><small>הדיווח: ${REP[x.kind][2]}</small></div><button class="btn2" data-act="pickx">ביטול</button></div>`; return snap('peek'); }
     const r = state.pick && state.routes.find(q => q.id === state.pick.rid); if (!r) { state.pick = null; return home(); }
     cur = pickBar;
-    view.innerHTML = `<div class="pickbar"><div><b>נוגעים במפה, במקום של הנקודה</b><small>תישמר במסלול: ${esc(r.name)}</small></div><button class="btn2" data-act="pickx">ביטול</button></div>
+    view.innerHTML = `<div class="pickbar"><div><b>נוגעים במפה, במקום של ${state.pick.st ? STOP[state.pick.st][1] : 'הנקודה'}</b><small>תישמר במסלול: ${esc(r.name)}</small></div><button class="btn2" data-act="pickx">ביטול</button></div>
       <p class="sub" style="margin:8px 0 0">אפשר להזיז ולהגדיל את המפה לפני הנגיעה.</p>`;
     snap('peek');
   }
@@ -2130,6 +2135,7 @@
   }
   function ptFormHTML(pl, x) {
     return `<div class="ptform"><label class="lbl" for="ptName">שם הנקודה</label><input class="field" id="ptName" maxlength="60" value="${esc(x ? x.name : pl.name || '')}" placeholder="למשל: חניה טובה ללילה">
+      ${(x ? x.rid : pl.rid) ? (st => `<span class="lbl">סוג העצירה</span><div class="opts">${Object.entries(STOP).map(([k, v]) => `<button class="opt${st === k ? ' on' : ''}" type="button" data-st="${k}" aria-pressed="${st === k}">${v[0]} ${v[1]}</button>`).join('')}</div><label class="lbl minrow" for="ptMin"${st && st !== 'sleep' ? '' : ' hidden'}>כמה דקות <input class="field" id="ptMin" type="number" inputmode="numeric" min="0" max="600" value="${st ? (x && Number.isFinite(x.min) ? x.min : STOP[st][2]) : 15}"></label>`)(STOP[x ? x.st : pl.st] ? (x ? x.st : pl.st) : '') : ''}
       <label class="lbl" for="ptNote">הערה (לא חובה)</label><textarea class="field" id="ptNote" rows="2" maxlength="400" placeholder="מה יש כאן, ומה חשוב לדעת">${esc(x ? x.note || '' : '')}</textarea>
       <div class="two"><button class="cta" data-act="ptsave">שמירה</button><button class="btn2" data-act="ptcancel">ביטול</button></div></div>`;
   }
@@ -2237,7 +2243,7 @@
     try {
       const files = [], keep = [], c = CAN_MEDIA && (x.media || []).length ? await caches.open(MEDIA) : null;
       for (const m of c ? x.media : []) { if (m.n) continue; const r = await c.match(m.k), b = r && await r.blob(), ct = b && String(b.type || m.t || '').split(';')[0]; if (!b || !PUB_T.test(ct)) continue; files.push({ ct, size: b.size }); keep.push([m, b.type === ct ? b : new Blob([b], { type: ct })]); }
-      const j = await srvCall('/pt', Object.assign({ name: x.name || 'נקודה', note: x.note || '', by: P.by || '', p: [+(+x.p[0]).toFixed(5), +(+x.p[1]).toFixed(5)], files }, P.trip ? { trip: P.trip } : {}, P.id ? { id: P.id, tok: P.tok } : {}, (P.rm || []).length ? { rm: P.rm } : {}));
+      const j = await srvCall('/pt', Object.assign({ name: ((STOP[x.st] ? STOP[x.st][0] + ' ' : '') + (x.name || 'נקודה')).slice(0, 60), note: ((STOP[x.st] && x.st !== 'sleep' && x.min ? x.min + ' דקות. ' : '') + (x.note || '')).slice(0, 400), by: P.by || '', p: [+(+x.p[0]).toFixed(5), +(+x.p[1]).toFixed(5)], files }, P.trip ? { trip: P.trip } : {}, P.id ? { id: P.id, tok: P.tok } : {}, (P.rm || []).length ? { rm: P.rm } : {}));
       P.id = j.id; P.tok = j.tok; P.rm = []; savePts(); let all = true;
       for (let i = 0; i < keep.length; i++) { const up = j.up[i], fd = new FormData(); for (const k of Object.keys(up.fields)) fd.append(k, up.fields[k]); fd.append('file', keep[i][1]);
         try { const r = await fetch(up.url, { method: 'POST', body: fd, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw 0; keep[i][0].n = up.n; savePts(); } catch (e) { all = false; P.rm.push(up.n); } }
@@ -2531,7 +2537,7 @@
     view.innerHTML = `<div class="navbar"><div><div class="num" id="planKm">${planKm().toFixed(1)}</div><small>ק"מ · ${plural(n, 'נקודה אחת', 'נקודות')}</small></div>
       <button class="rep" data-act="planundo" aria-label="ביטול הנקודה האחרונה"${n ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -3)"/></svg></button>
       <button class="stop go" data-act="plandone"${n > 1 ? '' : ' disabled'}>שמירה</button><button class="stop" data-act="planexit">יציאה</button></div>
-      <p class="sub" style="margin-top:8px" id="planHint" aria-live="polite">${hint}</p>
+      <div class="planrow"><p class="sub" id="planHint" aria-live="polite">${!n && !pl.busy ? 'נוגעים במפה בנקודת ההתחלה, או:' : hint}</p>${n ? '' : '<button class="mini" data-act="edpick">ממסלולים קיימים</button>'}</div>
       ${SNAP_OK ? `<button class="sw plsnap" data-act="plansnap" role="switch" aria-checked="${!!pl.snapOn}"><span><b>הצמדה לדרכים שבמפה</b></span><i></i></button>` : ''}`;
     snap('peek');
   }
@@ -2573,7 +2579,7 @@
   function planUndo() { const pl = state.plan; if (!pl || !pl.pts.length || pl.wait) return; pl.pts.pop(); pl.snaps.pop(); if (pl.legs.length > pl.pts.length - 1) pl.legs.pop(); const m = planMarks.pop(); if (m) m.remove(); refreshData(); planBar(); }
   function planSnap() { const pl = state.plan; if (!pl) return; pl.snapOn = !pl.snapOn; LS.set('masei.snap', pl.snapOn ? 1 : 0); planBar();
     if (SNAP_OK && pl.snapOn) { const c = pl.pts.length ? pl.pts[pl.pts.length - 1] : map.getCenter().toArray(); ROUTER.need(c[1], c[1], 0.02).forEach(i => { graphBand(i); }); } }
-  function planEnd() { planMarks.forEach(m => m.remove()); planMarks = []; state.plan = null; document.body.classList.remove('planning'); refreshData(); }
+  function planEnd() { if (edOf()) { pins.forEach(p => p.remove()); pins = []; } planMarks.forEach(m => m.remove()); planMarks = []; state.plan = null; document.body.classList.remove('planning'); refreshData(); }
   function planDone() {
     const pl = state.plan; if (!pl || pl.pts.length < 2 || pl.wait) return; cur = planDone;
     const st = planStraight(), road = pl.legs.some(l => l.road);
@@ -2615,13 +2621,124 @@
     toast(kept ? 'המסלול נשמר במכשיר.' : 'המסלול נוסף, אבל במכשיר אין מקום לשמור אותו.', 4200);
   }
 
+  // ---------- the route editor: join existing routes, go another way for a stretch, cut an end, turn around. The source is never touched: what is saved is a copy ----------
+  const edOf = () => (state.plan && state.plan.ed) || null;
+  const edRt = parts => catRoute({ id: 'ed', t: 'road', name: 'ed', km: 0, pts: parts, c: parts[0][0] });
+  const lenOf = ps => ps.reduce((a, p) => a + p.reduce((b, q, i) => i ? b + hav(p[i - 1], q) : 0, 0), 0);
+  function edSet(parts, note) {                      // a new state of the line; the one before it is kept for "undo"
+    const E = edOf(); if (!E) return; if (E.parts) E.hist.push({ parts: E.parts, segs: E.segs.slice(), last: E.last }); if (E.hist.length > 40) E.hist.shift();
+    E.parts = parts.filter(p => p.length > 1); E.r = E.parts.length ? edRt(E.parts) : null; edLegs(); E.mode = null; edMarks([]); refreshData(); edEnds(); if (note) toast(note, 3200); edView();
+  }
+  function edLegs() { const E = edOf(), L = []; (E.parts || []).forEach((p, i) => { if (i) { const a = E.parts[i - 1]; L.push({ pts: [a[a.length - 1], p[0]], m: hav(a[a.length - 1], p[0]), road: false }); } L.push({ pts: p, m: lenOf([p]), road: true }); }); state.plan.legs = L; }
+  function edMarks(ps) { planMarks.forEach(m => m.remove()); planMarks = ps.map((p, i) => { const d = document.createElement('div'); d.className = 'pdot plan'; return mark(d, p, 'נקודה ' + (i + 1) + ' בשינוי'); }); }
+  function edEnds() { const E = edOf(); pins.forEach(p => p.remove()); pins = []; if (!E || !E.r) return; const f = E.r.flat; [[f[0], 'pin', 'התחלה'], [f[f.length - 1], 'pin end', 'סוף']].forEach(([p, c, t]) => { const d = document.createElement('div'), b = document.createElement('b'); d.className = c; b.textContent = t; d.append(b); pins.push(mark(d, p, t)); }); }
+  const partsOf = r => { const ps = r.parts.filter(p => p.length > 1).map(p => p.map(q => [q[0], q[1]])); return lenOf(ps) > 0.6 * r.cum[r.cum.length - 1] ? ps : [r.flat.map(q => [q[0], q[1]])]; };      // a file with a point here and there is still one line
+  function edStart(r) {
+    if (state.nav || state.rec) return toast('קודם מסיימים את הנסיעה או את ההקלטה.');
+    const parts = r ? partsOf(r) : null; setSel(null); setSpot(null);
+    state.plan = { pts: [], snaps: [], legs: [], snapOn: true, busy: 0, said: {}, ed: { hist: [], segs: r ? [r.name] : [], src: r ? [r.id] : [], name: r ? r.name : '', parts: null, r: null, mode: null, taps: [], last: null } }; document.body.classList.add('planning');
+    if (parts && parts.length) { edSet(parts); map.fitBounds(edOf().r.bbox, { padding: pad(), duration: 700, maxZoom: 14 }); } else edPick();
+  }
+  const ED_HINT = { alt0: 'נוגעים במסלול, במקום שבו הדרך החדשה מתחילה.', alt1: 'נוגעים בדרך החדשה, נקודה אחרי נקודה. מסיימים בנגיעה במסלול, במקום שבו חוזרים אליו.', cut0: 'נוגעים במסלול, במקום שבו הוא צריך להתחיל.', cut1: 'נוגעים במסלול, במקום שבו הוא צריך להסתיים.', far: 'נוגעים במקום הבא. הקו ממשיך מסוף המסלול לאורך הדרכים.' };
+  function edView() {
+    const E = edOf(); if (!E) return; cur = edView; const km = lenOf(E.parts || []) / 1000, gaps = (E.parts || []).length - 1;
+    if (E.mode) { view.innerHTML = `<div class="pickbar"><div><b>${ED_HINT[E.mode === 'alt' ? (E.taps.length ? 'alt1' : 'alt0') : E.mode]}</b><small>${E.busy ? 'מחשב…' : fmtKm(km) + ' ק"מ'}</small></div><button class="btn2" data-act="edcancel">${E.mode === 'far' ? 'סיום' : 'ביטול'}</button></div>`; return snap('peek'); }
+    view.innerHTML = `<div class="navbar"><div><div class="num" id="edKm">${fmtKm(km)}</div><small>ק"מ${E.segs.length > 1 ? ' · ' + E.segs.length + ' מקטעים' : ''}</small></div><button class="rep" data-act="edundo" aria-label="ביטול השינוי האחרון"${E.hist.length ? '' : ' disabled'}><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12h-2" transform="translate(0 -3)"/></svg></button><button class="stop go" data-act="edsave"${km > 0.05 ? '' : ' disabled'}>שמירה</button><button class="stop" data-act="planexit">יציאה</button></div>
+      ${gaps > 0 ? `<p class="note warnbox">${plural(gaps, 'במקום אחד אין', 'מקומות שאין בהם')} דרך רצופה במפה. הקו המקווקו שם ישר, ולא דרך.</p>` : ''}
+      <div class="tiles edt"><button class="tile" data-act="edadd">${I.plan}חיבור מסלול</button><button class="tile" data-act="edfar">${I.pin}המשך מהסוף</button><button class="tile" data-act="edalt"><svg viewBox="0 0 24 24"><path d="M4 18h4c4 0 1-9 5-9h0c4 0 1 9 5 9h2M4 18h16" stroke-dasharray="0"/></svg>שינוי קטע</button>
+      <button class="tile" data-act="edcut0"><svg viewBox="0 0 24 24"><path d="M12 4v16M12 12h8M4 12h1M8 12h1"/></svg>חיתוך ההתחלה</button><button class="tile" data-act="edcut1"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h8M15 12h1M19 12h1"/></svg>חיתוך הסוף</button><button class="tile" data-act="edrev"><svg viewBox="0 0 24 24"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>היפוך כיוון</button></div>
+      ${E.last ? `<button class="btn2" data-act="edflip" style="margin-top:8px">היפוך המקטע שחובר עכשיו: ${esc(E.last.name.slice(0, 30))}</button>` : ''}
+      ${E.segs.length > 1 ? `<p class="sub" style="margin-top:8px">${E.segs.map(esc).join(' ← ')}</p>` : ''}<p class="note">המקור לא משתנה. השמירה יוצרת מסלול חדש אצלכם.</p>`; snap('half');
+  }
+  // the list to join from: my routes, the nonprofit's, and every road of the map that has a name
+  function edPick() {
+    const E = edOf(); if (!E) return; cur = edPick; E.mode = null; const has = !!(E.parts && E.parts.length);
+    view.innerHTML = `<button class="back" data-act="${has ? 'edback' : 'planexit'}">› ${has ? 'חזרה לעריכה' : 'ביטול'}</button><h2>${has ? 'איזה מסלול לחבר?' : 'ממה מתחילים?'}</h2><p class="sub">${has ? 'הוא מתחבר לקצה הקרוב יותר. הדרך ביניהם מושלמת לפי הדרכים שבמפה.' : 'בוחרים מסלול ראשון, ואחר כך מחברים אליו עוד.'}</p>
+      <input class="field" id="edQ" type="search" autocomplete="off" placeholder="שם של מסלול או דרך, למשל: ציר המצלעות" value="${esc(E.q || '')}" aria-label="חיפוש מסלול"><ul class="list" id="edList"></ul>`; snap(wide() ? 'half' : 'full'); view.scrollTop = 0; edList(); Promise.all([ensureCat(), ensureIdx()]).then(() => { if (cur === edPick) edList(); });
+  }
+  function edList() {
+    const E = edOf(), ul = $('#edList'); if (!E || !ul) return; const q = nrm(($('#edQ') || {}).value || ''); E.q = ($('#edQ') || {}).value || '';
+    const at = E.r ? E.r.flat[E.r.flat.length - 1] : map.getCenter().toArray(), near = p => Math.min(hav(at, p), E.r ? hav(E.r.flat[0], p) : Infinity), out = [];
+    for (const r of state.routes) if (!r.cat && !r.temp && (!q || nrm(r.name).includes(q))) out.push({ k: 'r:' + r.id, n: r.name, km: r.km, d: Math.min(near(r.flat[0]), near(r.flat[r.flat.length - 1])), w: r.mine ? 'שלי' : 'של העמותה', o: q ? 0 : r.mine ? -2e5 : 0 });
+    for (const x of LN || []) if (x.t !== 'trail' && x.t !== 'bike' && x.c && (q ? x.n.includes(q) : x.km >= 1 && near(x.c) < 40000)) out.push({ k: 'l:' + x.id, n: x.name, km: x.km, d: Math.max(0, near(x.c) - x.km * 400), w: 'דרך מהמפה', o: 0 });
+    out.sort((a, b) => (a.d + a.o) - (b.d + b.o));
+    ul.innerHTML = out.slice(0, 30).map(x => `<li><button class="row" data-edk="${esc(x.k)}">${kindIcon('route')}<span><b>${esc(x.n)}</b><small>${fmtKm(x.km)} ק"מ · ${x.w} · ${E.r ? fmtD(x.d / 1000) + ' מהמסלול' : fmtD(x.d / 1000) + ' ממרכז המפה'}</small></span><span class="chev">+</span></button></li>`).join('') || '<li><p class="note">לא נמצא מסלול כזה.</p></li>';
+  }
+  async function edWay(a, b) {                       // between two places along the roads; null when the map has no way there
+    if (hav(a, b) < 30) return [a, b]; if (!SNAP_OK) return null; const miss = ROUTER.need(Math.min(a[1], b[1]), Math.max(a[1], b[1])).filter(i => !ROUTER.has(i));
+    if (miss.length) { toast('טוען את רשת הדרכים…', 6000); const got = await Promise.all(miss.map(graphBand)); if (got.some(x => !x)) { toast('רשת הדרכים של האזור לא ירדה: אין קליטה.', 4200); return null; } }
+    const sa = ROUTER.snap(a, 400), sb = ROUTER.snap(b, 400), w = sa && sb ? ROUTER.route(sa, sb, { maxPops: 3e6 }) : null; return w ? [a].concat(w.pts, [b]) : null;
+  }
+  const glue = (A, B) => { const a = A.map(p => p.slice()), b = B.map(p => p.slice()); if (a.length && b.length && hav(a[a.length - 1][a[a.length - 1].length - 1], b[0][0]) < 30) { a[a.length - 1] = a[a.length - 1].concat(b.shift()); } return a.concat(b); };
+  async function edJoin(key) {
+    const E = edOf(); if (!E || E.busy) return; let name, parts, id = null;
+    if (key[0] === 'r') { const r = state.routes.find(x => x.id === key.slice(2)); if (!r) return; name = r.name; parts = partsOf(r); id = r.id; } else { const l = (LN || []).find(x => x.id === key.slice(2)); if (!l) return; const it = l.p ? l : (CAT || []).find(x => x.id === l.id); if (!it) return; name = l.name; parts = it.p.map(decPart); }
+    parts = parts.filter(p => p.length > 1).map(p => p.map(q => [q[0], q[1]])); if (!parts.length) return; if (id && !E.src.includes(id)) E.src.push(id);
+    if (!E.parts || !E.parts.length) { E.segs = [name]; E.name = name; edSet(parts); E.hist = []; map.fitBounds(E.r.bbox, { padding: pad(), duration: 700, maxZoom: 14 }); return edView(); }
+    const f = E.r.flat, end = f[f.length - 1], l = parts[parts.length - 1], a = parts[0][0], z = l[l.length - 1], D = [hav(end, a), hav(end, z), hav(f[0], z), hav(f[0], a)], k = Math.min(D[2], D[3]) < 0.7 * Math.min(D[0], D[1]) ? (D[2] <= D[3] ? 2 : 3) : (D[0] <= D[1] ? 0 : 1);      // to the end of the line, or to its beginning when that is clearly nearer
+    await edConnect(name, parts, k === 1 || k === 3, E.parts, false, k > 1);
+  }
+  const turned = ps => ps.slice().reverse().map(p => p.slice().reverse());
+  async function edConnect(name, parts, rev, base, again, front) {
+    const E = edOf(); if (!E || E.busy) return; E.busy = 1; const use = rev ? turned(parts) : parts, A = front ? use : base, B = front ? base : use, z = A[A.length - 1], way = await edWay(z[z.length - 1], B[0][0]).catch(() => null); E.busy = 0; if (edOf() !== E) return;
+    const line = way ? glue(glue(A, [way]), B) : A.concat(B); if (again) { const h = E.hist.pop(); E.parts = h.parts; E.segs = h.segs.slice(); }
+    const segs = front ? [name].concat(E.segs) : E.segs.concat([name]); edSet(line, way ? `חובר ${front ? 'לתחילת המסלול' : 'לסוף המסלול'}: ${name}.` : 'חובר, אבל בין המסלולים אין דרך במפה. הקטע הזה מסומן בקו מקווקו.'); E.segs = segs; E.last = { name, parts, rev, base, front }; map.fitBounds(E.r.bbox, { padding: pad(), duration: 700, maxZoom: 14 }); edView();
+  }
+  function edSlice(r, s0, s1) {                      // the line between two distances along it, with its holes
+    const a = pointAt(r, s0), b = pointAt(r, s1), out = [[a.p]]; for (let i = a.i + 1; i <= b.i; i++) { if (r.gapSeg[i - 1]) out.push([]); out[out.length - 1].push(r.flat[i]); } if (r.gapSeg[b.i]) out.push([]); out[out.length - 1].push(b.p); return out.filter(p => p.length > 1);
+  }
+  async function edTap(ll) {
+    const E = edOf(); if (!E || !E.mode || !E.r || E.busy || cur !== edView) return; const p = [+ll.lng.toFixed(6), +ll.lat.toFixed(6)], mpp = 40075016.686 * Math.cos(rad(p[1])) / (512 * Math.pow(2, map.getZoom())), reach = Math.max(30, 26 * mpp), pr = project(E.r, p, null), total = E.r.cum[E.r.cum.length - 1];
+    if (E.mode === 'far') { E.busy = 1; edView(); const f = E.r.flat, sn = SNAP_OK && ROUTER.need(p[1], p[1], 0).every(i => ROUTER.has(i)) ? ROUTER.snap(p, Math.max(40, 32 * mpp)) : null, to = sn ? sn.p : p, w = await edWay(f[f.length - 1], to).catch(() => null); E.busy = 0; if (edOf() !== E) return; if (w) { edSet(glue(E.parts, [w])); E.last = null; E.mode = 'far'; } else toast('אין לשם דרך במפה. בוחרים נקודה על דרך.', 3600); return edView(); }
+    if (E.mode !== 'alt') { if (pr.d > reach) return toast('נוגעים על קו המסלול עצמו.', 2600); const cut0 = E.mode === 'cut0', left = cut0 ? total - pr.s : pr.s; if (left < 50) return toast('לא יישאר מסלול. נוגעים במקום אחר.', 3000); E.last = null; edSet(cut0 ? edSlice(E.r, pr.s, total) : edSlice(E.r, 0, pr.s), 'נחתך. נשארו ' + fmtKm(left / 1000) + ' ק"מ.'); E.last = null; return edView(); }
+    if (!E.taps.length) { if (pr.d > reach) return toast('מתחילים בנגיעה על קו המסלול.', 2600); E.taps.push({ p: pr.q, s: pr.s }); edMarks(E.taps.map(t => t.p)); return edView(); }
+    const back = pr.d < reach && Math.abs(pr.s - E.taps[0].s) > 40 && (E.taps.length > 1 || Math.abs(pr.s - E.taps[0].s) > 40); E.taps.push(back ? { p: pr.q, s: pr.s } : { p }); edMarks(E.taps.map(t => t.p)); if (!back) return edView();
+    E.busy = 1; edView(); let T = E.taps.slice(); if (T[T.length - 1].s < T[0].s) T = T.reverse(); let mid = [], ok = true;
+    for (let i = 1; i < T.length; i++) { const w = await edWay(T[i - 1].p, T[i].p).catch(() => null); if (!w) { ok = false; break; } mid = mid.length ? glue(mid, [w]) : [w]; }
+    E.busy = 0; if (edOf() !== E) return; E.taps = []; if (!ok) { E.mode = null; edMarks([]); edView(); return toast('אין במפה דרך רצופה דרך הנקודות האלה. המסלול לא השתנה.', 4600); }
+    const a = T[0].s, b = T[T.length - 1].s, was = b - a, now = lenOf(mid); E.last = null; edSet(glue(glue(a > 1 ? edSlice(E.r, 0, a) : [], mid), b < total - 1 ? edSlice(E.r, b, total) : []), `הקטע הוחלף: ${fmtKm(now / 1000)} ק"מ במקום ${fmtKm(was / 1000)}.`); E.last = null; edView();
+  }
+  function edUndo() { const E = edOf(), h = E && E.hist.pop(); if (!h) return; E.parts = h.parts; E.segs = h.segs.slice(); E.last = h.last || null; E.r = edRt(E.parts); edLegs(); refreshData(); edEnds(); edView(); }
+  function edMode(m) { const E = edOf(); if (!E) return; E.mode = m; E.taps = []; edView(); if (map.getZoom() < 11) toast('מתקרבים במפה כדי לדייק.', 2600); }
+  function edSaveView() {
+    const E = edOf(); if (!E || !E.r) return; cur = edSaveView; const n = E.segs.length > 1 ? E.segs.join(' + ') : E.name + ' (עותק)';
+    view.innerHTML = `<h2>שמירת המסלול</h2><p class="sub">${fmtKm(lenOf(E.parts) / 1000)} ק"מ</p><label class="lbl" for="edName">שם המסלול</label><input class="field" id="edName" maxlength="60" value="${esc(n.slice(0, 60))}"><div class="two"><button class="cta" data-act="eddone">שמירה</button><button class="btn2" data-act="edback">חזרה לעריכה</button></div><p class="note">נשמר במכשיר הזה כמסלול חדש, עם העצירות שהיו במסלולים שממנו נבנה. המפה אינה אישור שדרך פתוחה, מותרת או עבירה.</p>`; snap('half');
+  }
+  function edDone() {
+    const E = edOf(); if (!E || !E.r) return; const name = (($('#edName') || {}).value || '').trim().slice(0, 60) || 'המסלול שלי', dense = [];
+    for (const part of E.parts) for (let i = 0; i < part.length; i++) { const a = part[i], b = part[i + 1]; dense.push([a[0], a[1], null]); if (!b) continue; const n = Math.floor(hav(a, b) / 60); for (let k = 1; k <= n; k++) dense.push([a[0] + (b[0] - a[0]) * k / (n + 1), a[1] + (b[1] - a[1]) * k / (n + 1), null]); }
+    const r = makeRoute('ed' + Date.now().toString(36), name, dense); r.planned = true; r.mineKind = 'plan'; r.planKind = E.parts.length > 1 ? 3 : 2; r.straightKm = 0;
+    const src = E.src.slice(); planEnd(); const kept = addMine(r, dense, false); let k = 0;
+    for (const x of state.pts.filter(x => src.includes(x.rid))) { if (distToRoute(r, x.p) > 400) continue; state.pts.unshift({ id: 'p' + Date.now().toString(36) + (k++), name: x.name, note: x.note, st: x.st, min: x.min, p: x.p.slice(), t: Date.now(), media: [], rid: r.id }); } if (k) savePts();
+    openRoute(r.id); toast(kept ? 'נשמר במסלולים שלי.' + (k ? ` ${plural(k, 'עצירה אחת עברה', 'עצירות עברו')} איתו.` : '') : 'במכשיר אין מקום לשמור אותו.', 4600);
+  }
+
+  // ---------- stops: coffee, food and the rest, each with its length; and the timetable of the day that they make ----------
+  const STOP = { __proto__: null, coffee: ['☕', 'עצירת קפה', 20], food: ['🍖', 'אוכל', 60], fuel: ['⛽', 'תדלוק', 15], view: ['🌄', 'תצפית', 15], pray: ['🕍', 'תפילה', 20], meet: ['🚙', 'מפגש והתארגנות', 15], sleep: ['⛺', 'לינת שטח', 0], other: ['📍', 'עצירה', 15] };
+  const stopsOf = r => ptsOf(r).filter(q => STOP[q.x.st]).sort((a, b) => a.s - b.s);
+  const depAll = () => LS.obj('masei.dep'), depOf = r => { const v = depAll()[r.id]; return typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : '08:00'; };
+  function stopPlan(r) {                             // [{ x, s, day, at, out }], and the end. After a night the next day begins at the same hour
+    const total = r.cum[r.cum.length - 1], [h, m] = depOf(r).split(':').map(Number), dep = h * 60 + m, sec = r.eta ? r.eta / total : r.movH ? r.movH * 3600 / total : 3.6 / 15; let t = dep, day = 1, s = 0; const out = [];
+    for (const q of stopsOf(r)) { t += (q.s - s) * sec / 60; s = q.s; const min = Number.isFinite(q.x.min) ? q.x.min : STOP[q.x.st][2], row = { x: q.x, s, day, at: t }; if (q.x.st === 'sleep') { day++; t = dep; } else t += min; row.out = t; out.push(row); }
+    t += (total - s) * sec / 60; return { rows: out, end: t, day, dep };
+  }
+  const clk = m => { const v = Math.round(m) % 1440; return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };
+  function stopsHTML(r) {
+    if (r.cat || r.temp) return ''; const P = stopPlan(r), dark = GEO.sunTimes(new Date(), r.flat[0][1], r.flat[0][0]).set, dm = ilParts(dark), setM = (dm.h || 0) * 60 + +HM(dark).slice(3);
+    return `<h3>עצירות ולוח זמנים</h3><label class="deprow" for="depIn"><span>יוצאים בשעה</span><input id="depIn" class="field" type="time" value="${depOf(r)}"></label>
+      ${P.rows.length ? `<ol class="stops">${P.rows.map((q, i) => `${q.day > (i ? P.rows[i - 1].day : 1) ? `<li class="dayrow">יום ${q.day}, יציאה ב-${clk(P.dep)}</li>` : ''}<li><button class="row" data-pt="${esc(q.x.id)}"><i class="sti">${STOP[q.x.st][0]}</i><span><b>${esc(q.x.name || STOP[q.x.st][1])}</b><small>ק"מ ${fmtKm(q.s / 1000)}${q.x.st === 'sleep' ? '' : ` · ${Number.isFinite(q.x.min) ? q.x.min : STOP[q.x.st][2]} דק'`}${q.x.note ? ' · ' + esc(q.x.note.slice(0, 40)) : ''}</small></span><b class="sth">${clk(q.at)}</b></button></li>`).join('')}</ol>` : '<p class="sub">עוד אין עצירות. בוחרים סוג, ונוגעים במפה במקום.</p>'}
+      <p class="sub">סיום משוער: <b>${clk(P.end)}</b>${P.day > 1 ? `, ביום ${P.day}` : ''}. ${r.movH ? 'לפי הזמן שהוקלט במסלול' : r.eta ? 'לפי סוגי הדרכים' : 'לפי 15 קמ"ש'}, ועם העצירות.${P.end >= setM - 15 ? ` <b>השקיעה היום ב-${HM(dark)}.</b>` : ''}</p>
+      <div class="opts stadd">${Object.entries(STOP).map(([k, v]) => `<button class="opt" data-stadd="${k}">${v[0]} ${v[1]}</button>`).join('')}</div>${P.rows.length && !FRAMED ? '<button class="btn2" data-act="stsend" style="margin-top:8px">שליחת לוח הזמנים בוואטסאפ</button>' : ''}`;
+  }
+  function stopsText(r) { const P = stopPlan(r); let day = 1; return `🚙 ${r.name}\n${fmtKm(r.km)} ק"מ · יוצאים ב-${clk(P.dep)}\n\n` + P.rows.map(q => { const d = q.day > day ? `\nיום ${q.day}, יציאה ב-${clk(P.dep)}\n` : ''; day = q.day; return d + `${clk(q.at)} ${STOP[q.x.st][0]} ${q.x.name || STOP[q.x.st][1]}${q.x.note ? ': ' + q.x.note : ''}`; }).join('\n') + (P.day > day ? `\nיום ${P.day}, יציאה ב-${clk(P.dep)}` : '') + `\n${clk(P.end)} 🏁 סיום משוער\n\n⚠️ ההשתתפות באחריות המשתתף בלבד. העמותה ומובילי הטיול אינם אחראים לכל נזק שייגרם.`; }
+
   // ---------- a tap on the map, and a long press ----------
   let lpT = null, lpAt = 0, lpXY = null;
   map.on('click', e => {
     if (document.body.classList.contains('rest')) return;
-    if (state.plan) { if (cur === planBar) planAdd(e.lngLat); return; }
+    if (state.plan) { if (state.plan.ed) edTap(e.lngLat); else if (cur === planBar) planAdd(e.lngLat); return; }
     if (state.pick && state.pick.rep) { const k = repSet(state.pick.rep, { p: [+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)] }); state.pick = null; toast('הדיווח הוזז.', 2000); return void (k && repOpen(k, true)); }
-    if (state.pick && !state.nav) { const rid = state.pick.rid; state.pick = null; return openPlace({ name: '', kind: 'point', p: [+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)], form: true, stay: true, from: 'route', rid }); }
+    if (state.pick && !state.nav) { const rid = state.pick.rid, st = state.pick.st; state.pick = null; return openPlace({ name: '', kind: 'point', p: [+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)], form: true, stay: true, from: 'route', rid, st }); }
     if (Date.now() - lpAt < 900) return;
     const box = r => [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
     { const q = feats(box(20), /^reports$/)[0]; if (q && repFind(q.properties.rid)) return repOpen(q.properties.rid); }      // a report comes before everything else, in a drive too
@@ -3002,7 +3119,7 @@
     const w = Math.min(0.7, done / 8000); return (base * (1 - w) + left / (done / (ms / 1000)) * w) / 60;
   }
   function etaDraw(n) {
-    const a = $('#navEta'), b = $('#navMin'); if (!a || !n.gps) return; if (n.off > 300) { a.textContent = '–'; b.textContent = 'הגעה'; return; } const m = etaMin(n);
+    const a = $('#navEta'), b = $('#navMin'); if (!a || !n.gps) return; if (n.off > 300) { a.textContent = '–'; b.textContent = 'הגעה'; return; } const m = etaMin(n) + stopsOf(n.r).filter(q => q.s > n.s + 30 && q.x.st !== 'sleep').reduce((a, q) => a + (Number.isFinite(q.x.min) ? q.x.min : STOP[q.x.st][2]), 0);
     a.textContent = HM(new Date(Date.now() + m * 60000)); b.textContent = 'הגעה, עוד ' + (m < 1.5 ? 'דקה' : m < 60 ? Math.round(m) + " דק'" : durHM(m / 60) + " שע'");
   }
   function stopNav(done) {
@@ -3275,7 +3392,7 @@
 
   { const b = document.getElementById('btnPin'); if (b) { b.innerHTML = I.pin; b.addEventListener('click', quickPt); } }
   const onAct = e => {
-    const t = e.target.closest('[data-act],[data-route],[data-rep],[data-repto],[data-repopen],[data-repdel],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-hnear],[data-tveh],[data-pack],[data-theme],[data-opt],[data-nusach],[data-pt],[data-me],[data-rt],[data-cat-id],[data-her],[data-pk],.check'); if (!t || t.disabled) return;
+    const t = e.target.closest('[data-act],[data-route],[data-rep],[data-edk],[data-stadd],[data-st],[data-repto],[data-repopen],[data-repdel],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-hnear],[data-tveh],[data-pack],[data-theme],[data-opt],[data-nusach],[data-pt],[data-me],[data-rt],[data-cat-id],[data-her],[data-pk],.check'); if (!t || t.disabled) return;
     if (REST.on && document.body.classList.contains('rest')) { const a = t.dataset.act; if (!(t.dataset.what || t.dataset.ppl || a === 'home' || a === 'rescue' || a === 'restlocate' || a === 'restback')) return; }   // on Shabbat only the emergency board answers
     if (t.dataset.catId) { state.rtScroll = view.scrollTop; return catOpen(t.dataset.catId); }
     if (t.dataset.rt) { state.rtTab = t.dataset.rt; state.rtScroll = 0; return routesView(); }
@@ -3304,6 +3421,9 @@
     if (t.dataset.tveh) return tripVeh(t.dataset.tveh);
     if (t.dataset.near) { const n = nearList[+t.dataset.near]; return openPlace({ name: n.name, kind: n.kind, p: n.p, x: n.x, from: state.place && state.place.from }); }
     if (t.dataset.rep) return repAdd(t.dataset.rep);
+    if (t.dataset.edk) return void edJoin(t.dataset.edk);
+    if (t.dataset.stadd) { const r = selR(); if (!r || !STOP[t.dataset.stadd]) return; if (state.nav || state.rec) return toast('עצירות מתכננים לפני הנסיעה.'); state.pick = { rid: r.id, st: t.dataset.stadd }; setSpot(null); return pickBar(); }
+    if (t.dataset.st) { [...document.querySelectorAll('#view [data-st]')].forEach(b => { const on = b === t && !b.classList.contains('on'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); const on = $('#view [data-st].on'), m = $('#ptMin'); if (m) { m.closest('.minrow').hidden = !on || on.dataset.st === 'sleep'; if (on) m.value = STOP[on.dataset.st][2]; } return; }
     if (t.dataset.repto) { const k = repSet(state.repk, { kind: t.dataset.repto }); toast('הסוג שונה.', 2000); if (state.nav || state.rec) { stripSet(null); return state.nav ? navBar() : recBar(); } return k && repOpen(k, true); }
     if (t.dataset.repopen) return repOpen(t.dataset.repopen);
     if (t.dataset.repdel) { repDel(t.dataset.repdel); return reportView(); }
@@ -3351,7 +3471,8 @@
         let x = pl.sid && state.pts.find(q => q.id === pl.sid);
         const fresh = !x;
         if (x) { x.name = name; x.note = note; } else { x = { id: 'p' + Date.now().toString(36), name, note, p: [+pl.p[0].toFixed(6), +pl.p[1].toFixed(6)], t: Date.now(), media: [] }; if (pl.rid && state.routes.find(q => q.id === pl.rid)) x.rid = pl.rid; state.pts.unshift(x); }
-        const kept = savePts(); pl.sid = x.id; pl.form = false; pl.name = name || pl.name; if (pl.kind === 'point' || pl.kind === 'grid') pl.kind = 'mine'; openPlace(pl, true);
+        if ($('#ptMin')) { const on = $('#view [data-st].on'), mn = Math.round(+$('#ptMin').value); if (on) { x.st = on.dataset.st; x.min = mn >= 0 && mn <= 600 ? mn : STOP[x.st][2]; if (!x.name) x.name = STOP[x.st][1]; } else { delete x.st; delete x.min; } }
+        const kept = savePts(); pl.sid = x.id; pl.form = false; if (fresh && x.st && x.rid && pl.from === 'route' && state.routes.find(q => q.id === x.rid)) { setSpot(null); drawPts(); openRoute(x.rid, true); toast(kept ? 'העצירה נוספה ללוח הזמנים.' : 'במכשיר אין מקום לשמור את הנקודה.'); break; } pl.name = name || pl.name; if (pl.kind === 'point' || pl.kind === 'grid') pl.kind = 'mine'; openPlace(pl, true);
         toast(!kept ? 'במכשיר אין מקום לשמור את הנקודה.' : fresh && x.rid ? 'נשמר כנקודה במסלול.' : 'נשמר בנקודות שלי.'); break; }
       case 'ptroute': { const pl = state.place, x = pl && pl.sid && state.pts.find(q => q.id === pl.sid); if (!x) break;
         if (x.rid) { delete x.rid; toast('הנקודה יצאה מהמסלול, ונשארה בנקודות שלי.'); } else if (state.sel && state.routes.find(q => q.id === state.sel)) { x.rid = state.sel; toast('הנקודה נוספה למסלול.'); }
@@ -3377,6 +3498,21 @@
       case 'howsend': sendText('מסעי: ניווט שטח 4X4', HOWTXT); break;
       case 'ptphoto': { const f = $('#ptFile'); if (f) f.click(); break; }
       case 'plan': planStart(); break;
+      case 'edpick': planEnd(); edStart(null); break;
+      case 'edit': { const r = selR(); if (r) edStart(r); break; }
+      case 'edadd': edPick(); break;
+      case 'edback': edView(); break;
+      case 'edfar': edMode('far'); break;
+      case 'edalt': edMode('alt'); break;
+      case 'edcut0': edMode('cut0'); break;
+      case 'edcut1': edMode('cut1'); break;
+      case 'edcancel': { const E = edOf(); if (E && !E.busy) { E.mode = null; E.taps = []; edMarks([]); edView(); } break; }
+      case 'edundo': edUndo(); break;
+      case 'edrev': { const E = edOf(); if (E && E.parts) { const g = E.segs.slice().reverse(); edSet(turned(E.parts), 'הכיוון הוחלף.'); E.segs = g; E.last = null; edView(); } break; }
+      case 'edflip': { const E = edOf(), l = E && E.last; if (l) edConnect(l.name, l.parts, !l.rev, l.base, true, l.front); break; }
+      case 'edsave': edSaveView(); break;
+      case 'eddone': edDone(); break;
+      case 'stsend': { const r = selR(); if (!r) break; const text = stopsText(r); if (navigator.share && !FRAMED) navigator.share({ title: r.name, text }).catch(() => { /* closed */ }); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener'); break; }
       case 'planundo': planUndo(); break;
       case 'plansnap': planSnap(); break;
       case 'hershare': herShare(); break;
@@ -3396,7 +3532,7 @@
       case 'plandone': planDone(); break;
       case 'planback': planBar(); break;
       case 'plansave': planSave(); break;
-      case 'planexit': { const pl = state.plan; if (pl && pl.pts.length > 1 && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'בלי לשמור?'; break; } planEnd(); home(); break; }
+      case 'planexit': { const pl = state.plan; if (pl && (pl.ed ? pl.ed.hist.length > 0 : pl.pts.length > 1) && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'בלי לשמור?'; break; } planEnd(); home(); break; }
       case 'climbsall': state.climbHard = false; climbsView(); break;
       case 'climbshard': state.climbHard = true; climbsView(); break;
       case 'recstop': recStop(); break;
@@ -3468,7 +3604,8 @@
   const onActSafe = e => { try { onAct(e); } catch (x) { failed('tap', x); } };
   view.addEventListener('click', onActSafe); $('#navFabs').addEventListener('click', onActSafe);
   view.addEventListener('change', e => { if (e.target.id === 'gpxFile' && e.target.files[0]) importGpx(e.target.files[0]); });
-  view.addEventListener('input', e => { if (e.target.id === 'rCar') { resc.car = e.target.value.slice(0, 60); LS.set('masei.car', resc.car); updRescue(); } });
+  view.addEventListener('change', e => { if (e.target.id !== 'depIn') return; const r = state.routes.find(x => x.id === state.sel); if (!r || !/^\d\d:\d\d$/.test(e.target.value)) return; const d = depAll(); d[r.id] = e.target.value; LS.set('masei.dep', Object.fromEntries(Object.entries(d).slice(-80))); openRoute(r.id, true); });
+  view.addEventListener('input', e => { if (e.target.id === 'edQ') return edList(); if (e.target.id === 'rCar') { resc.car = e.target.value.slice(0, 60); LS.set('masei.car', resc.car); updRescue(); } });
   const ORDER = ['peek', 'half', 'full']; let gy = null;
   const step = d => { const i = ORDER.findIndex(c => sheet.classList.contains(c)); snap(ORDER[Math.max(0, Math.min(2, (i < 0 ? 1 : i) + d))]); };
   $('#grab').addEventListener('pointerdown', e => { gy = e.clientY; $('#grab').setPointerCapture(e.pointerId); });
@@ -3507,7 +3644,8 @@
   ensureIdx(); ensureHer();
   try { map.fitBounds([[34.2, 29.9], [35.9, 32.2]], { padding: pad(), duration: 0 }); } catch (e) { /* the first view stays as the map was made */ }
   map.once('load', () => { if (location.hash) setTimeout(() => { if (location.hash !== hashDone) openLink(); }, 400); });
-  booted = true; if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); srvCount('open'); }, 4000); window.addEventListener('online', () => setTimeout(srvPull, 1500));
+  booted = true; if (state.bootErr) setTimeout(() => toast('חלק ממה ששמור במכשיר לא נטען הפעם. שום דבר לא נמחק: סוגרים את מסעי ופותחים שוב.', 9000), 1500);
+  if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); srvCount('open'); }, 4000); window.addEventListener('online', () => setTimeout(srvPull, 1500));
   { const b = $('#btnEmg'); if (b) b.onclick = () => { REST.emg = true; $('#rest').hidden = true; restView(); };
     restCheck(); setInterval(restCheck, 20000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') restCheck(); });
     if (window.__masei) { window.__masei.rest = ms => { const r = restAt(new Date(ms)); return r ? [+r.end, r.sat] : null; }; window.__masei.redraw = () => { if (cur === home) home(); }; window.__masei.redrawCur = () => { if (cur) cur(); }; window.__masei.graph = i => (SNAP_OK ? graphBand(i) : Promise.resolve(false)); window.__masei.link = { pack: linkPack, unpack: linkUnpack, text: routeLinkText, line: linkLine }; window.__masei.addr = { find: findAddr, streets: () => STR, houses: () => HOU, home: getHome, load: () => ensureStreets().then(ensureHouses) }; window.__masei.restNext = ms => { const r = restNext(new Date(ms)); return r ? [+r.start, +r.end, r.sat] : null; }; } }

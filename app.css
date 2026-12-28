@@ -347,3 +347,13 @@ h2 .ki{display:inline-block;vertical-align:-5px;margin-inline-end:4px}
 }
 @media (max-width:370px){.tiles.reps{grid-template-columns:repeat(3,1fr)}.navbar{gap:9px}.navbar .num{font-size:26px}.navbar .stop{padding:12px 13px}.navbar .rep{width:44px}}
 @media (min-width:900px),(min-width:560px) and (max-height:500px) and (orientation:landscape){.navfabs{position:static;margin:10px 16px 0;justify-content:flex-end}}
+
+/* the route editor, and stops with their hours */
+.tiles.edt{grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}.tiles.edt .tile{min-height:70px;padding:9px 4px;gap:6px}.tiles.edt svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.deprow{display:flex;align-items:center;gap:12px;font-weight:700}.deprow span{flex:1}.deprow .field{width:156px;margin:0;font-variant-numeric:tabular-nums}
+.minrow{display:flex;align-items:center;gap:10px}.minrow[hidden]{display:none}.minrow .field{width:96px;margin:0}
+.stops{list-style:none;margin:10px 0 0;padding:0}.stops .sti{flex:none;width:36px;height:36px;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-style:normal;font-size:19px}.stops .sth{font-size:17px;font-variant-numeric:tabular-nums}.stops .dayrow{padding:9px 2px;font-weight:700;color:var(--soft)}
+.stadd{margin-top:8px}
+.mypin.stp{font-size:20px;line-height:1;background:var(--panel);border:2.5px solid #14110F;border-radius:50%;width:38px;height:38px;padding:0;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.stops .row>span{flex:1;min-width:0}.stops .sth{flex:none}
+.planrow{display:flex;align-items:center;gap:8px;margin-top:6px}.planrow p{flex:1;margin:0}.planrow .mini{min-height:38px;flex:none}
