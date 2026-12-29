@@ -130,6 +130,9 @@ Resources:
   RRep:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /rep', Target: !Sub 'integrations/${Integration}'}
+  RRate:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /rate', Target: !Sub 'integrations/${Integration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:

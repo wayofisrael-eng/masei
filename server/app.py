@@ -14,7 +14,7 @@ REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKE
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
-DAY_CAP = {'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300}
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -114,7 +114,7 @@ def post_reg(b):
                 if x.get('u') != old['sk']: continue
                 if b.get('all'): drop(x)
                 else: x.pop('u', None); x['by'] = ''; T.put_item(Item=x)
-            T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
+            unrate(old['sk']); T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
         if b.get('name') is None:                      # a sign of life, or a move to another phone
             old['seen'] = now().strftime('%Y-%m'); old['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=old)
             return out(200, {'ok': 1, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'm': old['m']})
@@ -183,6 +183,30 @@ def post_pt(b):
     it['med'] = med; T.put_item(Item=it)
     if files or it.get('wait'): notify()
     return out(200, {'ok': 1, 'id': pid, 'tok': tok, 'up': up, 'wait': 1 if it.get('wait') else 0})
+# ---- stars for a place (0.21): one mark from 1 to 5 from each registered user, no words. Kept under the place, with a keyed digest in place of the user.
+# The average is shown only from three marks up, so that no single person decides, and nobody can tell who gave what.
+def post_rate(b):
+    u = user(b)
+    if not u: return out(401, {'error': 'reg'})
+    p, v, name = b.get('p'), b.get('v'), words(b.get('name'), 60); place(p); sk = '%.4f,%.4f' % (p[0], p[1])
+    if type(v) is not int or not 0 <= v <= 5: raise Bad('v')
+    w = rater(sk, u['sk'])
+    if v == 0:
+        x = T.get_item(Key={'pk': 'RATE', 'sk': sk}).get('Item')
+        if x and w in x['v']: T.update_item(Key={'pk': 'RATE', 'sk': sk}, UpdateExpression='REMOVE #v.#w', ExpressionAttributeNames={'#v': 'v', '#w': w})
+        return out(200, {'ok': 1})
+    if not name: raise Bad('empty')
+    cap('rate')
+    try: T.put_item(Item={'pk': 'RATE', 'sk': sk, 'name': name, 'v': {}}, ConditionExpression='attribute_not_exists(pk)')
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+    T.update_item(Key={'pk': 'RATE', 'sk': sk}, UpdateExpression='SET #v.#w = :n', ExpressionAttributeNames={'#v': 'v', '#w': w}, ExpressionAttributeValues={':n': v}); return out(200, {'ok': 1})
+def rater(sk, i): return hmac.new(secret(), f'rate:{sk}:{i}'.encode(), hashlib.sha256).hexdigest()[:12]
+def unrate(i):                                         # a user who leaves, or was taken off: his marks go with him
+    for x in query('RATE'):
+        w = rater(x['sk'], i)
+        if w in x['v']: T.update_item(Key={'pk': 'RATE', 'sk': x['sk']}, UpdateExpression='REMOVE #v.#w', ExpressionAttributeNames={'#v': 'v', '#w': w})
+def rates(): return {x['sk']: [round(sum(int(n) for n in x['v'].values()) / len(x['v']), 1), len(x['v'])] for x in query('RATE') if len(x['v']) >= 3}
 # ---- what is on the road now: the kind, the place and the hour. It goes off by itself. Rangers are not reported here.
 # The phone chooses the report's number and holds its key, so sending the same one again changes nothing, and only its sender can change its kind, move it or take it off.
 # Others can say "still there" (it lives on) or "gone": it goes off when two more say "gone" than "still there".
@@ -333,7 +357,7 @@ def times():
     return res
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'rates': rates(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
 
 # ---- the warnings of the Israel Meteorological Service, as they stand in its public RSS files: read here at most once in ten minutes for everyone, and passed on with the source and the hour, unchanged
 IMS, W_AREA, W_TYPE = 'https://ims.gov.il', ('country', 'north', 'center', 'south'), ('flood', 'storm', 'general', 'visibility', 'fire')
@@ -406,7 +430,7 @@ def admin(ev, method, b):
         if not x or b.get('do') not in ('off', 'on'): return out(404, {'error': 'gone'})
         x.pop('off', None)
         if b['do'] == 'off':
-            x['off'] = 1
+            x['off'] = 1; unrate(x['sk'])
             for q in query('PT'):
                 if q.get('u') == x['sk']: q['off'] = 1; T.put_item(Item=q)
         T.put_item(Item=x); return out(200, {'ok': 1})
@@ -453,7 +477,7 @@ def handler(ev, ctx):
         if path == '/trip' and method == 'GET': return read_trip(ev)
         if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag}.get(path)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})

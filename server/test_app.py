@@ -117,6 +117,13 @@ with mock_aws():
     app.grab = real
     try: real('https://evil.example/'); ok('another address is refused', False)
     except ValueError: ok('another address is refused', True)
+    US = [(lambda j: {'uid': j['id'], 'utok': j['tok']})(call('POST', '/reg', {'name': 'מדרג %d' % k, 'ok': True})[1]) for k in range(4)]; Q = {'p': [34.81234, 30.82], 'name': 'עין עקב', 'v': 5}; K = '34.8123,30.8200'
+    ok('stars only from a registered user', call('POST', '/rate', Q)[0] == 401 and call('POST', '/rate', {**Q, **US[0], 'utok': 'x'})[0] == 401)
+    ok('refused: 6, a half, true, abroad, no name', [call('POST', '/rate', {**Q, **US[0], **x})[0] for x in ({'v': 6}, {'v': 4.5}, {'v': True}, {'p': [10, 10]}, {'name': ''})] == [400] * 5)
+    for k in (0, 1, 0): call('POST', '/rate', {**Q, **US[k]})
+    ok('two people, one of them twice: nothing is shown', call('GET', '/data')[1]['rates'] == {}); call('POST', '/rate', {**Q, **US[2], 'v': 2}); ok('three people: the average and how many', call('GET', '/data')[1]['rates'] == {K: [4.0, 3]}, call('GET', '/data')[1]['rates'])
+    call('POST', '/rate', {**Q, **US[2], 'v': 4}); ok('a mark is changed, not added', call('GET', '/data')[1]['rates'] == {K: [4.7, 3]}); call('POST', '/rate', {**Q, **US[3], 'v': 1}); call('POST', '/rate', {**Q, **US[3], 'v': 0}); ok('and can be taken back', call('GET', '/data')[1]['rates'] == {K: [4.7, 3]})
+    ok('who gave it is not in the table', all(u['uid'] not in json.dumps([x for x in boto3.client('dynamodb').scan(TableName='masei-main')['Items'] if x['pk']['S'] == 'RATE']) for u in US)); call('POST', '/reg', {**US[0], 'del': 1}); ok('whoever leaves takes his marks', call('GET', '/data')[1]['rates'] == {})
     app.DAY_CAP['fix'] = 0; ok('a flood is stopped for the day', call('POST', '/fix', F)[0] == 429)
     dump = json.dumps(boto3.client('dynamodb').scan(TableName='masei-main')['Items']); ok('no address of a device anywhere in the table', '9.9.9.9' not in dump)
     ok('unknown path', call('GET', '/x')[0] == 404 and call('GET', '/fix')[0] == 404)
