@@ -43,7 +43,7 @@ async def main():
             cls = await ev("document.body.className.split(' ')[0]"); pref = await ev("JSON.parse(localStorage.getItem('masei.themePref'))")
             ok(f'background: {th}', pref == th and (cls == th or th == 'auto'), f'body {cls}, saved {pref}')
         ok('settings stay open after theme change', await title() == 'הגדרות מפה')
-        expect = {'grades': ('rd-track-g5', True), 'hike': ('mk', True), 'paths': ('rd-path', False), 'mil': ('mil-f', True), 'res': ('prot-f', True), 'oslo': ('oslo-f', True), 'poi': ('poi', True)}
+        expect = {'grades': ('rd-track-tint', True), 'hike': ('mk', True), 'paths': ('rd-path', False), 'mil': ('mil-f', True), 'res': ('prot-f', True), 'oslo': ('oslo-f', True), 'poi': ('poi', True)}
         for k, (layer, on0) in expect.items():
             await pg.click(f'#view [data-opt={k}]'); await pg.wait_for_timeout(700)
             a = has(await layers(), layer)
@@ -118,7 +118,7 @@ async def main():
         await pg.goto(URL.split('#')[0]); await pg.reload(); await pg.wait_for_timeout(2500)
         nroutes = await ev("document.querySelectorAll('#view [data-route]').length")
         await ev("__map.jumpTo({center:[35.3546,31.21981],zoom:14.5})"); await pg.wait_for_timeout(4500)
-        xy = await ev("(() => { const fs = __map.queryRenderedFeatures().filter(f => /^rd-track-g5/.test(f.layer.id) && f.properties.name === 'מעלה יאיר'); for (const f of fs) { const cs = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat(); for (const c of cs) { const p = __map.project(c); if (p.x > 70 && p.x < innerWidth - 20 && p.y > 80 && p.y < innerHeight * 0.45) return [p.x, p.y]; } } return fs.length ? [0, 0] : null; })()")
+        xy = await ev("(() => { const fs = __map.queryRenderedFeatures().filter(f => /^rd-track-tint/.test(f.layer.id) && f.properties.g === 5 && f.properties.name === 'מעלה יאיר'); for (const f of fs) { const cs = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates.flat(); for (const c of cs) { const p = __map.project(c); if (p.x > 70 && p.x < innerWidth - 20 && p.y > 80 && p.y < innerHeight * 0.45) return [p.x, p.y]; } } return fs.length ? [0, 0] : null; })()")
         ok('grade-5 road is drawn at Maale Yair', xy is not None, xy)
         if xy and 60 < xy[0] < W - 10 and 70 < xy[1] < H * 0.5:
             await pg.mouse.click(xy[0], xy[1]); await pg.wait_for_timeout(2200)

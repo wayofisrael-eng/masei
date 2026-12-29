@@ -223,7 +223,9 @@ async def sec_gps(b):
     ctx, pg = await newpage(b, perms=[]); await boot(pg)
     await pg.click('#btnLocate'); await pg.wait_for_timeout(1500)
     t = await pg.evaluate("document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent")
-    ok('position refused: the locate button explains what to do', len(t) > 15 and not pg.logs, (t, pg.logs[:2])); note('position refused, locate: ' + t)
+    t = await pg.evaluate("(document.querySelector('#view h2')||{}).innerText + ' ' + (document.querySelector('#view .steps')||{}).innerText")
+    ok('position refused: the locate button explains what to do', 'המיקום חסום' in t and 'לנסות שוב' in t and not pg.logs, (t, pg.logs[:2])); note('position refused, locate: ' + t)
+    await pg.evaluate("(document.querySelector('#view .back')||{click(){}}).click()"); await pg.wait_for_timeout(400)
     has = await pg.evaluate("__masei.state.routes.length")
     if has:
         rid = await pg.evaluate("__masei.state.routes[0].id")
@@ -305,7 +307,7 @@ async def sec_layout(b):
             nav = await pg.evaluate("(() => { const vis = e => { if (!e || e.closest('[hidden]')) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)] : null; }; const end = document.querySelector('#view [data-act=stop]'); return { top: vis(document.querySelector('#navTop')), end: vis(end), endText: end && end.textContent.trim(), ride: vis(document.querySelector('#ride')), pin: vis(document.querySelector('#btnPin')), H: innerHeight, W: innerWidth }; })()")
             inview = lambda r, n: bool(r) and r[0] >= -1 and r[1] >= -1 and r[2] <= n['W'] + 1 and r[3] <= n['H'] + 1
             cov = await pg.evaluate(COV)
-            ok(f'{label} {vw}x{vh}, demo drive: nothing lies over the turn bar, its distance, the height strip or the stop button', not any(v for k, v in cov.items() if k != 'ride'), cov)
+            ok(f'{label} {vw}x{vh}, demo drive: nothing lies over the turn bar, its distance, the height strip or the stop button', not any(v and 'navMore' not in v for k, v in cov.items() if k != 'ride'), cov)
             ok(f'{label} {vw}x{vh}, demo drive: the turn bar, the height strip, the pin button and the stop button are all on the screen', inview(nav['top'], nav) and inview(nav['end'], nav) and inview(nav['pin'], nav), nav)
             over = await pg.evaluate("(() => { const a = document.querySelector('#navTop').getBoundingClientRect(), s = document.querySelector('#sheet').getBoundingClientRect(); const full = s.width >= innerWidth - 2; return { gap: full ? Math.round(s.top - a.bottom) : null, sheetW: Math.round(s.width), sheetH: Math.round(s.height) }; })()")
             ok(f'{label} {vw}x{vh}, demo drive: the map between the turn bar and the board is at least 120 px high', over['gap'] is None or over['gap'] >= 120, over)

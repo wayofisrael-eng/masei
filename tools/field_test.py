@@ -34,13 +34,13 @@ async def main():
         ok('home with no routes explains what to do', 'עוד אין כאן מסלולים' in await txt('#view'))
         # ---- save the Negev map on the device
         await pg.click('#view [data-act=offline]'); await pg.wait_for_timeout(400)
-        ok('field maps screen lists six files', await pg.locator('#view [data-pack][data-do=get]').count() == 7, await pg.locator('#view [data-pack]').count())
+        ok('field maps screen lists the files', await pg.locator('#view [data-pack][data-do=get]').count() == 10, await pg.locator('#view [data-pack]').count())
         await pg.click('#view [data-pack="r5"]')
         for _ in range(120):
             await pg.wait_for_timeout(500)
             if await pg.evaluate("JSON.parse(localStorage.getItem('masei.packs') || '{}').r5 && JSON.parse(localStorage.getItem('masei.packs') || '{}').base ? 1 : 0"): break
         kept = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys()).then(ks => ks.map(k => k.url.split('/').pop()))")
-        ok('the Negev file and the general map are on the device, and with the Negev its road network (0.10)', sorted(k.split('?')[0] for k in kept) == ['base.pmtiles', 'g5.bin', 'r5.pmtiles'], kept)
+        ok('the Negev file and the general map are on the device, and with the Negev its road network (0.10)', sorted(k.split('?')[0] for k in kept) == ['base.pmtiles', 'g5.bin', 'parks-260111.pmtiles', 'r5.pmtiles'], kept)
         ok('the screen says so', (await txt('#pk-r5')).startswith('שמורה במכשיר') and (await txt('#pk-base')).startswith('שמורה במכשיר'), await txt('#pk-r5'))
         await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300)
         # ---- import a route: it must stay after a reload

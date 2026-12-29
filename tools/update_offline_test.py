@@ -92,9 +92,9 @@ async def main():
         await pg.evaluate("(document.querySelector('#view .back') || {click(){}}).click()"); await pg.wait_for_timeout(500)
         for _ in range(60):
             kept = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys()).then(ks => ks.map(k => k.url.split('/').pop().split('?')[0]))")
-            if 'g5.bin' in kept: break
+            if 'g5.bin' in kept and any(k.startswith('parks') for k in kept): break
             await pg.wait_for_timeout(500)
-        ok('the road network of the region saved earlier comes down by itself, and nothing else', sorted(kept) == ['base.pmtiles', 'g5.bin', 'r5.pmtiles'], kept)
+        ok('the road network of the region saved earlier comes down by itself, with the official reserves, and nothing else', sorted(kept) == ['base.pmtiles', 'g5.bin', 'parks-260111.pmtiles', 'r5.pmtiles'], kept)
         want = await pg.evaluate("__masei.state.manifest.graph.bands[4].bytes"); size = None
         for _ in range(80):                              # a road network kept by the older version is of another build: with reception it is replaced by itself
             size = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys().then(ks => { const k = ks.find(x => /g5\\.bin/.test(x.url)); return k ? c.match(k).then(r => r.blob()).then(b => b.size) : 0; }))")

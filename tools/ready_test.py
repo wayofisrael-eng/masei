@@ -32,7 +32,7 @@ async def main():
         ctx, pg = await open_(); ev = pg.evaluate
         rid = await ev("__masei.state.routes.find(r => r.bbox[1][1] < 31.3).id"); man = await ev("__masei.state.manifest")
         await ev(f"document.querySelector('[data-route=\"{rid}\"]').click()"); await pg.wait_for_timeout(1800)
-        rows = await ev(ROWS); need = man['sources'][0]['bytes'] + next(s['bytes'] for s in man['sources'] if s['id'] == 'r5')
+        rows = await ev(ROWS); need = man['sources'][0]['bytes'] + sum(s['bytes'] for s in man['sources'] if s['id'] in ('r5', 'parks'))
         ok('the route screen asks "is the phone ready for this route?" and answers in three lines', await ev("(document.querySelector('#readyBox h3') || {}).textContent") == 'הטלפון מוכן למסלול הזה?' and len(rows) == 3, rows)
         ok('a fresh browser: the map is not saved, and the button says how much there is to download (the general map and the region of the route)', not rows[0]['on'] and 'עוד לא שמורה' in rows[0]['t'] and rows[0]['btn'] == 'הורדה · ' + ('%.1f' % (need / 1048576) if need < 10485760 else '%.0f' % (need / 1048576)) + ' MB', (rows[0], need))
         ok('it is open in a browser, not from the home screen, and it says how to add it', not rows[1]['on'] and 'מהדפדפן' in rows[1]['t'] and ('מסך הבית' in rows[1]['sub']), rows[1])
@@ -42,10 +42,10 @@ async def main():
         await wait_js(pg, "document.querySelector('#readyBox .row .ki').classList.contains('on')", timeout=120000); await pg.wait_for_timeout(600); rows = await ev(ROWS)
         ok('the download shows that it is running, and ends with the map saved', ('מוריד' in mid[0]['sub'] or mid[0]['on']) and rows[0]['on'] and 'שמורה במכשיר' in rows[0]['t'] and rows[0]['btn'] == '', (mid[0], rows[0]))
         packs = await ev("Object.keys(__masei.state.packs).sort()")
-        ok('what was saved: the general map and the south, and nothing else', packs == ['base', 'r5'], packs)
+        ok('what was saved: the general map, the reserves and the south, and nothing else', packs == ['base', 'parks', 'r5'], packs)
         await pg.wait_for_timeout(2500)
         kept = await ev("(async () => (await (await caches.open('masei-maps-1')).keys()).map(k => k.url.split('/map/')[1].split('?')[0]).sort())()")
-        ok('with the region its road network was kept too, for planning without reception', kept == ['base.pmtiles', 'g5.bin', 'r5.pmtiles'], kept)
+        ok('with the region its road network was kept too, for planning without reception', kept == ['base.pmtiles', 'g5.bin', 'parks-260111.pmtiles', 'r5.pmtiles'], kept)
         await pg.reload(); await wait_js(pg, 'window.__map && window.__masei && __masei.state.routes.length', timeout=60000); await pg.wait_for_timeout(2500)
         await ev(f"document.querySelector('[data-route=\"{rid}\"]').click()"); await pg.wait_for_timeout(1500); rows = await ev(ROWS)
         ok('after a reload the route still shows its map as saved', rows[0]['on'], rows[0])
@@ -66,8 +66,9 @@ async def main():
         ctx, pg = await open_(); ev = pg.evaluate
         await ev(f"document.querySelector('[data-route=\"{rid}\"]').click()"); await pg.wait_for_timeout(1500)
         await pg.click('#readyBox [data-act=readyloc]'); await pg.wait_for_timeout(2500)
-        asked = await ev("[document.querySelector('#btnLocate').classList.contains('on'), document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent]")
-        ok('"check" asks the browser for the position (here no one answers, and the app says what it got)', asked[0] or asked[1] != '', asked)
+        asked = await ev("[document.querySelector('#btnLocate').classList.contains('on'), document.querySelector('#toast').hidden ? '' : document.querySelector('#toast').textContent, /המיקום חסום/.test(document.querySelector('#view').innerText)]")
+        ok('"check" asks the browser for the position (here no one answers, and the app says what it got)', asked[0] or asked[1] != '' or asked[2], asked)
+        await ev("(document.querySelector('#view .back')||{click(){}}).click()"); await pg.wait_for_timeout(400); await ev(f"(document.querySelector('[data-route=\"{rid}\"]')||{{click(){{}}}}).click()"); await pg.wait_for_timeout(1200)
         await ctx.grant_permissions(['geolocation']); await ctx.set_geolocation({'longitude': 35.0, 'latitude': 30.6}); await pg.wait_for_timeout(1500); rows = await ev(ROWS)
         ok('once the position is allowed in the browser, the line turns to allowed by itself', rows[2]['on'] and rows[2]['btn'] == '', rows[2]); await ctx.close()
         for vw, vh in ((320, 568), (844, 390)):

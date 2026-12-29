@@ -24,6 +24,7 @@
   <button id="rtFav" class="round" data-act="rtfav" aria-label="הוספה למועדפים" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="s" d="M12 20S4 15 4 9.300A4.200 4.200 0 0 1 12 7.500a4.200 4.200 0 0 1 8 1.800C20 15 12 20 12 20z"/></svg></button>
   <button id="rtShare" class="round" data-act="rlink" aria-label="שליחת קישור למסלול"><svg viewBox="0 0 24 24"><path class="s" d="M12 15V4M8 7.500L12 4l4 3.500M5 13v6h14v-6"/></svg></button>
 </div>
+<div id="topicBar" role="region" aria-label="נושא שמוצג על המפה" hidden></div>
 <div id="status" class="status" role="status" hidden></div>
 
 <div id="fabs" role="region" aria-label="כפתורי המפה">
@@ -37,7 +38,9 @@
 <div id="navTop" role="region" aria-label="הנחיית הנסיעה" hidden>
   <div class="turn"><div id="navDist" class="num">–</div><div id="navText">ממשיכים במסלול</div></div>
   <div id="navArrow" class="arrow"><svg viewBox="0 0 24 24"><path d="M12 3l7 9h-4.5v9h-5v-9H5z"/></svg></div>
+  <button id="navMore" data-act="steps" aria-label="כל הצעדים הבאים"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01"/></svg></button>
 </div>
+<div id="navCard" role="status" hidden></div>
 
 <section id="sheet" class="half" aria-live="polite" aria-label="לוח המידע">
   <a class="attr" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© משתתפי OpenStreetMap</a>

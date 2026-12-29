@@ -91,7 +91,7 @@ async def main():
         t = await box(pg)
         ok('before anything is asked: the box says what would be sent, and to whom', 'Open-Meteo' in t and 'שלוש נקודות מהמסלול, מעוגלות ל-100 מטר' in t and 'בלי שם ובלי מזהה' in t and 'הצגת התחזית' in t, t)
         ok('and nothing was sent', svc.calls == [], svc.calls)
-        ok('the flood line is there from the start, with a way to the official warnings', 'מסעי לא חוזה שיטפונות' in t and await pg.evaluate("(() => { const a = document.querySelector('#wxBox a[href=\"https://ims.gov.il/\"]'); return !!a && a.target === '_blank' && /noopener/.test(a.rel) })()"), t)
+        ok('the flood line is there from the start, with a way to the official warnings', 'מסעי לא חוזה שיטפונות' in t and await pg.evaluate("!!document.querySelector('#wxBox [data-act=alerts]')"), t)
         st0 = await pg.evaluate("document.querySelector('#statBox').innerText")
         await pg.evaluate("document.querySelector('#sheet').className = 'full'"); await pg.wait_for_timeout(400)
         await pg.evaluate("document.querySelector('#wxBox [data-act=wxget]').scrollIntoView({block:'center'})"); await pg.wait_for_timeout(200)

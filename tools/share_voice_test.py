@@ -22,11 +22,12 @@ INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how'
 SHARE = "window.__shared = []; navigator.share = d => { window.__shared.push({ title: d.title, text: d.text, files: (d.files || []).map(f => [f.name, f.type, f.size]) }); window.__file = (d.files || [])[0]; return Promise.resolve(); }; navigator.canShare = () => true;"
 VOICE = """
   window.__said = []; window.__played = [];
+  { const pl = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const m = /dor-(\w+)/.exec(this.src); if (m) window.__said.push('דור:' + m[1]); return pl.call(this); }; }
   const v = { lang: 'he-IL', name: 'Test Hebrew', default: true, localService: true, voiceURI: 'test-he' };
   const ss = { getVoices: () => [v], speak: u => window.__said.push(u.text), cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {}, speaking: false, pending: false };
   Object.defineProperty(window, 'speechSynthesis', { value: ss, configurable: true });
   window.SpeechSynthesisUtterance = function (t) { this.text = t; };
-  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__played.push(String(this.src).slice(0, 5)); return Promise.resolve(); };
+  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__played.push(String(this.src).slice(0, 5)); { const m = /dor-(\w+)/.exec(this.src); if (m) window.__said.push('דור:' + m[1]); } return Promise.resolve(); };
 """
 bad = []
 def ok(name, cond, extra=''):
@@ -135,7 +136,7 @@ async def main():
 
         ctx, pg = await start("localStorage.setItem('masei.opts', JSON.stringify({ herVoice: false }));"); ev = pg.evaluate
         await drive(pg, ctx, 900); await pg.wait_for_timeout(2600); said = await ev("window.__said.slice()")
-        ok('with "places from the Bible aloud" switched off, the place is not spoken; the turns still are, and the quiet line stays', not [x for x in said if 'שמשון' in x] and any('דרך צלחה' in x for x in said) and 'ליד' in await ev("(document.querySelector('#navHer') || {}).innerText || ''"), (said, await ev("(document.querySelector('#navHer') || {}).innerText || ''"))); await ctx.close()
+        ok('with "places from the Bible aloud" switched off, the place is not spoken; the turns still are, and the quiet line stays', not [x for x in said if 'שמשון' in x] and any('דרך צלחה' in x or x == 'דור:start' for x in said) and 'ליד' in await ev("(document.querySelector('#navHer') || {}).innerText || ''"), (said, await ev("(document.querySelector('#navHer') || {}).innerText || ''"))); await ctx.close()
 
         # a recording of one's own is played in place of the phone's voice
         ctx, pg = await open_(init=INIT + SHARE + VOICE, permissions=['geolocation', 'microphone'], geolocation={'longitude': flat[0][0], 'latitude': flat[0][1], 'accuracy': 8}); ev = pg.evaluate

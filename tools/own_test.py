@@ -8,6 +8,7 @@ raw = open(GPX, encoding='utf-8', errors='replace').read()
 pts = [(float(lo), float(la)) for la, lo in re.findall(r'<(?:trkpt|rtept)[^>]*lat="([\d.]+)"[^>]*lon="([\d.]+)"', raw)]
 VOICE = """
   window.__said = [];
+  { const pl = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const m = /dor-(\\w+)/.exec(this.src); if (m) window.__said.push('דור:' + m[1]); return pl.call(this); }; }
   const v = { lang: 'he-IL', name: 'stand-in', default: false, localService: true, voiceURI: 'x' };
   const ss = { getVoices: () => [v], speak: u => window.__said.push(u.text), cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {}, speaking: false, pending: false };
   Object.defineProperty(window, 'speechSynthesis', { value: ss, configurable: true });
@@ -84,12 +85,12 @@ async def main():
                 if t and t not in toasts: toasts.append(t)
             said = await ev("window.__said.slice()")
             real = [x for x in said if x.strip()]          # 0.10: inside the tap a silent blank is spoken first, so that the phone lets the app speak later
-            ok('drive starts with a spoken line', bool(real) and real[0].startswith('דרך צלחה') and said[0] == ' ', said[:2])
+            ok('drive starts with a spoken line', bool(real) and (real[0].startswith('דרך צלחה') or real[0] == 'דור:start') and said[0] == ' ', said[:2])
             ok('a hard stretch is announced once, before it', sum(1 for t in toasts if 'דרך בדירוג' in t) == 1 and sum(1 for t in said if 'דרך בדירוג' in t) == 1, [t for t in toasts if 'דירוג' in t] + [t for t in said if 'דירוג' in t])
             off = (pts_drive[i1][0] + 0.004, pts_drive[i1][1])
             await fix(off); await fix(off); await fix(pts_drive[i1]); await fix(pts_drive[i1])
             said = await ev("window.__said.slice()")
-            ok('leaving the route and coming back are spoken', 'ירדתם מהמסלול.' in said and 'חזרתם למסלול.' in said, said[-4:])
+            ok('leaving the route and coming back are spoken', 'דור:off' in said and 'דור:back' in said, said[-4:])
             await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(600)
             n = await ev("window.__said.length"); await fix(pts_drive[i1]); await pg.wait_for_timeout(300)
             ok('nothing is spoken after the drive is stopped', (await ev("window.__said.length")) == n)

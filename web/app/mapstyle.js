@@ -23,8 +23,8 @@
   const RW = ['match', ['get', 'kind'], 'motorway', 2.2, 'trunk', 2, 'primary', 1.7, 'secondary', 1.4, 'tertiary', 1.15, 1];
 
   // What the user chose to see. Tracks for vehicles are always drawn; the rest can be switched off, so a 4X4 driver sees a 4X4 map.
-  const DEFAULTS = { grades: true, bold: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, her: true, herq: true, herDrive: true, herVoice: true };
-  const HIDE = { hike: ['mk-case', 'mk', 'mk2'], paths: ['rd-path'], mil: ['mil-f', 'mil-h', 'mil-l'], res: ['prot-f', 'prot-l'], oslo: ['oslo-f', 'oslo-l', 'oslo-name'], poi: ['poi'] };
+  const DEFAULTS = { grades: true, bold: true, relief: true, hike: true, paths: false, mil: true, res: true, oslo: true, poi: true, wayPts: true, her: true, herq: true, herDrive: true, herVoice: true };
+  const HIDE = { hike: ['mk-case', 'mk', 'mk2'], paths: ['rd-path'], mil: ['mil-f', 'mil-h', 'mil-l', 'mil-n'], res: ['prot-f', 'prot-l', 'prot-a', 'prot-al', 'prot-d', 'prot-dl', 'prot-n'], oslo: ['oslo-f', 'oslo-l', 'oslo-name'], poi: ['poi'] };
   window.MAP_DEFAULTS = DEFAULTS;
   function vectorLayers(P, theme, O) {
     const TW = O.bold ? 1.45 : 1;                    // vehicle tracks drawn stronger
@@ -33,6 +33,13 @@
     const isKind = (...k) => ['in', ['get', 'kind'], ['literal', k]];
     const F = ['RubikRegular'], M = ['RubikMedium'], B = ['RubikBold'];
     const label = { 'text-halo-color': P.halo, 'text-halo-width': 1.4 };
+    // How a trail map in Israel tells ways apart, from zoom Z2 on: two lines, a vehicle passes; one broken line, on foot only. Two full lines: any vehicle. Two broken lines: a 4X4 (grades 3 to 5, or not graded).
+    // The colour of the lines is the colour painted on the rocks. How hard the way is, is told between the two lines, in a pale tint, so that it is never taken for a marking.
+    const Z2 = 12, BW = O.bold ? 1.15 : 0.9, GAP = z(12, 2.2, 14, 4.4, 17, 10), EDGE = z(12, 1.15 * BW, 14, 1.75 * BW, 17, 3 * BW), night = theme === 'night';
+    const tr = isKind('track'), good = ['all', ['in', ['coalesce', ['get', 'g'], 0], ['literal', [1, 2]]], ['!=', ['get', 'fwd'], 1]], hard = ['!', good], marked = ['has', 'mk'];
+    const LANE = ['case', marked, mk('mk'), night ? '#958E80' : '#7B6B57'], TINT = night ? ['match', ['get', 'g'], 3, '#6B5518', 4, '#86430F', 5, '#7D1F3C', P.halo] : ['match', ['get', 'g'], 3, '#FBE08A', 4, '#FDB36B', 5, '#EFA0B8', P.halo];
+    const double = (id, filter, color, dash) => ({ id, sl: 'roads', type: 'line', minzoom: Z2, filter: ['all', tr, ...filter], layout: { 'line-join': 'round' }, paint: { 'line-color': color, 'line-gap-width': GAP, 'line-width': EDGE, ...(dash ? { 'line-dasharray': [3.4, 1.7] } : {}) } });
+    const OFF2 = z(12, -1.7, 14, -3.1, 17, -6.5), second = (id, filter, dash) => ({ id, sl: 'roads', type: 'line', minzoom: Z2, filter: ['all', tr, ['has', 'mk2'], ...filter], paint: { 'line-color': mk('mk2'), 'line-width': z(12, 1.3 * BW, 14, 1.95 * BW, 17, 3.2 * BW), 'line-offset': OFF2, ...(dash ? { 'line-dasharray': [3.4, 1.7] } : {}) } });
     return [
       { id: 'sea', sl: 'sea', type: 'fill', paint: { 'fill-color': P.sea } },
       { id: 'landcover', sl: 'landcover', type: 'fill', paint: { 'fill-color': ['match', ['get', 'kind'], 'wood', P.wood, 'farm', P.farm, 'built', P.built, 'sand', P.sand, 'rock', P.rock, 'quarry', P.quarry, 'park', P.park, 'salt', P.salt, P.land], 'fill-opacity': 0.9 } },
@@ -40,11 +47,15 @@
       { id: 'ww', sl: 'waterways', type: 'line', filter: ['!=', ['get', 'i'], 1], layout: { 'line-cap': 'round' }, paint: { 'line-color': P.waterLine, 'line-width': zk(['match', ['get', 'kind'], 'river', 2, 1], 0, 8, 0.6, 14, 1.6, 17, 3) } },
       { id: 'ww-i', sl: 'waterways', type: 'line', filter: ['==', ['get', 'i'], 1], paint: { 'line-color': P.waterLine, 'line-opacity': 0.85, 'line-dasharray': [5, 3], 'line-width': zk(['match', ['get', 'kind'], 'river', 1.8, 1], 0, 8, 0.5, 14, 1.3, 17, 2.6) } },
       { id: 'prot-f', sl: 'protected', type: 'fill', paint: { 'fill-color': P.prot, 'fill-opacity': 0.07 } },
-      { id: 'prot-l', sl: 'protected', type: 'line', paint: { 'line-color': P.prot, 'line-opacity': 0.55, 'line-width': 1.2, 'line-dasharray': [4, 2] } },
+      { id: 'prot-l', sl: 'protected', type: 'line', paint: { 'line-color': P.prot, 'line-opacity': z(8, 0.55, 13, 0.9), 'line-width': z(8, 1.1, 13, 2.2) } },
+      { id: 'prot-a', sl: 'approved', type: 'fill', paint: { 'fill-color': P.prot, 'fill-opacity': 0.035 } },
+      { id: 'prot-al', sl: 'approved', type: 'line', paint: { 'line-color': P.prot, 'line-opacity': z(8, 0.5, 13, 0.85), 'line-width': z(8, 1.1, 13, 2), 'line-dasharray': [4, 2.5] } },
+      { id: 'prot-d', sl: 'deposited', type: 'fill', paint: { 'fill-color': P.prot, 'fill-opacity': 0.015 } },
+      { id: 'prot-dl', sl: 'deposited', type: 'line', paint: { 'line-color': P.prot, 'line-opacity': z(8, 0.5, 13, 0.8), 'line-width': z(8, 1.1, 13, 2), 'line-dasharray': [0.8, 2.6] } },
       // military ground: a light tint and a diagonal hatch, as on a printed topographic map, so the terrain colours stay readable
       { id: 'mil-f', sl: 'military', type: 'fill', paint: { 'fill-color': P.mil, 'fill-opacity': 0.035 } },
       { id: 'mil-h', sl: 'military', type: 'fill', paint: { 'fill-pattern': 'pat-' + theme + '-mil', 'fill-opacity': ['match', ['get', 'kind'], 'fire', 1, 0.55] } },
-      { id: 'mil-l', sl: 'military', type: 'line', paint: { 'line-color': P.mil, 'line-opacity': 0.6, 'line-width': 1.2, 'line-dasharray': [2, 2] } },
+      { id: 'mil-l', sl: 'military', type: 'line', paint: { 'line-color': P.mil, 'line-opacity': z(8, 0.6, 13, 0.95), 'line-width': z(8, 1.1, 13, 2.4), 'line-dasharray': [3, 1.5] } },
       { id: 'oslo-f', sl: 'oslo', type: 'fill', minzoom: 8, paint: { 'fill-color': P.oslo, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7, ['match', ['get', 'kind'], 'A', 0.10, 0.04], 11, ['match', ['get', 'kind'], 'A', 0.17, 0.07]] } },
       { id: 'oslo-l', sl: 'oslo', type: 'line', minzoom: 8, paint: { 'line-color': P.oslo, 'line-opacity': ['match', ['get', 'kind'], 'A', 0.8, 0.45], 'line-width': 1.1 } },
       { id: 'cliff', sl: 'lines', type: 'line', filter: isKind('cliff'), paint: { 'line-color': P.cliff, 'line-width': z(12, 0.8, 16, 2) } },
@@ -57,21 +68,33 @@
       { id: 'rd-path', sl: 'roads', type: 'line', filter: isKind('path'), paint: { 'line-color': P.path, 'line-width': z(12, 0.7, 16, 1.5), 'line-dasharray': [1, 2] } },
       { id: 'rd-street', sl: 'roads', type: 'line', filter: isKind('street', 'service'), layout: { 'line-cap': 'round' }, paint: { 'line-color': theme === 'day' ? '#CFC8BC' : P.street, 'line-width': z(13, 0.7, 16, 3) } },
       // Tracks. The grade is OpenStreetMap's tracktype, which in Israel is defined by the vehicle a track needs: 1-2 any car, 3 all-wheel drive, 4 high clearance or low gear, 5 locking differentials.
-      { id: 'rd-track', sl: 'roads', type: 'line', filter: ['all', isKind('track'), ['!', ['in', ['get', 'g'], ['literal', O.grades ? [1, 2, 3, 4, 5] : [1, 2]]]], ['!=', ['get', 'fwd'], 1]], paint: { 'line-color': P.track, 'line-width': z(10, 0.6 * TW, 14, 1.5 * TW, 17, 3 * TW), 'line-dasharray': [5, 2] } },
-      { id: 'rd-track-good', sl: 'roads', type: 'line', filter: ['all', isKind('track'), ['in', ['get', 'g'], ['literal', [1, 2]]], ['!=', ['get', 'fwd'], 1]], layout: { 'line-cap': 'round' }, paint: { 'line-color': P.track, 'line-width': z(10, 0.7 * TW, 14, 1.7 * TW, 17, 3.4 * TW) } },
+      { id: 'rd-track', sl: 'roads', type: 'line', maxzoom: Z2, filter: ['all', isKind('track'), ['!', ['in', ['get', 'g'], ['literal', O.grades ? [1, 2, 3, 4, 5] : [1, 2]]]], ['!=', ['get', 'fwd'], 1]], paint: { 'line-color': P.track, 'line-width': z(10, 0.6 * TW, 14, 1.5 * TW, 17, 3 * TW), 'line-dasharray': [5, 2] } },
+      { id: 'rd-track-good', sl: 'roads', type: 'line', maxzoom: Z2, filter: ['all', isKind('track'), ['in', ['get', 'g'], ['literal', [1, 2]]], ['!=', ['get', 'fwd'], 1]], layout: { 'line-cap': 'round' }, paint: { 'line-color': P.track, 'line-width': z(10, 0.7 * TW, 14, 1.7 * TW, 17, 3.4 * TW) } },
       ...(O.grades ? [
-        { id: 'rd-track-hard-case', sl: 'roads', type: 'line', filter: ['all', isKind('track'), ['any', ['in', ['get', 'g'], ['literal', [4, 5]]], ['==', ['get', 'fwd'], 1]]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': P.halo, 'line-opacity': 0.9, 'line-width': z(9, 2.6, 14, 6, 17, 10) } },
-        { id: 'rd-track-g3', sl: 'roads', type: 'line', filter: ['all', isKind('track'), ['==', ['get', 'g'], 3], ['!=', ['get', 'fwd'], 1]], paint: { 'line-color': P.g3, 'line-width': z(10, 0.9 * TW, 14, 2 * TW, 17, 3.8 * TW), 'line-dasharray': [5, 1.6] } },
-        { id: 'rd-track-g4', sl: 'roads', type: 'line', minzoom: 9, filter: ['all', isKind('track'), ['any', ['==', ['get', 'g'], 4], ['all', ['==', ['get', 'fwd'], 1], ['!=', ['get', 'g'], 5]]]], paint: { 'line-color': P.g4, 'line-width': z(9, 1.2, 14, 2.8, 17, 5), 'line-dasharray': [3, 1.1] } },
-        { id: 'rd-track-g5', sl: 'roads', type: 'line', minzoom: 9, filter: ['all', isKind('track'), ['==', ['get', 'g'], 5]], paint: { 'line-color': P.g5, 'line-width': z(9, 1.4, 14, 3.2, 17, 5.6), 'line-dasharray': [1.5, 0.9] } }
-      ] : [{ id: 'rd-track-4wd', sl: 'roads', type: 'line', filter: ['==', ['get', 'fwd'], 1], paint: { 'line-color': P.track, 'line-width': z(10, 1, 14, 2.4, 17, 4.5), 'line-dasharray': [1.4, 1] } }]),
+        { id: 'rd-track-hard-case', sl: 'roads', type: 'line', maxzoom: Z2, filter: ['all', isKind('track'), ['any', ['in', ['get', 'g'], ['literal', [4, 5]]], ['==', ['get', 'fwd'], 1]]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': P.halo, 'line-opacity': 0.9, 'line-width': z(9, 2.6, 14, 6, 17, 10) } },
+        { id: 'rd-track-g3', sl: 'roads', type: 'line', maxzoom: Z2, filter: ['all', isKind('track'), ['==', ['get', 'g'], 3], ['!=', ['get', 'fwd'], 1]], paint: { 'line-color': P.g3, 'line-width': z(10, 0.9 * TW, 14, 2 * TW, 17, 3.8 * TW), 'line-dasharray': [5, 1.6] } },
+        { id: 'rd-track-g4', sl: 'roads', type: 'line', minzoom: 9, maxzoom: Z2, filter: ['all', isKind('track'), ['any', ['==', ['get', 'g'], 4], ['all', ['==', ['get', 'fwd'], 1], ['!=', ['get', 'g'], 5]]]], paint: { 'line-color': P.g4, 'line-width': z(9, 1.2, 14, 2.8, 17, 5), 'line-dasharray': [3, 1.1] } },
+        { id: 'rd-track-g5', sl: 'roads', type: 'line', minzoom: 9, maxzoom: Z2, filter: ['all', isKind('track'), ['==', ['get', 'g'], 5]], paint: { 'line-color': P.g5, 'line-width': z(9, 1.4, 14, 3.2, 17, 5.6), 'line-dasharray': [1.5, 0.9] } }
+      ] : [{ id: 'rd-track-4wd', sl: 'roads', type: 'line', maxzoom: Z2, filter: ['==', ['get', 'fwd'], 1], paint: { 'line-color': P.track, 'line-width': z(10, 1, 14, 2.4, 17, 4.5), 'line-dasharray': [1.4, 1] } }]),
+      { id: 'rd-track-in', sl: 'roads', type: 'line', minzoom: Z2, filter: tr, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': P.halo, 'line-opacity': ['case', marked, 1, 0.45], 'line-width': z(12, 5.4, 14, 9, 17, 18) } },
+      ...(O.grades ? [{ id: 'rd-track-tint', sl: 'roads', type: 'line', minzoom: Z2, filter: ['all', tr, ['in', ['get', 'g'], ['literal', [3, 4, 5]]]], layout: { 'line-join': 'round' }, paint: { 'line-color': TINT, 'line-width': z(12, 1.2, 14, 2.4, 17, 6.4) } }] : []),
+      double('rd-track-2d', [['!', marked], hard], LANE, true), double('rd-track-2', [['!', marked], good], LANE),
+      double('rd-track-m2d', [marked, hard], LANE, true), double('rd-track-m2', [marked, good], LANE),
+      { id: 'mk2-gap', sl: 'roads', type: 'line', minzoom: Z2, filter: ['all', tr, ['has', 'mk2'], hard], paint: { 'line-color': P.halo, 'line-width': z(12, 1.4 * BW, 14, 2.1 * BW, 17, 3.4 * BW), 'line-offset': OFF2 } }, second('rd-track-m3d', [hard], true), second('rd-track-m3', [good]),
       { id: 'rd-fill', sl: 'roads', type: 'line', filter: isKind('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor'), layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': P.road, 'line-width': zk(RW, 0, 5, 0.5, 10, 1.3, 14, 3.4, 17, 9) } },
       { id: 'rd-noentry', sl: 'roads', type: 'line', minzoom: 12, filter: ['has', 'acc'], paint: { 'line-color': P.mil, 'line-opacity': 0.75, 'line-width': 1.2, 'line-dasharray': [1, 3] } },
-      { id: 'mk-case', sl: 'roads', type: 'line', minzoom: 10, filter: ['has', 'mk'], paint: { 'line-color': P.halo, 'line-width': z(10, 2.4, 14, 4.2), 'line-offset': z(10, 1.6, 14, 3.2, 17, 5) } },
-      { id: 'mk', sl: 'roads', type: 'line', minzoom: 10, filter: ['has', 'mk'], paint: { 'line-color': mk('mk'), 'line-opacity': O.bold ? 0.8 : 1, 'line-width': z(10, 1.3, 14, O.bold ? 2 : 2.4), 'line-offset': z(10, 1.6, 14, 3.2, 17, 5) } },
-      { id: 'mk2', sl: 'roads', type: 'line', minzoom: 12, filter: ['has', 'mk2'], paint: { 'line-color': mk('mk2'), 'line-width': z(12, 1.5, 14, 2.4), 'line-offset': z(12, -2.2, 14, -3.2, 17, -5) } },
+      // a marked footpath: one broken line, on the path itself
+      { id: 'mk-case', sl: 'roads', type: 'line', minzoom: 10, filter: ['all', marked, isKind('path')], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': P.halo, 'line-opacity': 0.85, 'line-width': z(10, 2.2, 14, 4.2, 17, 7) } },
+      { id: 'mk', sl: 'roads', type: 'line', minzoom: 10, filter: ['all', marked, isKind('path')], paint: { 'line-color': mk('mk'), 'line-width': z(10, 1, 14, 1.9, 17, 3.4), 'line-dasharray': [2.6, 1.5] } },
+      { id: 'mk2', sl: 'roads', type: 'line', minzoom: 12, filter: ['all', ['has', 'mk2'], isKind('path')], paint: { 'line-color': mk('mk2'), 'line-width': z(12, 1.2, 14, 1.9, 17, 3.4), 'line-offset': z(12, -2, 14, -3, 17, -5), 'line-dasharray': [2.6, 1.5] } },
+      // a marking that runs along a paved road, or along a track seen from afar: a stripe beside it
+      { id: 'rd-mk-far', sl: 'roads', type: 'line', minzoom: 10, maxzoom: Z2, filter: ['all', marked, tr], paint: { 'line-color': mk('mk'), 'line-width': 1.4, 'line-offset': 2 } },
+      { id: 'rd-mk-road', sl: 'roads', type: 'line', minzoom: 11, filter: ['all', marked, ['!', isKind('path', 'track')]], paint: { 'line-color': mk('mk'), 'line-width': z(11, 1.3, 14, 2.2), 'line-offset': zk(RW, 1.6, 11, 0.8, 14, 2.4, 17, 5.5) } },
       '@routes',
+      // the sign itself, as it is painted on the rocks: it shows over the golden line too, so a driver knows which colour to look for
+      { id: 'mk-sign', sl: 'roads', type: 'symbol', minzoom: 13, filter: O.hike ? marked : ['all', marked, ['!', isKind('path')]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 230, 'icon-image': ['concat', 'mks-', ['get', 'mk']], 'icon-size': z(13, 0.7, 16, 1), 'icon-rotation-alignment': 'viewport', 'icon-padding': 8 } },
+      ...(O.grades ? [{ id: 'rd-gnum', sl: 'roads', type: 'symbol', minzoom: 13, filter: ['all', tr, ['in', ['get', 'g'], ['literal', [3, 4, 5]]]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 300, 'icon-image': ['concat', 'gnum-' + theme + '-', ['to-string', ['get', 'g']]], 'icon-rotation-alignment': 'viewport', 'icon-padding': 8 } }] : []),
       '@heritage',
       // labels
       { id: 'ww-name', sl: 'waterways', type: 'symbol', minzoom: 12, filter: ['has', 'name'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'text-letter-spacing': 0.04, 'symbol-spacing': 420 }, paint: { 'text-color': P.waterText, ...label } },
@@ -83,6 +106,8 @@
         'text-font': F, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true, 'text-max-width': 7 }, paint: { 'text-color': P.soft, ...label } },
       { id: 'area-name', sl: 'area_labels', type: 'symbol', minzoom: 10, filter: O.res ? ['!=', ['get', 'kind'], 'military'] : ['!', ['in', ['get', 'kind'], ['literal', ['military', 'reserve']]]], layout: { 'text-field': ['get', 'name'], 'text-font': M, 'text-size': z(8, 11, 14, 14), 'text-max-width': 7, 'text-letter-spacing': 0.06 },
         paint: { 'text-color': ['match', ['get', 'kind'], 'reserve', P.prot, 'forest', P.forestText, 'land', P.landText, 'beach', P.landText, P.waterText], ...label } },
+      { id: 'mil-n', sl: 'military', type: 'symbol', minzoom: 12, layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['match', ['get', 'kind'], 'fire', 'שטח אש', 'שטח צבאי'], 'text-font': M, 'text-size': 11, 'text-offset': [0, 0.9] }, paint: { 'text-color': P.mil, ...label } },
+      { id: 'prot-n', sl: 'names', type: 'symbol', minzoom: 12, layout: { 'symbol-placement': 'line', 'symbol-spacing': 460, 'text-field': ['concat', ['get', 'n'], ['match', ['get', 's'], 2, ' (עוד לא הוכרז)', 3, ' (תוכנית שלא אושרה)', '']], 'text-font': M, 'text-size': 11, 'text-offset': [0, 0.9] }, paint: { 'text-color': P.prot, ...label } },
       { id: 'oslo-name', sl: 'oslo', type: 'symbol', minzoom: 9.5, layout: { 'text-field': ['concat', 'שטח ', ['get', 'kind']], 'text-font': M, 'text-size': 11 }, paint: { 'text-color': P.oslo, ...label } },
       { id: 'place-small', sl: 'places', type: 'symbol', minzoom: 11.5, filter: isKind('locality', 'isolated_dwelling', 'farm', 'hamlet'), layout: { 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'text-max-width': 7 }, paint: { 'text-color': P.soft, ...label } },
       { id: 'place-village', sl: 'places', type: 'symbol', minzoom: 10.3, filter: isKind('village'), layout: { 'text-field': ['get', 'name'], 'text-font': M, 'text-size': z(9, 11, 14, 14.5), 'text-max-width': 7 }, paint: { 'text-color': P.text, ...label } },
@@ -103,6 +128,9 @@
       { id: 'rt-sel', type: 'line', source: 'routes', filter: isSel, layout: round, paint: { 'line-color': P.gold, 'line-width': z(6, 3, 14, 6.5, 18, 11) } },
       // where the chosen route runs on a road that the map grades 3 to 5, the grade's colour runs inside the gold line
       { id: 'rt-grade', type: 'line', source: 'grade', layout: round, paint: { 'line-color': ['match', ['get', 'g'], 3, P.g3, 4, P.g4, 5, P.g5, P.g4], 'line-width': z(6, 1.2, 14, 3, 18, 5.5) } },
+      // the way to where the route begins: blue and broken, so it is never taken for the route itself
+      { id: 'leg-case', type: 'line', source: 'leg', layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': z(6, 5, 14, 10, 18, 16) } },
+      { id: 'leg', type: 'line', source: 'leg', layout: { 'line-join': 'round' }, paint: { 'line-color': '#1E6FE0', 'line-width': z(6, 3, 14, 6.5, 18, 11), 'line-dasharray': [2, 0.9] } },
       { id: 'rt-done', type: 'line', source: 'done', layout: round, paint: { 'line-color': '#8F877B', 'line-width': z(6, 3, 14, 6.5, 18, 11) } },      // what is already behind the vehicle
       { id: 'rt-arrow', type: 'symbol', source: 'routes', filter: isSel, minzoom: 12.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'rt-arr', 'icon-size': z(12, 0.55, 17, 1), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map' } },      // which way the route goes
       { id: 'rt-km-dot', type: 'circle', source: 'km', minzoom: 8.5, paint: { 'circle-radius': z(9, 6.5, 14, 9.5), 'circle-color': '#13204A', 'circle-stroke-color': P.gold, 'circle-stroke-width': 1.5 } },
@@ -223,15 +251,19 @@
       km: { type: 'geojson', data: data.km || { type: 'FeatureCollection', features: [] } },
       done: { type: 'geojson', data: data.done || { type: 'FeatureCollection', features: [] } },
       grade: { type: 'geojson', data: data.grade || { type: 'FeatureCollection', features: [] } },
+      topic: { type: 'geojson', data: data.topic || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 34, clusterMaxZoom: 11 },
+      way: { type: 'geojson', data: data.way || { type: 'FeatureCollection', features: [] } },
+      leg: { type: 'geojson', data: data.leg || { type: 'FeatureCollection', features: [] } },
       rec: { type: 'geojson', data: data.rec || { type: 'FeatureCollection', features: [] } },
       heritage: { type: 'geojson', data: data.heritage || { type: 'FeatureCollection', features: [] } }
     };
     if (data.far) sources.far = { type: 'geojson', data: data.far };
     const layers = [{ id: 'bg', type: 'background', paint: { 'background-color': P.land } }];
     const srcs = (manifest && manifest.sources) || [];
-    const top = Math.max(0, ...srcs.map(s => s.maxzoom));
+    const parks = srcs.find(s => s.kind === 'parks'), rel = srcs.find(s => s.kind === 'relief'), cont = srcs.find(s => s.kind === 'contours'), top = Math.max(0, ...srcs.filter(s => !s.kind).map(s => s.maxzoom));
     for (const s of srcs) {
-      sources[s.id] = { type: 'vector', tiles: ['pmtiles://' + s.id + '/{z}/{x}/{y}'], minzoom: s.minzoom, maxzoom: s.maxzoom, bounds: s.bounds, attribution: '© OpenStreetMap' };
+      if (s === rel) { sources[s.id] = { type: 'raster', tiles: ['pmtiles://' + s.id + '/{z}/{x}/{y}'], tileSize: 256, minzoom: s.minzoom, maxzoom: s.maxzoom, bounds: s.bounds, attribution: 'תבליט: Copernicus' }; continue; }
+      sources[s.id] = { type: 'vector', tiles: ['pmtiles://' + s.id + '/{z}/{x}/{y}'], minzoom: s.minzoom, maxzoom: s.maxzoom, bounds: s.bounds, attribution: s === cont ? 'תבליט: Copernicus' : s === parks ? 'רשות הטבע והגנים' : '© OpenStreetMap' };
     }
     const O = Object.assign({}, DEFAULTS, data.opts || {}), off = new Set();
     for (const k in HIDE) if (!O[k]) HIDE[k].forEach(id => off.add(id));
@@ -239,17 +271,38 @@
       if (L === '@heritage') { if (O.her) layers.push(...heritageLayers(P, theme)); continue; }
       if (L !== '@routes' && off.has(L.id)) continue;
       if (L === '@routes') { layers.push(...routeLayers(P, sel)); continue; }
+      if (/^prot-/.test(L.id) && parks) {                    // the Authority's own file: declared (1) and approved in a plan (2); deposited only (3); beside it, reserves only the open map holds
+        const { sl, ...rest } = L, n = { protected: 1, approved: 2, deposited: 3 }[sl];
+        for (const [k, layer] of n > 1 ? [['', 'rtg']] : [['', 'rtg'], ['-o', 'osm']]) layers.push({ ...rest, id: L.id + k + '@parks', source: parks.id, 'source-layer': layer, ...(layer === 'rtg' && n ? { filter: ['==', ['get', 's'], n] } : layer === 'osm' && !n ? { filter: ['!=', ['get', 'n'], ''] } : {}) });
+        continue;
+      }
+      if (/^(approved|deposited|names)$/.test(L.sl)) continue;
       for (const s of srcs) {
+        if (s.kind) continue;
         const lo = Math.max(L.minzoom || 0, s.minzoom), hi = s.maxzoom === top ? 24 : s.maxzoom + 1;
         if (lo >= hi) continue;
         const { sl, ...rest } = L;
         layers.push({ ...rest, id: L.id + '@' + s.id, source: s.id, 'source-layer': sl, minzoom: lo, maxzoom: hi });
+      }
+      if (L.id === 'landcover' && O.relief) {                 // relief under everything that has a name or a line; the contour lines from where they can be read
+        const N = theme === 'night', cc = N ? '#B79A6C' : '#8C6B4F';
+        if (rel) layers.push({ id: 'relief', type: 'raster', source: rel.id, minzoom: 7, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0.75, 12, N ? 0.75 : 0.65, 15, 0.35], 'raster-fade-duration': 0 } });
+        if (cont) layers.push({ id: 'cont', type: 'line', source: cont.id, 'source-layer': 'c', minzoom: 12.5, filter: ['!', ['has', 'i']], paint: { 'line-color': cc, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0.12, 14, 0.3], 'line-width': 0.7 } },
+          { id: 'cont-i', type: 'line', source: cont.id, 'source-layer': 'c', minzoom: 11.5, filter: ['has', 'i'], paint: { 'line-color': cc, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0.2, 14, 0.5], 'line-width': 1.1 } },
+          { id: 'cont-n', type: 'symbol', source: cont.id, 'source-layer': 'c', minzoom: 13, filter: ['has', 'i'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 340, 'text-field': ['to-string', ['get', 'h']], 'text-font': ['RubikRegular'], 'text-size': 10.5 }, paint: { 'text-color': cc, 'text-halo-color': P.halo, 'text-halo-width': 1.4 } });
       }
       if (L.id === 'sea' && data.far) layers.push(                 // beyond the map's own data: the sea goes on, and land hides the straight end of the gulf
         { id: 'far-sea', type: 'fill', source: 'far', filter: ['==', ['get', 'k'], 'sea'], paint: { 'fill-color': P.sea } },
         { id: 'far-land', type: 'fill', source: 'far', filter: ['==', ['get', 'k'], 'land'], paint: { 'fill-color': P.land } });
     }
     if (!srcs.length) layers.push(...routeLayers(P, sel).filter(l => !layers.find(x => x.id === l.id)));
+    // in a drive the points beside the route stand out: larger, always drawn, over the line
+    if (O.poi) layers.push({ id: 'way', type: 'symbol', source: 'way', layout: { 'icon-image': ['concat', 'poi-' + theme + '-', ['get', 'kind']], 'icon-size': 0.8, 'icon-allow-overlap': true, 'text-field': ['get', 'name'], 'text-font': ['RubikMedium'], 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 1.2], 'text-optional': true, 'text-max-width': 8 }, paint: { 'text-color': P.text, 'text-halo-color': P.halo, 'text-halo-width': 1.8 } });
+    layers.push(                                             // a subject that the user chose to see: gold dots, and a number where many stand together
+      { id: 'topic-c', type: 'circle', source: 'topic', filter: ['has', 'point_count'], paint: { 'circle-color': '#13204A', 'circle-stroke-color': '#F0B429', 'circle-stroke-width': 2, 'circle-radius': ['step', ['get', 'point_count'], 13, 20, 16, 100, 20] } },
+      { id: 'topic-cn', type: 'symbol', source: 'topic', filter: ['has', 'point_count'], layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-font': ['RubikMedium'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#FFFFFF' } },
+      { id: 'topic-p', type: 'circle', source: 'topic', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': '#F0B429', 'circle-stroke-color': '#13204A', 'circle-stroke-width': 2, 'circle-radius': 7.5 } },
+      { id: 'topic-n', type: 'symbol', source: 'topic', minzoom: 10.5, filter: ['!', ['has', 'point_count']], layout: { 'text-field': ['get', 'n'], 'text-font': ['RubikMedium'], 'text-size': 12.5, 'text-anchor': 'top', 'text-offset': [0, 0.8], 'text-optional': true, 'text-max-width': 9 }, paint: { 'text-color': P.text, 'text-halo-color': P.halo, 'text-halo-width': 1.6 } });
     { const i = layers.findIndex(l => l.id === 'reports'); if (i >= 0) layers.push(layers.splice(i, 1)[0]); }      // reports stand over everything, the names of places too
     return { version: 8, glyphs: 'glyph://{fontstack}/{range}', sources, layers };
   };

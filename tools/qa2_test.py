@@ -27,7 +27,7 @@ VOICE = """
   const ss = { getVoices: () => [v], speak: u => window.__said.push(u.text), cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {}, speaking: false, pending: false };
   Object.defineProperty(window, 'speechSynthesis', { value: ss, configurable: true });
   window.SpeechSynthesisUtterance = function (t) { this.text = t; };
-  HTMLMediaElement.prototype.play = function () { window.__played.push(String(this.src).slice(0, 5)); return Promise.resolve(); };
+  HTMLMediaElement.prototype.play = function () { window.__played.push(String(this.src).slice(0, 5)); window.__el = this; if (/start/.test(this.src)) window.__start = 1; return Promise.resolve(); };
 """
 bad = []
 def ok(name, cond, extra=''):
@@ -88,7 +88,7 @@ async def main():
         r = await ev("(() => { window.__said.length = 0; window.__played.length = 0; document.querySelector('[data-act=go]').click(); return [window.__said.slice(), window.__played.slice(), !!__masei.state.nav]; })()")
         ok('inside the tap on "navigate", before any position arrives, a silent word is spoken and a silent sound is played: later the phone lets the app speak', r[0] == [' '] and r[1] == ['data:'] and r[2] is False, r)
         await wait_js(pg, "!!(__masei.state.nav && __masei.state.nav.gps)", timeout=15000); await pg.wait_for_timeout(1500)
-        ok('and the first real words come after it', any('דרך צלחה' in x for x in await ev("window.__said.slice()")))
+        ok('and the first real words come after it: the recording, on the very element that the tap unlocked', await ev("window.__start === 1 && window.__played.includes('http:')")); await ev("window.__el.dispatchEvent(new Event('ended'))"); await pg.wait_for_timeout(300); ok('then the phone says how far', any('עד סוף המסלול' in x or 'עד תחילת המסלול' in x for x in await ev("window.__said.slice()")))
         await ctx.close()
 
         # ---- 3. a phone that will not keep its screen on
@@ -110,7 +110,7 @@ async def main():
         ctx, pg = await open_(user_agent=UA); ev = pg.evaluate
         await ev(f"document.querySelector('[data-route=\"{rid}\"]').click()"); await pg.wait_for_timeout(1500)
         row = await ev("[...document.querySelectorAll('#readyBox .row')].map(r => r.innerText.replace(/\\n/g, ' | '))[1]")
-        ok('on an iPhone in Safari the route screen says how to add the app to the home screen, and that without it saved maps can be deleted after a week', 'הוסף למסך הבית' in row and 'עלולות להימחק אחרי שבוע' in row, row)
+        ok('on an iPhone in Safari the route screen says how to add the app to the home screen, and that without it saved maps can be deleted after a week', 'הוספה למסך הבית' in row and 'עלולות להימחק אחרי שבוע' in row, row)
         await ev("document.querySelector('[data-act=home]').click()"); await pg.wait_for_timeout(500)
         await ev("(document.querySelector('[data-act=offline]') || document.querySelector('[data-act=maps]') || [...document.querySelectorAll('#view button')].find(b => b.textContent.includes('מפות בלי קליטה'))).click()"); await pg.wait_for_timeout(800)
         v = await ev("document.querySelector('#view').innerText")
