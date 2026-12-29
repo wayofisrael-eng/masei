@@ -31,7 +31,7 @@ with sync_playwright() as p:
         return None, seen
     C, a = phone(); D, b = phone()
     # ״now?״: a friend who was here, and asked for reminders, hears at once that somebody waits
-    a.goto(U + '/heder/'); a.fill('#dc input', 'בדיקה א'); a.click('#dc .go'); until(a, "!document.querySelector('#room').hidden&&document.querySelectorAll('.pk').length>1"); L = a.url
+    a.goto(U + '/heder/'); q = a.locator('#dc .go').bounding_box(); ok('the button is on the first screen', q['y'] + q['height'] <= 664, q); a.fill('#dc input', 'בדיקה א'); a.click('#dc .go'); until(a, "!document.querySelector('#room').hidden&&document.querySelectorAll('.pk').length>1"); L = a.url
     b.goto(L); until(b, "document.querySelector('#dc > .go')"); b.fill('#dc input', 'בדיקה ב'); b.click('#dc > .go'); ok('two in the room', until(a, "/בדיקה ב/.test(document.querySelector('#stat').textContent)", 40000), a.inner_text('#stat')); time.sleep(3)
     b.keyboard.press('Escape'); b.click('#kmore'); B(b, 'תזכורות לטלפון').click(); B(b, 'להפעיל בטלפון הזה').click(); until(b, "/שלחנו הודעת ניסיון/.test(document.querySelector('#shb').textContent)", 40000); wait(b, 'זה עובד', 60); time.sleep(2); b.goto(U + '/odot/')
     until(a, "/מחכים לחבר/.test(document.querySelector('#stat').textContent)", 60000); a.reload(); until(a, "document.querySelector('#dc > .go')"); a.click('#dc > .go'); until(a, "!document.querySelector('#room').hidden&&!document.querySelector('#wait').hidden"); ok('who waits sees the question on the screen', B(a, 'לשאול אם אפשר עכשיו', '#wait').is_visible(), a.inner_text('#wait')); B(a, 'לשאול אם אפשר עכשיו', '#wait').click()

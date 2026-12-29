@@ -65,10 +65,17 @@ def good(e):
 class Stay(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a): return None
 WEB = urllib.request.build_opener(Stay)
-def post(e, ttl):
+def post(e, ttl):                              # a push service that was busy, or a line that fell: up to three times. A refusal is final
+    end = time.monotonic() + 6                 # the function itself lives ten seconds
+    for n in range(3):
+        s = once(e, ttl, max(1, min(3, end - time.monotonic())))
+        if s and s != 429 and s < 500 or n == 2 or time.monotonic() + .4 + n > end - 1: break
+        time.sleep(.4 + n)
+    return s
+def once(e, ttl, wait=3):
     u = urllib.parse.urlsplit(e); q = urllib.request.Request(e, data=b'', method='POST', headers={'TTL': str(ttl), 'Urgency': 'high', 'Authorization': ticket('https://' + u.netloc), 'Content-Length': '0'})
     try:
-        with WEB.open(q, timeout=4) as r: return r.status
+        with WEB.open(q, timeout=wait) as r: return r.status
     except urllib.error.HTTPError as x: return x.code
     except Exception: return 0
 def mark(e): return hashlib.sha256(e.encode()).hexdigest()[:20]

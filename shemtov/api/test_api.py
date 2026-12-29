@@ -55,6 +55,13 @@ with mock_aws():
     ok('refused: not json, a list', [call(raw=x)[0] for x in ('{', '[1]')] == [400] * 2)
     # ---- reminders
     import base64, hashlib, push
+    real, once, nap, TRY = push.post, push.once, push.time.sleep, []; push.time.sleep = lambda s: None
+    def play(*c): TRY.clear(); L = list(c); push.once = lambda e, ttl, wait=3: TRY.append(e) or L.pop(0); return real('x', 60)
+    ok('a busy push service: again, up to three times', (play(503, 0, 201), len(TRY)) == (201, 3) and (play(500, 429, 0), len(TRY)) == (0, 3) and (play(201), len(TRY)) == (201, 1))
+    ok('a refusal is final', (play(410), len(TRY)) == (410, 1) and (play(403), len(TRY)) == (403, 1))
+    clk = push.time.monotonic; T0 = [0]; push.time.monotonic = lambda: T0[0]
+    def slow(e, ttl, wait=3): T0[0] += wait; TRY.append(wait); return 0
+    TRY.clear(); push.once = slow; real('x', 60); ok('and never longer than the function lives', T0[0] <= 7 and len(TRY) > 1, (T0, TRY)); push.once, push.time.sleep, push.time.monotonic = once, nap, clk
     GOT = []; push.post = lambda e, ttl: GOT.append((e, ttl)) or (410 if 'gone' in e else 201)
     def bell(**k): r = app.handler({'rawPath': '/api/push', 'body': json.dumps({'id': R, 'a': A, **k})}, None); return r['statusCode'], json.loads(r['body'])
     E1, E2, E3 = 'https://fcm.googleapis.com/fcm/send/abcdefgh', 'https://web.push.apple.com/QHhhhhhhhhhh', 'https://updates.push.services.mozilla.com/wpush/v2/gone'
