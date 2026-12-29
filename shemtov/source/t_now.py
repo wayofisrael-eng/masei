@@ -22,7 +22,7 @@ with sync_playwright() as p:
             g.set_viewport_size({'width':w,'height':832});g.wait_for_timeout(80);ok(f'fits {n} {w}',g.evaluate('document.documentElement.scrollWidth<=innerWidth'))
         g.screenshot(path=f'o_{n}.png',full_page=True)
     def card(g):                                     # הכותרת, הכפתור הצהוב, והשקטים. אף פעם לא שני צהובים
-        l=g.evaluate("[...document.querySelectorAll('#wait button')].map(b=>[b.textContent,getComputedStyle(b).backgroundColor])");y=[t for t,c in l if c=='rgb(231, 220, 122)'];len(y)<2 or bad.append('two yellow '+str(l));return g.locator('#wait h2').inner_text(),y[0] if y else '',[t for t,_ in l if t not in y]
+        l=g.evaluate("[...document.querySelectorAll('#wait button')].map(b=>[b.textContent,getComputedStyle(b).backgroundColor])");y=[t for t,c in l if c=='rgb(255, 210, 87)'];len(y)<2 or bad.append('two yellow '+str(l));return g.locator('#wait h2').inner_text(),y[0] if y else '',[t for t,_ in l if t not in y]
     def room(name,path='/heder/'):
         g=phone();g.goto(U+path);g.fill('#dc input',name);g.click('#dc .go');until(g,"!document.querySelector('#room').hidden&&document.querySelectorAll('.pk').length>1");return g,g.url
     def enter(g,L,name=None):

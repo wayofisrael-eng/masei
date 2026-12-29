@@ -20,5 +20,5 @@ with sync_playwright() as p:
     g.goto(U+'/bracha/');g.fill('#bn','נועם');g.wait_for_timeout(300);L=g.evaluate("decodeURIComponent(document.querySelector('#wa').href)");l=[x for x in L.split() if '#b=' in x][0];ok('blessing link is from the root',l.startswith(U+'/#b='),l);g.goto('about:blank');g.goto(l);g.wait_for_timeout(900);ok('blessing opens',g.locator('#rv').is_visible())
     g.goto(U+'/kohelet/');g.click('#kinv');g.wait_for_timeout(700);ok('Kohelet to the room',g.locator('#door').is_visible() and 'קהלת, פרק' in g.locator('.stp').inner_text(),g.url);ok('no errors',not er,er)
     # בתוך מסגרת באתר העמותה
-    g.set_content(f'<iframe src="{U}/" width=380 height=800></iframe>');g.wait_for_timeout(900);f=g.frames[1];ok('in a frame the room opens outside',f.evaluate("document.querySelector('.dr a.b').target")=='_blank')
+    g.set_content(f'<iframe src="{U}/" width=380 height=800></iframe>');g.wait_for_timeout(900);f=g.frames[1];ok('in a frame the room opens outside',f.evaluate("document.querySelector('.pn a.cta').target")=='_blank')
 print('RESULT',bad or 'all passed')

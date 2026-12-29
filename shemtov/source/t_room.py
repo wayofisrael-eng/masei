@@ -29,7 +29,7 @@ with sync_playwright() as p:
     time.sleep(2.5);b=phone();b.goto(L);ok('the friend sees who invites',until(b,"/עידן מחכה לך בפנים/.test(document.querySelector('#dc').textContent)"),b.locator('#dc').inner_text());b.screenshot(path='r3.png')
     b.fill('#dc input','נועם');ok('the typed name is readable',b.evaluate("getComputedStyle(document.querySelector('#dc input')).color")=='rgb(22, 35, 63)');b.click('.go')
     ok('both see each other',until(a,"_t.state().P[0]&&_t.state().P[0].nm==='נועם'") and until(b,"_t.state().P[0]&&_t.state().P[0].nm==='עידן'"),(st(a),st(b)))
-    ok('directly connected',until(a,"_t.state().P[0].open") and until(b,"_t.state().P[0].open"),(st(a),st(b)));ok('waiting card is gone',not a.locator('#wait').is_visible())
+    ok('directly connected',until(a,"_t.state().P[0].open") and until(b,"_t.state().P[0].open"),(st(a),st(b)));a.wait_for_timeout(3200);ok('waiting card is gone',not a.locator('#wait').is_visible())
     n=srv.N[0];time.sleep(6);ok('then the server rests',srv.N[0]-n<=5,srv.N[0]-n)
     b.locator('.pk').nth(4).click();ok('a touch is seen at the friend',until(a,"document.querySelector('.pk[data-i=\"4\"]').classList.contains('fr')"));ok('panel with commentators',b.locator('.pn .r').first.locator('button').count()==4)
     b.locator('.pn button',has_text='רש״י').click();ok('Rashi opens at both',until(a,"/פירוש Rashi_on_Ecclesiastes.1.5/.test(document.querySelector('.pn')?.textContent||'')") and until(b,"/פירוש Rashi/.test(document.querySelector('.pn').textContent)"));b.screenshot(path='r4.png')
