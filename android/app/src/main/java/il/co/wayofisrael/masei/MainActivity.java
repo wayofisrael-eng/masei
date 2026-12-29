@@ -15,8 +15,13 @@ public class MainActivity extends LauncherActivity {
         if (in != null && Intent.ACTION_SEND.equals(in.getAction())) {
             CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT); if (t != null) { got = Place.read(t.toString()); if (got == null && t.length() < 80 && !t.toString().contains("://")) got = Place.search(t.toString().trim()); }
         } else if (in != null && in.getData() != null) got = Place.read(in.getDataString());
-        if (got != null) target = Uri.parse(got);
-        setIntent(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));      // what another app sent goes no further than the place that was read from it
+        // What another app sent goes no further than the place that was read from it. The flags stay as they came:
+        // without "new task" the launcher starts itself again, and again, and never gets to the browser.
+        if (in != null && (got != null || in.getData() != null || Intent.ACTION_SEND.equals(in.getAction()))) {
+            Intent clean = new Intent(this, MainActivity.class).setFlags(in.getFlags());
+            if (got != null) { target = Uri.parse(got); clean.setAction(Intent.ACTION_VIEW).setData(target); } else clean.setAction(Intent.ACTION_MAIN);
+            setIntent(clean);
+        }
         super.onCreate(state);
     }
 
