@@ -6,7 +6,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         pg = await b.new_page(viewport={'width': 390, 'height': 844})
         await pg.goto(__import__('os').environ.get('MASEI_URL', 'http://localhost:8765/index.html')); await pg.wait_for_timeout(2500)
-        await pg.evaluate("localStorage.setItem('masei.terms','1'); document.querySelector('#first').hidden = true")
+        await pg.evaluate("localStorage.setItem('masei.terms','2'); document.querySelector('#first').hidden = true")
         await pg.wait_for_timeout(2500)
         for q in sys.argv[1:]:
             await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', q); await pg.wait_for_timeout(120)

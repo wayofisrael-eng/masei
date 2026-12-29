@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
@@ -13,6 +13,8 @@ for d in ('fonts', 'vendor'):
     for f in sorted(os.listdir(os.path.join(src, d))): shutil.copyfile(os.path.join(src, d, f), os.path.join(out, d, f)); SHELL_FILES.append(d + '/' + f)
 shutil.rmtree(os.path.join(out, 'voices'), ignore_errors=True)       # only recordings that voices.json names go out, and they are kept for use without reception
 for x in json.load(open(os.path.join(src, 'voices.json'), encoding='utf-8'))['v']: os.makedirs(os.path.join(out, 'voices'), exist_ok=True); shutil.copyfile(os.path.join(src, 'voices', x['f']), os.path.join(out, 'voices', x['f'])); SHELL_FILES.append('voices/' + x['f'])
+shutil.rmtree(os.path.join(out, 'photos'), ignore_errors=True); os.makedirs(os.path.join(out, 'photos'))
+for x in json.load(open(os.path.join(src, 'photos.json'), encoding='utf-8'))['p']: shutil.copyfile(os.path.join(src, 'photos', x['i'] + '.webp'), os.path.join(out, 'photos', x['i'] + '.webp')); SHELL_FILES.append('photos/' + x['i'] + '.webp')
 html = open(os.path.join(src, 'index.html'), encoding='utf-8').read()
 html = re.sub(r'<meta name="claude:search"[^>]*>\n?', '', html)
 html = html.replace('<title>מסעי: ניווט שטח (אב-טיפוס)</title>', '<title>ידיעת דרך · מסעי: ניווט שטח 4X4</title>')

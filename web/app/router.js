@@ -118,7 +118,7 @@
   const factor = fl => { const c = fl & 7; return VMAX / (c ? SPEED[c] : TRACK[fl >> 3 & 7]); };
   function route(A, Bq, opt) {
     if (!meta || !A || !Bq) return null;
-    const maxPops = (opt && opt.maxPops) || 3e6, T = !!(opt && opt.time);
+    const maxPops = (opt && opt.maxPops) || 3e6, T = !!(opt && opt.time), mul = opt && opt.mul;        // mul(class, grade, key): makes a road dearer than it is, to find another way
     const BA = bands[A.b], BB = bands[Bq.b]; if (!BA || !BB) return null;
     const oneA = BA.eFlags[A.e] >> 6, oneB = BB.eFlags[Bq.e] >> 6, fA = T ? factor(BA.eFlags[A.e]) : 1, fB = T ? factor(BB.eFlags[Bq.e]) : 1;
     let best = Infinity, how = null;                                     // how: 'same', or the goal node the way ends through
@@ -160,12 +160,12 @@
       for (let a = B.adjOff[li], z = B.adjOff[li + 1]; a < z; a++) {
         const r = adj[a], e = r >> 1, dir = r & 1, one = B.eFlags[e] >> 6;
         if (dir ? one === 1 : one === 2) continue;
-        relax(dir ? B.base + B.eFrom[e] : B.eTo[e], g + (T ? B.eLen[e] * factor(B.eFlags[e]) : B.eLen[e]), r, B.i);
+        relax(dir ? B.base + B.eFrom[e] : B.eTo[e], g + (T ? B.eLen[e] * factor(B.eFlags[e]) : B.eLen[e]) * (mul ? mul(B.eFlags[e] & 7, B.eFlags[e] >> 3 & 7, B.i * 8388608 + e) : 1), r, B.i);
       }
     }
     if (!how) return null;
     const cg = B => e => [B.eFlags[e] & 7, B.eFlags[e] >> 3 & 7];
-    if (how === 'same') { const d = Math.abs(Bq.along - A.along); return { pts: part(BA, A.e, A.along, Bq.along), m: T ? d : best, cost: best, parts: [[d].concat(cg(BA)(A.e))] }; }
+    if (how === 'same') { const d = Math.abs(Bq.along - A.along); return { pts: part(BA, A.e, A.along, Bq.along), m: T ? d : best, cost: best, parts: [[d].concat(cg(BA)(A.e))], keys: [A.b * 8388608 + A.e] }; }
     const chain = []; let v = end, first = 0;
     for (;;) {
       const B = bandOf(v), li = v - B.base, r = B.prev[li];
@@ -181,7 +181,9 @@
     const parts = [[first === -1 ? A.along : A.len - A.along].concat(cg(BA)(A.e))];
     for (let k = chain.length - 1; k >= 0; k--) { const [P, e] = chain[k]; parts.push([P.eLen[e]].concat(cg(P)(e))); }
     parts.push([how === 'u' ? Bq.along : Bq.len - Bq.along].concat(cg(BB)(Bq.e)));
-    return { pts: out, m: T ? parts.reduce((a, x) => a + x[0], 0) : best, cost: best, parts, edges: chain.length + 2, pops };
+    const keys = [A.b * 8388608 + A.e]; for (let k = chain.length - 1; k >= 0; k--) keys.push(chain[k][0].i * 8388608 + chain[k][1]); keys.push(Bq.b * 8388608 + Bq.e);
+    if (mul && T) { best = parts[0][0] * fA + parts[parts.length - 1][0] * fB; for (const [P, e] of chain) best += P.eLen[e] * factor(P.eFlags[e]); }      // the true time, without what was added
+    return { pts: out, keys, m: T ? parts.reduce((a, x) => a + x[0], 0) : best, cost: best, parts, edges: chain.length + 2, pops };
   }
 
   // The dirt road that a point stands on, followed both ways until it ends: at an asphalt road, at a dead end, or at a fork with no way straight on.
