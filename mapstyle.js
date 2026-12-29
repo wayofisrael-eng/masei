@@ -93,7 +93,7 @@
       { id: 'rd-mk-road', sl: 'roads', type: 'line', minzoom: 11, filter: ['all', marked, ['!', isKind('path', 'track')]], paint: { 'line-color': mk('mk'), 'line-width': z(11, 1.3, 14, 2.2), 'line-offset': zk(RW, 1.6, 11, 0.8, 14, 2.4, 17, 5.5) } },
       '@routes',
       // the sign itself, as it is painted on the rocks: it shows over the golden line too, so a driver knows which colour to look for
-      { id: 'mk-sign', sl: 'roads', type: 'symbol', minzoom: 13, filter: O.hike ? marked : ['all', marked, ['!', isKind('path')]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 230, 'icon-image': ['concat', 'mks-', ['get', 'mk']], 'icon-size': z(13, 0.7, 16, 1), 'icon-rotation-alignment': 'viewport', 'icon-padding': 8 } },
+      { id: 'mk-sign', sl: 'roads', type: 'symbol', minzoom: 13, filter: O.hike ? marked : ['all', marked, ['!', isKind('path')]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'icon-image': ['concat', 'mks-', ['get', 'mk']], 'icon-size': z(13, 0.7, 16, 1), 'icon-rotation-alignment': 'viewport', 'icon-padding': 8 } },
       ...(O.grades ? [{ id: 'rd-gnum', sl: 'roads', type: 'symbol', minzoom: 13, filter: ['all', tr, ['in', ['get', 'g'], ['literal', [3, 4, 5]]]], layout: { 'symbol-placement': 'line', 'symbol-spacing': 300, 'icon-image': ['concat', 'gnum-' + theme + '-', ['to-string', ['get', 'g']]], 'icon-rotation-alignment': 'viewport', 'icon-padding': 8 } }] : []),
       '@heritage',
       // labels
@@ -120,18 +120,21 @@
     const notSel = ['!=', ['get', 'id'], sel || ''], isSel = ['==', ['get', 'id'], sel || ''];
     const round = { 'line-cap': 'round', 'line-join': 'round' };
     return [
-      { id: 'rt-idle-case', type: 'line', source: 'routes', filter: notSel, layout: round, paint: { 'line-color': '#13204A', 'line-opacity': sel ? 0.4 : 1, 'line-width': z(6, 3.6, 10, 5.5, 14, 9) } },
-      { id: 'rt-idle', type: 'line', source: 'routes', filter: notSel, layout: round, paint: { 'line-color': P.gold, 'line-opacity': sel ? 0.4 : 1, 'line-width': z(6, 2, 10, 3.2, 14, 5.6) } },
-      { id: 'rt-idle-gap', type: 'line', source: 'gaps', filter: notSel, paint: { 'line-color': P.gold, 'line-opacity': sel ? 0.4 : 1, 'line-width': 2.2, 'line-dasharray': [1, 2.5] } },
+      { id: 'rt-idle-case', type: 'line', source: 'routes', filter: notSel, layout: { ...round, visibility: 'none' }, paint: { 'line-color': '#13204A', 'line-opacity': sel ? 0.4 : 1, 'line-width': z(6, 3.6, 10, 5.5, 14, 9) } },
+      { id: 'rt-idle', type: 'line', source: 'routes', filter: notSel, layout: { ...round, visibility: 'none' }, paint: { 'line-color': P.gold, 'line-opacity': sel ? 0.4 : 1, 'line-width': z(6, 2, 10, 3.2, 14, 5.6) } },
+      { id: 'rt-idle-gap', type: 'line', source: 'gaps', filter: notSel, layout: { visibility: 'none' }, paint: { 'line-color': P.gold, 'line-opacity': sel ? 0.4 : 1, 'line-width': 2.2, 'line-dasharray': [1, 2.5] } },
       { id: 'rt-sel-case', type: 'line', source: 'routes', filter: isSel, layout: round, paint: { 'line-color': '#13204A', 'line-width': z(6, 5, 14, 10, 18, 16) } },
       { id: 'rt-sel-gap', type: 'line', source: 'gaps', filter: isSel, paint: { 'line-color': P.gold, 'line-width': z(6, 2, 14, 4), 'line-dasharray': [0.8, 1.8] } },
       { id: 'rt-sel', type: 'line', source: 'routes', filter: isSel, layout: round, paint: { 'line-color': P.gold, 'line-width': z(6, 3, 14, 6.5, 18, 11) } },
+      { id: 'rt-done', type: 'line', source: 'done', layout: round, paint: { 'line-color': '#AEBAE0', 'line-width': z(6, 2, 14, 4.5, 18, 7), 'line-dasharray': [0.05, 1.9] } },      // what is already behind the vehicle
+      { id: 'ah-case', type: 'line', source: 'ahead', layout: round, paint: { 'line-color': '#13204A', 'line-width': z(6, 5, 14, 10, 18, 16) } },
+      { id: 'ah', type: 'line', source: 'ahead', layout: round, paint: { 'line-color': ['case', ['==', ['get', 'c'], 1], '#3D8BFF', ['==', ['get', 'f'], 1], '#CF9F2C', P.gold], 'line-width': z(6, 3, 14, 6.5, 18, 11) } },
       // where the chosen route runs on a road that the map grades 3 to 5, the grade's colour runs inside the gold line
       { id: 'rt-grade', type: 'line', source: 'grade', layout: round, paint: { 'line-color': ['match', ['get', 'g'], 3, P.g3, 4, P.g4, 5, P.g5, P.g4], 'line-width': z(6, 1.2, 14, 3, 18, 5.5) } },
       // the way to where the route begins: blue and broken, so it is never taken for the route itself
       { id: 'leg-case', type: 'line', source: 'leg', layout: round, paint: { 'line-color': '#FFFFFF', 'line-width': z(6, 5, 14, 10, 18, 16) } },
       { id: 'leg', type: 'line', source: 'leg', layout: { 'line-join': 'round' }, paint: { 'line-color': '#1E6FE0', 'line-width': z(6, 3, 14, 6.5, 18, 11), 'line-dasharray': [2, 0.9] } },
-      { id: 'rt-done', type: 'line', source: 'done', layout: round, paint: { 'line-color': '#8F877B', 'line-width': z(6, 3, 14, 6.5, 18, 11) } },      // what is already behind the vehicle
+      { id: 'ah-arrow', type: 'symbol', source: 'ahead', minzoom: 11.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 80, 'icon-image': 'rt-arr', 'icon-size': z(12, 0.6, 17, 1), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map' } },
       { id: 'rt-arrow', type: 'symbol', source: 'routes', filter: isSel, minzoom: 12.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'rt-arr', 'icon-size': z(12, 0.55, 17, 1), 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-rotation-alignment': 'map' } },      // which way the route goes
       { id: 'rt-km-dot', type: 'circle', source: 'km', minzoom: 8.5, paint: { 'circle-radius': z(9, 6.5, 14, 9.5), 'circle-color': '#13204A', 'circle-stroke-color': P.gold, 'circle-stroke-width': 1.5 } },
       { id: 'rt-km-txt', type: 'symbol', source: 'km', minzoom: 8.5, layout: { 'text-field': ['get', 'km'], 'text-font': ['RubikBold'], 'text-size': z(9, 8.5, 14, 11.5), 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#F4F6FC' } },
@@ -250,6 +253,7 @@
       reports: { type: 'geojson', data: data.reports },
       km: { type: 'geojson', data: data.km || { type: 'FeatureCollection', features: [] } },
       done: { type: 'geojson', data: data.done || { type: 'FeatureCollection', features: [] } },
+      ahead: { type: 'geojson', data: data.ahead || { type: 'FeatureCollection', features: [] } },
       grade: { type: 'geojson', data: data.grade || { type: 'FeatureCollection', features: [] } },
       openwater: { type: 'geojson', data: data.water || { type: 'FeatureCollection', features: [] } },
       topic: { type: 'geojson', data: data.topic || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 34, clusterMaxZoom: 11 },
