@@ -11,14 +11,15 @@ const ilm=()=>{const [h,m]=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerus
 // מה יש לומר: תשובה חדשה מחבר, או לימוד שמתחיל עוד מעט. ״אפשר עכשיו?״ מלפני שעה כבר לא נכון, ולא מסתיר תזכורת
 function words({x,s},seen){if(!s||s.del)return [];const o=[],f=(Array.isArray(s.nm)?s.nm:x.n||[]).map(n=>cut(n,20)).filter(n=>n&&n!==x.u).slice(-3),w=f.length?' עם '+f.join(' ו'):'',url='/heder/#r='+x.id+'.'+x.k,l=(Array.isArray(s.th)?s.th:[]).filter(e=>e&&SAY[e.k]&&cut(e.n,20)!==x.u&&e.t>Math.max(x.sn||0,seen[x.id]||0)&&(e.k!=='h'||s.hm!==e.i&&Date.now()-e.t<18e5)).sort((a,b)=>a.t-b.t).pop();
  if(l)o.push({id:x.id,t:l.t,title:cut(l.n,20)||'חבר ללימוד',body:cut([SAY[l.k](),l.x].filter(Boolean).join(' '),140),tag:'n'+x.id,url});
- const p=s.pl&&(s.pl.ok||[]).length>1?s.pl:s.pl&&s.pl.pv;if(p&&/^\d\d:\d\d$/.test(p.t)&&(p.f!=='o'||p.s===new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date()))){const d=(+p.t.slice(0,2)*60+ +p.t.slice(3)-ilm()+1440)%1440;if(d<=20||d>=1435)o.push({id:x.id,rem:1,title:'לומדים'+(w||' ביחד')+(d&&d<=20?` בעוד ${d===1?'דקה':d+' דקות'}`:' עכשיו'),body:`השעה שקבעתם: ${p.t}. נוגעים, ונכנסים ישר לחדר.`,tag:'t'+x.id,url})}
+ const p=s.pl&&(s.pl.ok||[]).length>1?s.pl:s.pl&&s.pl.pv;if(p&&/^\d\d:\d\d$/.test(p.t)&&(p.f!=='o'||p.s===new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date()))){const d=(+p.t.slice(0,2)*60+ +p.t.slice(3)-ilm()+1440)%1440;if(d<=20||d>=1435)o.push({id:x.id,rem:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date())+p.t,title:'לומדים'+(w||' ביחד')+(d&&d<=20?` בעוד ${d===1?'דקה':d+' דקות'}`:' עכשיו'),body:`השעה שקבעתם: ${p.t}. נוגעים, ונכנסים ישר לחדר.`,tag:'t'+x.id,url})}
  return o}
 const show=n=>self.registration.showNotification(n.title,{body:n.body,tag:n.tag,renotify:true,lang:'he',dir:'rtl',icon:'/icon-192.png',badge:'/badge.png',data:{url:n.url||'/heder/'}});
 self.addEventListener('push',e=>e.waitUntil((async()=>{
  const t=await get('try',0);if(Date.now()-t<120000){await set('try',0);return show({title:'זה עובד',body:'כך תיראה תזכורת לפני לימוד, או תשובה מחבר.',tag:'try'})}
  const L=(await get('rooms',[])).filter(x=>x.pu),seen=await get('seen',{});let o=[];
  try{for(const r of await Promise.allSettled(L.map(look)))if(r.status==='fulfilled'&&r.value)o.push(...words(r.value,seen))}catch{}
- const rem=o.filter(n=>n.rem),nw=o.filter(n=>!n.rem);o=nw.length?nw:rem;
+ // תשובה שעוד לא ראו לא מסתירה את התזכורת. כל תזכורת מופיעה פעם אחת ליד הודעות אחרות
+ const told=await get('told',{}),rem=o.filter(n=>n.rem),nw=o.filter(n=>!n.rem),due=rem.filter(n=>told[n.id]!==n.rem);o=[...due,...nw];if(!o.length)o=rem;
  if(!o.length)return show({title:'חדר הלימוד שלכם',body:'יש שם משהו חדש. נוגעים כדי לראות.',tag:'any',url:L.length===1?'/heder/#r='+L[0].id+'.'+L[0].k:'/heder/'});
- for(const n of nw)seen[n.id]=n.t;await set('seen',seen);await Promise.all(o.slice(0,3).map(show))})()));
+ for(const n of nw)seen[n.id]=n.t;for(const n of due)told[n.id]=n.rem;await set('seen',seen);await set('told',told);await Promise.all(o.slice(0,3).map(show))})()));
 self.addEventListener('notificationclick',e=>{e.notification.close();const u=new URL(e.notification.data?.url||'/heder/',self.location.origin).href;e.waitUntil((async()=>{for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))if(c.url===u&&'focus' in c)return c.focus();return self.clients.openWindow(u)})())});

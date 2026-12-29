@@ -39,7 +39,7 @@ with sync_playwright() as p:
     a.goto(U + '/heder/'); a.fill('#dc input', 'בדיקה א'); B(a, 'לקבוע לזמן אחר', '#dc').click(); until(a, "document.querySelector('#shb input[type=time]')")
     z = datetime.datetime.now(IL) + datetime.timedelta(minutes=18); a.fill('#shb input[type=date]', z.strftime('%Y-%m-%d')); a.fill('#shb input[type=time]', z.strftime('%H:%M')); B(a, 'להציע לחברים').click()
     ok('offered', until(a, "/להודיע לי בטלפון כשיענו/.test(document.querySelector('#shb').textContent)")); L = a.url
-    B(a, 'להודיע לי בטלפון').click(); B(a, 'להפעיל בטלפון הזה').click(); ok('turned on', until(a, "/שלחנו הודעת ניסיון/.test(document.querySelector('#shb').textContent)", 40000), a.inner_text('#shb'))
+    B(a, 'להודיע לי בטלפון').click(); B(a, 'להפעיל בטלפון הזה').click(); ok('turned on', until(a, "/שלחנו הודעת ניסיון/.test(document.querySelector('#shb').textContent)", 40000), a.inner_text('#shb').replace('\n', ' / ')[-170:])
     s, l = wait(a, 'זה עובד', 60); ok('the try arrived', s is not None, '%s sec %s' % (s, l)); time.sleep(3); a.goto(U + '/odot/')
     b.goto(L); until(b, "document.querySelector('.dl .acts')"); b.fill('#dc input', 'בדיקה ב'); B(b, 'מתאים לי', '.dl').click()
     s, l = wait(a, 'מתאים לי', 60); ok('the answer of the friend arrived, with his words', s is not None, '%s sec %s' % (s, l))
