@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'il.co.wayofisrael.masei'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'il.co.wayofisrael.masei'
+        minSdk 26
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv('MASEI_CODE') ?: '1')
+        versionName System.getenv('MASEI_NAME') ?: 'dev'
+        resourceConfigurations += ['iw', 'he', 'en']
+    }
+    signingConfigs { release {
+        def f = System.getenv('MASEI_KS')
+        if (f) { storeFile file(f); storePassword System.getenv('MASEI_KP'); keyAlias 'masei'; keyPassword System.getenv('MASEI_KP') }
+    } }
+    buildTypes { release { minifyEnabled false; signingConfig System.getenv('MASEI_KS') ? signingConfigs.release : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.2'
+    testImplementation 'junit:junit:4.13.2'
+}

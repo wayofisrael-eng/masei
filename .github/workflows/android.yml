@@ -1,0 +1,44 @@
+# Builds the Android app: a thin shell that opens Masei in the phone's browser and takes places from other apps.
+# The signing key is made here once and kept only in the nonprofit's private bucket. It is never printed and never in the repository.
+name: android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions: {id-token: write, contents: read}
+concurrency: masei-android
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: The code
+        run: git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
+      - name: Gradle
+        run: |
+          curl -fsSL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          echo "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  /tmp/g.zip" | sha256sum -c
+          unzip -q /tmp/g.zip -d /tmp
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with: {role-to-assume: 'arn:aws:iam::223271593035:role/masei-deploy', role-session-name: masei-android, aws-region: il-central-1}
+      - name: The signing key
+        run: |
+          B=s3://masei-deploy-223271593035/android; umask 077
+          if ! aws s3 ls $B/masei.p12 >/dev/null 2>&1; then
+            openssl rand -hex 24 | tr -d '\n' > /tmp/kp
+            keytool -genkeypair -keystore /tmp/masei.p12 -storetype PKCS12 -alias masei -keyalg RSA -keysize 4096 -validity 14600 -storepass:file /tmp/kp -keypass:file /tmp/kp -dname "CN=Masei, O=Yediat Derech Israel, C=IL"
+            aws s3 cp --quiet --sse AES256 /tmp/masei.p12 $B/masei.p12 && aws s3 cp --quiet --sse AES256 /tmp/kp $B/kp
+          else aws s3 cp --quiet $B/masei.p12 /tmp/masei.p12 && aws s3 cp --quiet $B/kp /tmp/kp; fi
+          echo "::add-mask::$(cat /tmp/kp)"
+          echo "::notice title=certificate::$(keytool -list -v -keystore /tmp/masei.p12 -storepass:file /tmp/kp -alias masei 2>/dev/null | grep 'SHA256:' | head -1 | sed 's/.*SHA256: //')"
+      - name: Build and test
+        run: |
+          export MASEI_KS=/tmp/masei.p12 MASEI_KP="$(cat /tmp/kp)" MASEI_CODE=$GITHUB_RUN_NUMBER MASEI_NAME="0.22.$GITHUB_RUN_NUMBER"
+          cd android; if ! /tmp/gradle-8.11.1/bin/gradle --no-daemon -q testReleaseUnitTest assembleRelease bundleRelease >/tmp/out 2>&1; then echo "::error title=build::$(grep -v '^$' /tmp/out | head -25 | tr '\n' ' ' | cut -c1-1500)"; exit 1; fi
+          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/yediat-derech.apk; cp app/build/outputs/bundle/release/app-release.aab /tmp/apk/yediat-derech.aab
+          BT=$(ls -d $ANDROID_HOME/build-tools/3* | sort -V | tail -1); $BT/apksigner verify --print-certs /tmp/apk/yediat-derech.apk | head -3; $BT/aapt2 dump badging /tmp/apk/yediat-derech.apk | head -4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: {name: yediat-derech, path: /tmp/apk, retention-days: 30}
+      - if: always()
+        run: rm -f /tmp/kp /tmp/masei.p12
