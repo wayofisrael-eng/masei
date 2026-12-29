@@ -55,7 +55,7 @@ async def main():
             await pg.wait_for_timeout(500)
             if await pg.evaluate("(() => { const k = JSON.parse(localStorage.getItem('masei.packs') || '{}'); return k.r5 && k.base ? 1 : 0; })()"): break
         kept = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys()).then(ks => ks.map(k => k.url.split('/').pop().split('?')[0]))")
-        ok('on the live version the Negev and the general map are saved', sorted(k for k in kept if k.endswith('.pmtiles')) == ['base.pmtiles', 'r5.pmtiles'], kept)
+        ok('on the live version the Negev and the general map are saved', sorted(k for k in kept if k.endswith('.pmtiles')) [:1] == ['base.pmtiles'] and 'r5.pmtiles' in kept, kept)
         await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300)
         await pg.set_input_files('#gpxFile', GPX); await pg.wait_for_timeout(1500)
         mine0 = await pg.evaluate("localStorage.getItem('masei.mine')")

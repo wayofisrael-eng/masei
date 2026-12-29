@@ -52,7 +52,7 @@ async def main():
         await card(pg, DAN)
         ok('a link with #h= opens the card of that place from the Bible', await ev("document.querySelector('#view h2').textContent") == H[DAN]['h'])
         await pg.click('[data-act=hershare]'); await pg.wait_for_timeout(1200); sh = (await ev("window.__shared"))[-1]
-        want = f"{H[DAN]['h']}, מקום מהמקרא\n\"{H[DAN]['x']}\"\n{H[DAN]['r']}\n\nמסעי · ניווט השטח של עמותת ידיעת דרך ישראל\nhttps://wayofisrael-eng.github.io/masei/#h={DAN}"
+        want = f"{H[DAN]['h']}, מקום מהמקרא\n{H[DAN]['w']}\n\"{H[DAN]['x']}\"\n{H[DAN]['r']}\n\nמסעי · ניווט השטח של עמותת ידיעת דרך ישראל\nhttps://wayofisrael-eng.github.io/masei/#h={DAN}"
         ok('"pass the verse on" shares the name, the verse letter for letter as in the file, its source, and a link back to the place', sh['text'] == want, sh['text'])
         png = base64.b64decode(await ev(FILE)); w, h = struct.unpack('>II', png[16:24])
         ok('with a picture: a PNG of 1080 by 1350, named for the place', png[:8] == b'\x89PNG\r\n\x1a\n' and (w, h) == (1080, 1350) and sh['files'][0][0] == f'masei-{DAN}.png' and sh['files'][0][2] > 30000, (w, h, sh['files']))

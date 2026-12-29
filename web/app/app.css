@@ -493,3 +493,24 @@ svg.mks{width:30px;height:22px;flex:none;vertical-align:middle}
 .instc{display:flex;align-items:stretch;background:var(--chip);border:1.5px solid #F0B429;border-radius:16px;margin:0 0 10px}.instc button{border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;min-height:52px}.instc button:first-child{flex:1;display:flex;align-items:center;gap:10px;text-align:start;padding:8px 12px}.instc button:last-child{width:46px;font-size:22px;color:var(--soft)}.instc svg{flex:none;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.instc b,.instc small{display:block}.instc small{color:var(--soft);font-size:12.5px}
 @media (max-height:600px){.instc{display:none}}
 .note .btn2{color:var(--ink)}
+
+/* the verse of the place, first on the home screen */
+.vcard{display:block;width:100%;text-align:start;background:none;color:inherit;border:0;border-inline-start:4px solid var(--gold);border-radius:4px;padding:3px 12px 4px;margin:0 0 12px}
+.vcard small{display:block;font-size:13.5px;line-height:1.4;opacity:.82}
+.vcard .vw{display:block;font-size:16.5px;line-height:1.35;margin:1px 0 3px}
+.vcard .vx{display:block;font-size:16.5px;line-height:1.55;margin:2px 0}
+.herw{font-size:18px;font-weight:600;line-height:1.4;margin:2px 0 8px}
+.vcard .vr{display:flex;justify-content:space-between;gap:10px}.vcard .vr i{font-style:normal;font-weight:600}
+@media (max-height:790px){#homeTop{display:flex;flex-direction:column}#homeTop>.instc{order:9;margin-top:12px}}
+@media (max-height:690px){.vcard .vw+.vx{display:none}}
+@media (max-height:600px){.vcard{display:none}}
+
+/* the board pulled down on a route: the button that starts the drive is still in sight */
+.gopill{display:none;position:absolute;inset-inline-end:16px;top:34px;background:var(--gold);color:#13204A;border-radius:14px;min-height:48px;padding:0 16px;font-weight:700;font-size:16.5px;z-index:2}
+#sheet.peek #view:has(#statBox) .gopill{display:block}#sheet.peek #view:has(#statBox) .back{display:none}#sheet.peek #view:has(#statBox) h2{padding-inline-end:140px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#sheet.peek #view:has(#statBox) .chips{padding-inline-end:140px;flex-wrap:nowrap;overflow:hidden}
+
+#qMic{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:none;order:2}#qMic[hidden]{display:none}.sbar #qMic svg{display:block}
+#qMic.on{background:var(--gold)}#qMic.on svg{stroke:#13204A}
+
+.rate{display:flex;align-items:center;gap:12px;margin:12px 0 4px;flex-wrap:wrap}.rate>div{display:flex}.rate button{width:44px;height:44px;display:grid;place-items:center;background:none;padding:0}.rate svg{width:28px;height:28px;fill:none;stroke:var(--soft);stroke-width:1.6;stroke-linejoin:round}.rate button.on svg{fill:var(--gold);stroke:var(--gold)}.rate small{font-size:14px;line-height:1.4;flex:1;min-width:130px}

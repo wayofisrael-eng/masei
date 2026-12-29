@@ -100,7 +100,7 @@
       { id: 'ww-name', sl: 'waterways', type: 'symbol', minzoom: 12, filter: ['has', 'name'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'text-letter-spacing': 0.04, 'symbol-spacing': 420 }, paint: { 'text-color': P.waterText, ...label } },
       { id: 'rd-name', sl: 'roads', type: 'symbol', minzoom: 12.5, filter: ['all', ['has', 'name'], ['!', ['has', 'ref']]], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': F, 'text-size': 11.5, 'symbol-spacing': 480 }, paint: { 'text-color': P.soft, ...label } },
       { id: 'rd-ref', sl: 'roads', type: 'symbol', minzoom: 8, filter: ['has', 'ref'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'ref'], 'text-font': B, 'text-size': 10.5, 'symbol-spacing': 520, 'text-rotation-alignment': 'viewport' }, paint: { 'text-color': P.soft, 'text-halo-color': P.road, 'text-halo-width': 2.4 } },
-      { id: 'poi', sl: 'pois', type: 'symbol', minzoom: 10, layout: { 'icon-image': ['concat', 'poi-' + theme + '-', ['get', 'kind']], 'icon-size': 0.5, 'icon-allow-overlap': false,
+      { id: 'poi', sl: 'pois', type: 'symbol', minzoom: 10, filter: ['any', ['has', 'name'], ['!', ['in', ['get', 'kind'], ['literal', ['water', 'well']]]]], layout: { 'icon-image': ['concat', 'poi-' + theme + '-', ['get', 'kind']], 'icon-size': 0.5, 'icon-allow-overlap': false,
         'symbol-sort-key': ['match', ['get', 'kind'], 'camp', 1, 'spring', 2, 'fuel', 2, 'hospital', 2, 'peak', 3, 'pass', 3, 'fort', 4, 'view', 5, 9],
         'text-field': ['step', ['zoom'], '', 12.5, ['case', ['has', 'ele'], ['concat', ['coalesce', ['get', 'name'], ''], '\n', ['to-string', ['get', 'ele']]], ['coalesce', ['get', 'name'], '']]],
         'text-font': F, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-optional': true, 'text-max-width': 7 }, paint: { 'text-color': P.soft, ...label } },
@@ -251,6 +251,7 @@
       km: { type: 'geojson', data: data.km || { type: 'FeatureCollection', features: [] } },
       done: { type: 'geojson', data: data.done || { type: 'FeatureCollection', features: [] } },
       grade: { type: 'geojson', data: data.grade || { type: 'FeatureCollection', features: [] } },
+      openwater: { type: 'geojson', data: data.water || { type: 'FeatureCollection', features: [] } },
       topic: { type: 'geojson', data: data.topic || { type: 'FeatureCollection', features: [] }, cluster: true, clusterRadius: 34, clusterMaxZoom: 11 },
       way: { type: 'geojson', data: data.way || { type: 'FeatureCollection', features: [] } },
       leg: { type: 'geojson', data: data.leg || { type: 'FeatureCollection', features: [] } },
@@ -291,6 +292,7 @@
           { id: 'cont-i', type: 'line', source: cont.id, 'source-layer': 'c', minzoom: 11.5, filter: ['has', 'i'], paint: { 'line-color': cc, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 11.5, 0.2, 14, 0.5], 'line-width': 1.1 } },
           { id: 'cont-n', type: 'symbol', source: cont.id, 'source-layer': 'c', minzoom: 13, filter: ['has', 'i'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 340, 'text-field': ['to-string', ['get', 'h']], 'text-font': ['RubikRegular'], 'text-size': 10.5 }, paint: { 'text-color': cc, 'text-halo-color': P.halo, 'text-halo-width': 1.4 } });
       }
+      if (L.id === 'poi') { const { sl, filter, ...rest } = L; layers.push({ ...rest, id: 'poi@open', source: 'openwater', minzoom: 13 }); }      // taps and cisterns with no name: only in the open, not in towns (openwater.json)
       if (L.id === 'sea' && data.far) layers.push(                 // beyond the map's own data: the sea goes on, and land hides the straight end of the gulf
         { id: 'far-sea', type: 'fill', source: 'far', filter: ['==', ['get', 'k'], 'sea'], paint: { 'fill-color': P.sea } },
         { id: 'far-land', type: 'fill', source: 'far', filter: ['==', ['get', 'k'], 'land'], paint: { 'fill-color': P.land } });

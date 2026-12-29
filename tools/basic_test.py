@@ -30,7 +30,7 @@ async def main():
         was = await ev("(() => { const r = __masei.state.routes.find(r => r.id === 'm1'); return [r.asc, r.desc, r.flat[0][0]]; })()"); await act(g, 'turnround', 1500)
         now = await ev("(() => { const r = __masei.state.routes.find(r => r.id === __masei.state.sel); return [r.desc, r.asc, r.flat[r.flat.length - 1][0], !!r.turned, r.temp, r.km]; })()"); ok('turned round: the climbs change places, the source is as it was', now[:3] == was and now[3] and now[4] and 'ההפוך' in await ev(T), [was, now])
         await act(g, 'turnround', 1200); ok('and turned back: the source itself', await ev("__masei.state.sel") == 'm1')
-        await act(g, 'tellhome'); m = (await ev('__sent'))[-1]['text']; ok('a message for home: when we leave, when we should be back, and what to do if not', all(x in m for x in ('יציאה: 08:00', 'סיום משוער', 'אם לא שמעתם', '100', 'https://')), m)
+        await act(g, 'tellhome'); await act(g, 'thsend'); m = (await ev('__sent'))[-1]['text']; ok('a message for home: when we leave, when we should be back, and what to do if not', all(x in m for x in ('יוצאים ', 'מסיימים', 'אם לא שמעתם', '100', 'https://')), m); await act(g, 'route')
         # ---- a real drive
         await ev("document.querySelector('#view').scrollTop = 500"); await act(g, 'go', 4000); lon = 35.2; ok('the drive opens at its numbers and buttons, wherever the page was before', await ev("document.querySelector('#view').scrollTop") == 0 and await ev("(() => { const r = document.querySelector('.navacts .nsos').getBoundingClientRect(), k = document.elementFromPoint(r.left + 20, r.top + 20); return !!k && !!k.closest('.nsos'); })()"))
         async def drive(n, step=.0006, dlat=0):
