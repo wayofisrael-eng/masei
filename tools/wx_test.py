@@ -233,7 +233,7 @@ async def main():
         await pg.evaluate("(document.querySelector('[data-act=stop], [data-act=navstop], #navStop') || {click(){}}).click()"); await pg.wait_for_timeout(1500)
         stopped = await pg.evaluate("!__masei.state.nav")
         if not stopped: print('  (stop button not found by this script; names: %s)' % await pg.evaluate("[...document.querySelectorAll('#view button, .navbar button')].map(b => b.dataset.act || b.id).join(',')"))
-        ok('"stop" returns to the route that was driven', stopped and await pg.evaluate("(document.querySelector('#view h2') || {}).innerText") == name, name)
+        ok('"stop" returns to the route that was driven', stopped and await pg.evaluate("[...document.querySelectorAll('#view h2, #view .rsub')].map(e => e.innerText).join(': ')") == name, name)
         await pg.evaluate("document.querySelector('#view [data-act=home]').click()"); await pg.wait_for_timeout(600)
         how2 = await pg.evaluate("(() => { const h = document.querySelector('#view .how'); return h ? [h.innerText.replace(/\\s+/g, ' '), [...h.querySelectorAll('button')].map(b => [b.dataset.act, b.className])] : null })()")
         ok('after the drive the box moves on to the next step, with one main button', bool(how2) and 'ממשיכים מאיפה שעצרתם' in how2[0] and how2[1] == [['start', 'cta'], ['howok', 'btn2']], how2)

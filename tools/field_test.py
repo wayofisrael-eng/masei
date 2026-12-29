@@ -42,7 +42,7 @@ async def main():
         kept = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys()).then(ks => ks.map(k => k.url.split('/').pop()))")
         ok('the Negev file and the general map are on the device, and with the Negev its road network (0.10)', sorted(k.split('?')[0] for k in kept) == ['base.pmtiles', 'g5.bin', 'r5.pmtiles'], kept)
         ok('the screen says so', (await txt('#pk-r5')).startswith('שמורה במכשיר') and (await txt('#pk-base')).startswith('שמורה במכשיר'), await txt('#pk-r5'))
-        await pg.click('#view .back'); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300)
         # ---- import a route: it must stay after a reload
         await pg.set_input_files('#gpxFile', GPX); await pg.wait_for_timeout(1500)
         ok('import says it was kept on the device', 'נשמר במכשיר' in await toast(), await toast())
@@ -84,7 +84,7 @@ async def main():
         pd = await pg.evaluate("(() => { const p = __map.getPadding(); return [p.top, p.bottom, Math.round(__map.getPitch())]; })()")
         ok('stop returns to the route screen with a clean camera', pd == [0, 0, 0] and not await pg.evaluate("document.body.classList.contains('driving')"), pd)
         # ---- recording
-        await pg.click('#view .back'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(400)
         await pg.click('#view [data-act=record]'); await pg.wait_for_timeout(500)
         intro = await pg.locator('#view [data-act=recgo]').count()
         ok('the first recording explains what a recording is', intro == 1, await pg.evaluate("(document.querySelector('#view h2') || {textContent: ''}).textContent"))
@@ -105,7 +105,7 @@ async def main():
         ok('deleting an own route asks first, then deletes', 'שוב' in first and await pg.evaluate("JSON.parse(localStorage.getItem('masei.mine')).length") == 1, first)
         await pg.click('#view [data-route]'); await pg.wait_for_timeout(600)
         # ---- a recording cut off by a closed browser
-        await pg.click('#view .back'); await pg.wait_for_timeout(300); await pg.click('#view [data-act=record]'); await pg.wait_for_timeout(800)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300); await pg.click('#view [data-act=record]'); await pg.wait_for_timeout(800)
         for q in walk(pts, 30, 30, start=200): await fix(q)
         await pg.reload(); await pg.wait_for_timeout(3500)
         names = await pg.evaluate("[...document.querySelectorAll('#view [data-route] b')].map(b => b.textContent)")

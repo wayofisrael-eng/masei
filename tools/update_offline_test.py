@@ -56,7 +56,7 @@ async def main():
             if await pg.evaluate("(() => { const k = JSON.parse(localStorage.getItem('masei.packs') || '{}'); return k.r5 && k.base ? 1 : 0; })()"): break
         kept = await pg.evaluate("caches.open('masei-maps-1').then(c => c.keys()).then(ks => ks.map(k => k.url.split('/').pop().split('?')[0]))")
         ok('on the live version the Negev and the general map are saved', sorted(k for k in kept if k.endswith('.pmtiles')) == ['base.pmtiles', 'r5.pmtiles'], kept)
-        await pg.click('#view .back'); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300)
         await pg.set_input_files('#gpxFile', GPX); await pg.wait_for_timeout(1500)
         mine0 = await pg.evaluate("localStorage.getItem('masei.mine')")
         ok('a route of the user is kept on 0.9.1', bool(mine0) and len(json.loads(mine0)) == 1, mine0 and mine0[:120])
@@ -115,7 +115,7 @@ async def main():
         two = await pg.evaluate("(() => { const a = ROUTER.snap([34.8010, 30.6100], 800), b = ROUTER.snap([34.8140, 30.6290], 800); return a && b ? [a.ll || a.p || [a.lon, a.lat], b.ll || b.p || [b.lon, b.lat]] : null; })()")
         ok('two spots on roads near Mitzpe Ramon are found in it', bool(two) and all(isinstance(x, list) and len(x) == 2 for x in two), two)
         if two:
-            await pg.evaluate("ll => __map.fitBounds([[Math.min(ll[0][0], ll[1][0]), Math.min(ll[0][1], ll[1][1])], [Math.max(ll[0][0], ll[1][0]), Math.max(ll[0][1], ll[1][1])]], { padding: { top: 150, bottom: 260, left: 60, right: 60 }, duration: 0, maxZoom: 15 })", two); await pg.wait_for_timeout(1500)
+            await pg.evaluate("ll => __map.fitBounds([[Math.min(ll[0][0], ll[1][0]), Math.min(ll[0][1], ll[1][1])], [Math.max(ll[0][0], ll[1][0]), Math.max(ll[0][1], ll[1][1])]], { padding: { top: 150, bottom: 260, left: 100, right: 60 }, duration: 0, maxZoom: 15 })", two); await pg.wait_for_timeout(1500)
             for ll in two:
                 xy = await pg.evaluate("ll => { const p = __map.project(ll); return [p.x, p.y]; }", ll); await pg.mouse.click(xy[0], xy[1]); await pg.wait_for_timeout(1200)
             s = await pg.evaluate("(() => { const pl = __masei.state.plan; return pl && { n: pl.pts.length, legs: pl.legs.map(l => ({ road: l.road, m: Math.round(l.m), k: l.pts.length })), hint: document.querySelector('#planHint').textContent, toast: document.querySelector('#toast').textContent }; })()")

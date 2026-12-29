@@ -57,7 +57,7 @@ async def main():
         await pg.evaluate("(document.querySelector('[data-act=route]')||document.querySelector('[data-route=adasha]')).click()"); await pg.wait_for_timeout(900); await axe('route page')
         await pg.tap('[data-act=home]'); await pg.wait_for_timeout(600); await axe('home')
         await pg.tap('#q'); await pg.keyboard.type('עין', delay=20); await pg.wait_for_timeout(500); await axe('search results'); await pg.tap('#qx'); await pg.wait_for_timeout(400)
-        await pg.tap('#btnTheme'); await pg.wait_for_timeout(2500); await axe('home, other theme')
+        await pg.evaluate("__masei.flip()"); await pg.wait_for_timeout(2500); await axe('home, other theme')
         # 6. memory after visiting every region
         for lon, lat in [(35.5, 33.0), (35.0, 32.4), (34.9, 31.95), (35.2, 31.6), (34.9, 30.5)]:
             await pg.evaluate(f"void __map.jumpTo({{center:[{lon},{lat}],zoom:12.5}})"); await pg.wait_for_timeout(7000)

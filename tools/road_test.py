@@ -36,10 +36,10 @@ async def main():
         async def shot(n):
             if OUT: await pg.wait_for_timeout(1800); await pg.screenshot(path=f'{OUT}/{n}.png')
         async def find(q, i=0):
-            await pg.fill('#q', q); await pg.wait_for_timeout(900); await until("document.querySelectorAll('#view [data-go]').length > 0")
+            await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', q); await pg.wait_for_timeout(900); await until("document.querySelectorAll('#view [data-go]').length > 0")
             rows = await ev("[...document.querySelectorAll('#view [data-go]')].map(x => x.innerText.replace(/\\n/g, ' | '))"); await pg.click(f'#view [data-go="{i}"]'); await pg.wait_for_timeout(1800); return rows
         rows = await find('ציר המצלעות'); ok('one result for the axis, with its true length', '11 ק"מ' in rows[0] and sum('ציר המצלעות' in x for x in rows) == 1, rows[:3])
-        t = await text(); ok('it opens as a route with an entrance and an exit', await title() == 'ציר המצלעות' and 'הכניסה מ' in t and 'היציאה ב' in t and 'ניווט במסלול' in t, t[:300].replace('\n', ' / '))
+        t = await text(); ok('it opens as a route with an entrance and an exit', await title() == 'ציר המצלעות' and 'הכניסה מ' in t and 'היציאה ב' in t and 'יוצאים לדרך' in t, t[:300].replace('\n', ' / '))
         ok('with no position it begins at the end that is on the asphalt', 'על כביש 227' in t.split('היציאה ב')[0]); ok('both ends are marked on the map in words', await ev("[...document.querySelectorAll('.pin b')].map(x => x.textContent)") == ['כניסה', 'יציאה'])
         await shot('r1'); a = await ev(f"[{SEL}.flat[0], {SEL}.flat[{SEL}.flat.length - 1], {SEL}.km]"); wz = await ev("document.querySelector('#view a[href*=waze]').href")
         ok('Waze gets the entrance', f'{a[0][1]:.5f}' in wz, wz); await pg.click('#view [data-act=catflip]'); await pg.wait_for_timeout(700)
@@ -47,15 +47,15 @@ async def main():
         ok('the other side: the ends change places, and Waze with them', c[0] == a[1] and c[1] == a[0] and f'{c[0][1]:.5f}' in wz2 and 'על כביש 227' in (await text()).split('היציאה ב')[1]); await shot('r2')
         ok('one road of the map at a time', await ev("__masei.state.routes.filter(r => r.cat).length") == 1)
         await ev("window.open = u => { window.__u = u; }; navigator.share = undefined"); await pg.click('#view [data-act=rlink]'); await pg.wait_for_timeout(300); u = await ev("decodeURIComponent(window.__u || '')"); ok('it has a link of its own, with the direction', '#ln=ln-' in u and '&d=1' in u, u[-160:])
-        await pg.click('#view .back'); await pg.wait_for_timeout(500); ok('back returns to the results', await ev("!!document.querySelector('#view [data-go]') && !__masei.state.sel"))
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500); ok('back returns to the results', await ev("!!document.querySelector('#view [data-go]') && !__masei.state.sel"))
         # a drive that begins at the far end
         await pg.click('#view [data-go="0"]'); await pg.wait_for_timeout(1500); await pg.click('#view [data-act=go]'); await pg.wait_for_timeout(3000)
         nv = await ev("__masei.state.nav && [__masei.state.nav.r.flat[0], __masei.state.nav.s, __masei.state.nav.r.name]"); ok('a driver who stands at the far end drives from there', nv and abs(nv[0][0] - 35.209) < .01 and nv[1] < 600, nv); await shot('r3')
         for _ in range(2):
-            if await ev("!!__masei.state.nav"): await pg.click('[data-act=stop]'); await pg.wait_for_timeout(700)
+            if await ev("!!__masei.state.nav"): await pg.click('#view [data-act=stop]'); await pg.wait_for_timeout(700)
         # catalogue, climbs, trails
         await pg.goto(URL); await pg.wait_for_timeout(3500); rw = await find('מעלה עזגד'); t = await text(); ok('a road of the catalogue opens the same way', 'הכניסה מ' in t and await ev(f"({SEL} || {{}}).id") == 'osm-r-21', [await title(), rw[:4]])
-        await find('שביל ישראל'); t = await text(); ok('a walking trail is marked so, with no drive', 'לא לרכב' in t and 'ניווט במסלול' not in t, t[:120].replace('\n', ' / '))
+        await find('שביל ישראל'); t = await text(); ok('a walking trail is marked so, with no drive', 'לא לרכב' in t and 'יוצאים לדרך' not in t, t[:120].replace('\n', ' / '))
         await pg.goto(URL); await pg.wait_for_timeout(3500); await ev("__map.jumpTo({center: [35.13, 30.93], zoom: 11})"); await pg.click('#view [data-act=climbs]'); await pg.wait_for_timeout(1500); await shot('r4')
         ok('the axis carries its grade in the list', 'דירוג 5' in (await text()).split('ציר המצלעות')[1][:60])
         n = await ev("document.querySelectorAll('#view [data-go]').length"); await pg.click('#view [data-go="0"]'); await pg.wait_for_timeout(1500); ok('climbs and axes: a row opens as a route', n > 10 and 'הכניסה' in await text(), await title()); await shot('r5')

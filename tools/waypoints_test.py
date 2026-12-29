@@ -23,7 +23,7 @@ async def main():
         text = lambda: ev("document.querySelector('#view').innerText")
         npts = lambda: ev("__masei.state.pts.length")
 
-        ok('the header and the home screen carry the name of the nonprofit', await ev("document.querySelector('.brand .word').textContent") == 'ידיעת דרך' and await ev("document.querySelector('.brand .org').textContent") == 'מסעי · ניווט שטח 4X4' and 'עמותת ידיעת דרך ישראל' in await ev("document.querySelector('#view .hello').innerText") and (await ev("document.title")).startswith('ידיעת דרך · מסעי'), await ev("document.title"))
+        ok('the header and the home screen carry the name of the nonprofit', await ev("document.querySelector('.brand .word').textContent") == 'ידיעת דרך' and await ev("document.querySelector('.brand .org').textContent") == 'מסעי · ניווט שטח 4X4' and 'עמותת ידיעת דרך ישראל' in await ev("document.querySelector('#view .brandrow').innerText") and (await ev("document.title")).startswith('ידיעת דרך · מסעי'), await ev("document.title"))
         ok('no quick-point button when nothing is being driven or recorded', await ev("document.getElementById('btnPin').hidden"))
 
         # ---- a route of my own, and a point chosen freely on the map
@@ -48,7 +48,7 @@ async def main():
         ok('the point is saved inside the route', await npts() == 1 and x.get('rid') == rid and x['name'] == 'תצפית על הנחל', x)
         ok('its card says which route it belongs to, and where along it', 'נקודה במסלול' in await text() and 'ק"מ' in await text())
         ok('the pin on the map is drawn as a route point', await ev("document.querySelectorAll('.mypin.rt').length") == 1)
-        await pg.click('#view .back'); await pg.wait_for_timeout(900)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(900)
         v = await text()
         ok('back on the route screen, the point is listed with its place along the route', 'תצפית על הנחל' in v and 'במסלול' in v and 'עצירה לקפה' in v and 'נקודה אחת' in v, [l for l in v.split('\n') if 'במסלול' in l][:3])
         # ---- the route's file carries its points
@@ -82,7 +82,7 @@ async def main():
         await pg.click('#view [data-act=ptroute]'); await pg.wait_for_timeout(500)
         ok('and "add to the route" puts it back', await ev("__masei.state.pts.find(x => x.name === 'מעבר סלעים').rid") == rid)
         # ---- a point coming up is announced during a drive (the demo is enough: it runs the same check)
-        await pg.click('#view .back'); await pg.wait_for_timeout(800)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(800)
         km = await ev("(() => { const b = [...document.querySelectorAll('#view [data-pt]')].find(b => b.querySelector('b').textContent === 'מעבר סלעים'); const m = b && b.querySelector('small').textContent.match(/([\\d.]+)/); return m ? +m[1] : null; })()")
         await ev("document.querySelector('#toast').hidden = true")
         await pg.click('#view [data-act=demo]'); await pg.wait_for_timeout(600)
@@ -95,7 +95,7 @@ async def main():
         ok('the demo drive announces the route point before it', said, t)
         await pg.evaluate("(() => { const q = () => document.querySelector('#view [data-act=stop]'); q().click(); if (q()) q().click(); })()"); await pg.wait_for_timeout(1000)
         # ---- a recording: points dropped on the way go into the route that the recording becomes
-        await pg.click('#view .back'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
         await fix(pts[0]); await pg.click('#view [data-act=record]'); await pg.wait_for_timeout(600)
         if await pg.locator('#view [data-act=recgo]').count(): await pg.click('#view [data-act=recgo]'); await pg.wait_for_timeout(900)
         ok('while recording, the quick-point button is shown', await ev("!document.getElementById('btnPin').hidden"))
@@ -109,7 +109,7 @@ async def main():
         # ---- a file with waypoints brings them in
         wp = '<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="%f" lon="%f"><name>מעיין קטן</name><desc>מים בחורף</desc></wpt><wpt lat="10" lon="10"><name>רחוק</name></wpt><trk><trkseg>%s</trkseg></trk></gpx>' % (pts[5][1], pts[5][0], ''.join('<trkpt lat="%f" lon="%f"/>' % (q[1], q[0]) for q in pts[:60]))
         f = os.path.join(tempfile.mkdtemp(), 'with points.gpx'); open(f, 'w', encoding='utf-8').write(wp)
-        await pg.click('#view .back'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
         n0 = await npts(); await pg.set_input_files('#gpxFile', f); await pg.wait_for_timeout(2200)
         imp = await ev("__masei.state.sel"); x = await ev("__masei.state.pts.find(x => x.name === 'מעיין קטן')")
         ok('a file with waypoints brings them in as the route\'s points, and leaves out one outside the map', await npts() == n0 + 1 and x and x.get('rid') == imp and x['note'] == 'מים בחורף' and 'מעיין קטן' in await text(), x)

@@ -18,7 +18,7 @@ async def main():
             if not cond: bad.append(name)
         title = lambda: ev("(document.querySelector('#view h2') || {textContent: ''}).textContent")
         acts = await ev("[...document.querySelectorAll('#view .act span')].map(x => x.textContent)")
-        ok('home has six clear actions', acts == ['מסלולים', 'דיווח מהשטח', 'חילוץ', 'תכנון מסלול', 'הקלטת מסלול', 'שמירת נקודה'], acts)
+        ok('home has four clear actions first, and three more in the menu', acts[:2] == ['מסלולים', 'תכנון'] and acts[3:] == ['חילוץ', 'דיווח מהשטח', 'הקלטת מסלול', 'שמירת נקודה'], acts)
         # ---- a point: long press, save with a name and a note
         await ev("__map.jumpTo({center:[35.30,31.20],zoom:13})"); await pg.wait_for_timeout(2500)
         await pg.mouse.click(200, 300, button='right'); await pg.wait_for_timeout(1200)
@@ -40,14 +40,14 @@ async def main():
         await pg.click('#view [data-act=share]'); await pg.wait_for_timeout(500)
         op = await ev("window.__opened"); sh = urllib.parse.unquote(op[-1].split('text=')[1]) if op else ''
         ok('sharing the point carries its name, its note and a Masei link', all(x in sh for x in ('חניה טובה', 'צל אחר הצהריים', '#p=')), sh.replace('\n', ' / ')[:200])
-        await pg.click('#view .back'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
         ok('home lists my points', 'הנקודות שלי' in await ev("document.querySelector('#view').innerText"))
         await pg.reload(); await pg.wait_for_timeout(3500)
         ok('the point and its pin are there after a reload', await ev("document.querySelectorAll('.mypin').length") == 1 and await ev("document.querySelectorAll('#view [data-pt]').length") == 1)
         await pg.click('#view [data-pt]'); await pg.wait_for_timeout(1500)
         ok('the saved photo opens again from the device', await ev("document.querySelectorAll('#ptMedia img').length") == 1, await title())
         # ---- planning a route
-        await pg.click('#view .back'); await pg.wait_for_timeout(400)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(400)
         await pg.click('#view [data-act=plan]'); await pg.wait_for_timeout(600)
         ok('planning opens with its bar', await ev("!!document.querySelector('#view [data-act=plandone]')") and await ev("document.querySelector('#view [data-act=plandone]').disabled"))
         await ev("__map.jumpTo({center:[35.345,31.262],zoom:13.5})"); await pg.wait_for_timeout(2500)

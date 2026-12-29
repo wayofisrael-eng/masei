@@ -41,7 +41,7 @@ async def main():
         feats = await ev("__map.getSource('grade')._data.features.length")
         hard = [x for x in r['gr']['runs'] if x[2] >= 3]
         ok('grade colour drawn on the route line', feats == len(hard), f'{feats} features, {len(hard)} runs of grade 3+')
-        await pg.click('#view [data-act=home]'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view [data-act=home]').click()"); await pg.wait_for_timeout(500)
         row = await ev("(document.querySelector('#view .list:not(.near) [data-route]') || {innerText: ''}).innerText.replace(/\\n+/g, ' | ')")
         ok('home row shows the badges', (('עד דירוג' in row) if r['gr']['max'] >= 3 else True) and (('שמורה' in row) if r['zones']['res'] >= 1 else True), row)
         await pg.reload(); await pg.wait_for_timeout(4000)
@@ -56,7 +56,7 @@ async def main():
         await pg.click('#view [data-opt=voice]'); await pg.wait_for_timeout(250)
         said = await ev("window.__said.slice()")
         ok('turning the voice on says so', said == ['הנחיות בקול פועלות.'], said)
-        await pg.click('#view .back'); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300)
 
         # ---- a real drive: start 350 m before the first hard stretch, and drive into it
         runs = [x for x in r['gr']['runs'] if x[2] >= 4]

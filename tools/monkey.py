@@ -51,7 +51,7 @@ async def main():
                     if els:
                         e = rnd.choice(els); desc = 'tap ' + e['t']; await tap(e['x'], e['y'])
                 elif kind == 'search':
-                    q = rnd.choice(QUERIES); desc = 'search ' + q; await pg.fill('#q', q)
+                    q = rnd.choice(QUERIES); desc = 'search ' + q; await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', q)
                 elif kind == 'map':
                     x, y = rnd.uniform(20, (W - 460) if W > 900 else W - 20), rnd.uniform(110, H * 0.45); desc = f'map tap {x:.0f},{y:.0f}'; await tap(x, y)
                 elif kind == 'mapright':
@@ -70,7 +70,7 @@ async def main():
                         await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); await cdp.detach()
                     else:
                         await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move(x + dx, y + dy, steps=6); await pg.mouse.up()
-                elif kind == 'theme': desc = 'theme'; await pg.locator('#btnTheme').click(timeout=2000)
+                elif kind == 'theme': desc = 'theme'; await pg.evaluate("__masei.flip()")
                 elif kind == 'handle':
                     r = await pg.evaluate("(() => { const r = document.querySelector('#grab').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; })()")
                     if r[2] > 0: desc = 'handle tap'; await tap(r[0], r[1])

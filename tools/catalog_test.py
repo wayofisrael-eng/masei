@@ -29,7 +29,7 @@ async def main():
         ok('the guide lists its steps in order, none done yet', n in (6, 7) and not any(s[1] for s in steps), [s[0] for s in steps])
         ok('the guide has driving basics and says it is not a recommendation', await ev("document.querySelectorAll('#view .facts li').length") == 7 and 'לא בודקת מסלולים' in await text())
         await pg.click('#view .step[data-act=legend]'); await pg.wait_for_timeout(400)
-        await pg.click('#view .back'); await pg.wait_for_timeout(300); await pg.click('#view [data-act=start]'); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(300); await pg.click('#view [data-act=start]'); await pg.wait_for_timeout(300)
         ok('a step that was visited is ticked', await ev("document.querySelector('#view .step[data-act=legend]').classList.contains('done')"))
 
         # ---- what suits me
@@ -69,7 +69,7 @@ async def main():
         ok('it is studied like any route', await ev("(() => { const r = __masei.state.routes.find(x => x.id === __masei.state.sel); return !!(r && r.zones && r.gr && r.cat); })()"))
         ok('its screen says how it fits what was marked', await ev("!!document.querySelector('#view .fit')"), await ev("(document.querySelector('#view .fit') || {innerText: ''}).innerText"))
         ok('the line is on the map', await ev("__map.getSource('routes')._data.features.some(f => f.properties.id === __masei.state.sel)"))
-        await pg.click('#view .back'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
 
         # ---- a long walking trail
         await pg.click('#view [data-act=routes]'); await pg.wait_for_timeout(600); await pg.click('#view [data-rt=trail]'); await pg.wait_for_timeout(400)
@@ -85,7 +85,7 @@ async def main():
         ok('no demo drive and no grade summary for a trail', await ev("!document.querySelector('#view [data-act=demo]')") and 'דירוג הדרכים' not in v)
         ok('zones along the trail are listed', 'בשמורה' in v or 'בשטח צבאי' in v)
         ok('only one catalogue route is kept on the map', await ev("__masei.state.routes.filter(r => r.cat).length") == 1)
-        await pg.click('#view .back'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
         home = await text()
         ok('home shows the guide progress and my profile', 'מה מתאים לי' in home and 'מתחיל' in home and 'כל המסלולים' in home)
 

@@ -46,7 +46,7 @@ async def main():
                 elif kind == 'snap': await pg.evaluate("(document.querySelector('#view [data-act=plansnap]') || {click(){}}).click()")
                 elif kind == 'jump': s = rnd.choice(spots); desc = f'jump {s}'; await pg.evaluate("s => __map.jumpTo({ center: [s[0], s[1]], zoom: s[2] })", s)
                 elif kind == 'zoom': await pg.evaluate("z => __map.jumpTo({ zoom: Math.max(9, Math.min(16, __map.getZoom() + z)) })", rnd.choice([-1.5, -1, 1, 1.5]))
-                elif kind == 'theme': await pg.evaluate("document.querySelector('#btnTheme').click()")
+                elif kind == 'theme': await pg.evaluate("__masei.flip()")
                 elif kind == 'back': await pg.go_back(); desc = 'the back button of the phone'
                 elif kind == 'done':
                     if await pg.evaluate("!!document.querySelector('#view [data-act=plandone]:not([disabled])')"):

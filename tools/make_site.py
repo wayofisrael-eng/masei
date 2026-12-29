@@ -29,7 +29,7 @@ head = '''<meta name="robots" content="noindex">
 <meta property="og:locale" content="he_IL">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="מסעי: ניווט שטח לרכבי 4X4, של עמותת ידיעת דרך ישראל. גרסת ניסוי.">
-<meta name="theme-color" content="#14110F">
+<meta name="theme-color" content="#13204A">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -55,7 +55,7 @@ shutil.copyfile(os.path.join(src, 'admin.js'), os.path.join(out, 'admin.js'))   
 open(os.path.join(out, 'admin.html'), 'w', encoding='utf-8').write(open(os.path.join(src, 'admin.html'), encoding='utf-8').read().replace('SERVER', 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'))
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
 SHELL_FILES.append('map/manifest.json')
-web = {"name": "ידיעת דרך · מסעי", "short_name": "ידיעת דרך", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#F3EFE6", "theme_color": "#14110F",
+web = {"name": "ידיעת דרך · מסעי", "short_name": "ידיעת דרך", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#13204A",
        "description": "ניווט שטח לרכבי 4X4, של עמותת ידיעת דרך ישראל.",
        "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}, {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                  {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}

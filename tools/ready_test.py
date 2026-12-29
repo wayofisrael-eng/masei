@@ -51,7 +51,7 @@ async def main():
         ok('after a reload the route still shows its map as saved', rows[0]['on'], rows[0])
         two = await ev("(() => { const r = __masei.state.routes.find(r => r.bbox[1][1] > 31.36 && r.bbox[0][1] < 31.35) || __masei.state.routes.find(r => r.bbox[0][1] > 31.4); return r && [r.id, r.bbox[0][1], r.bbox[1][1]]; })()")
         if two:
-            await pg.click('#view .back'); await pg.wait_for_timeout(400); await ev(f"document.querySelector('[data-route=\"{two[0]}\"]').click()"); await pg.wait_for_timeout(1500); rows = await ev(ROWS)
+            await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(400); await ev(f"document.querySelector('[data-route=\"{two[0]}\"]').click()"); await pg.wait_for_timeout(1500); rows = await ev(ROWS)
             ok('a route in another region still needs its own map, though the general map is there', not rows[0]['on'] and 'הורדה' in rows[0]['btn'], rows[0])
         ok('no errors', not pg.logs, pg.logs[:3]); await ctx.close()
         # the position allowed, and the app opened from the home screen

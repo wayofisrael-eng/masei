@@ -57,12 +57,12 @@ async def main():
             await pg.add_init_script(init); await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && __masei.addr', 60000); await pg.wait_for_timeout(2500)
             return ctx, pg
         async def search(pg, q, wait=260):
-            await pg.fill('#q', q); await pg.wait_for_timeout(wait)
+            await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', q); await pg.wait_for_timeout(wait)
             return await pg.evaluate("[...document.querySelectorAll('#view .list .row')].slice(0, 4).map(r => [r.querySelector('b').textContent, r.querySelector('small').textContent])")
 
         # ---------------- the search
         ctx, pg = await page(); ev = pg.evaluate
-        await pg.click('#q'); await pg.fill('#q', 'הרצל 12 רחובות'); await wait_js(pg, '!!__masei.addr.streets() && !!__masei.addr.houses()', 30000); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', 'הרצל 12 רחובות'); await wait_js(pg, '!!__masei.addr.streets() && !!__masei.addr.houses()', 30000); await pg.wait_for_timeout(500)
         ok('the streets are read on the first search, and the house numbers on the first search with a number', True)
         miss = []
         for i in sample:
@@ -129,7 +129,7 @@ async def main():
         # ---------------- "found a mistake?"
         ctx, pg = await page(); ev = pg.evaluate
         await ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
-        await pg.click('#q'); await search(pg, 'הרצל 12 רחובות', 2500); await search(pg, 'הרצל 12 רחובות ', 600); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); await search(pg, 'הרצל 12 רחובות', 2500); await search(pg, 'הרצל 12 רחובות ', 600); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1500)
         ok('the card of an address has "מצאתם טעות?"', await ev("!!document.querySelector('#view [data-act=fix]')"))
         await ev("document.querySelector('#view [data-act=fix]').click()"); await pg.wait_for_timeout(500)
         f = await ev("({ h: document.querySelector('#view h2').textContent, sub: document.querySelector('#view .sub').textContent, kinds: [...document.querySelectorAll('#view [data-act=fixk]')].map(x => x.textContent), on: document.querySelector('#view [data-act=fixk].on').textContent, note: document.querySelector('#view .note').textContent })")
@@ -149,7 +149,7 @@ async def main():
         await ev("document.querySelector('#view [data-act=fixback]').click()"); await pg.wait_for_timeout(600)
         ok('"חזרה" returns to the card', await ev("document.querySelector('#view h2').textContent") == 'הרצל 12, רחובות')
         # a search that found nothing, with markup in it
-        await pg.click('#q'); await pg.fill('#q', '<img src=x onerror=window.__pwn=9> זזזקקקק'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', '<img src=x onerror=window.__pwn=9> זזזקקקק'); await pg.wait_for_timeout(500)
         ok('a search that found nothing offers to tell the administrator', await ev("!!document.querySelector('#view [data-act=fixmiss]')"))
         await ev("document.querySelector('#view [data-act=fixmiss]').click()"); await pg.wait_for_timeout(500)
         f2 = await ev("({ sub: document.querySelector('#view .sub').textContent, on: document.querySelector('#view [data-act=fixk].on').textContent, bad: !!(window.__pwn || document.querySelector('#view img[src=x]')) })")
@@ -171,18 +171,18 @@ async def main():
           localStorage.setItem('masei.recent', JSON.stringify([{ name: 'א', kind: 'addr', p: [34.8, 31.9], sub: '<img src=x onerror=window.__pwn=4><b id=evil2>', addr: { st: '<b id=evil3>y</b>', town: 'ת', num: '12<script>' } }]));"""
         ctx, pg = await page(init=EVIL); ev = pg.evaluate
         await ev("(document.querySelector('#view [data-act=gohome]') || {click(){}}).click()"); await pg.wait_for_timeout(1200)
-        await pg.click('#q'); await pg.wait_for_timeout(600); await ev("(document.querySelector('#view .list .row') || {click(){}}).click()"); await pg.wait_for_timeout(1200)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); await pg.wait_for_timeout(600); await ev("(document.querySelector('#view .list .row') || {click(){}}).click()"); await pg.wait_for_timeout(1200)
         ok('a tampered "home" and a tampered recent search: nothing of them runs, and none of their markup enters the page', not await ev("window.__pwn || document.querySelector('#evil1, #evil2, #evil3, #view img[src=x], #view svg[onload]')"), await ev("window.__pwn || 0"))
         ok('and the app stays whole', not [l for l in pg.logs if 'PAGEERROR' in l], pg.logs[:3]); await ctx.close()
 
         # ---------------- a route from a point in the field to an address
         FIELD = (34.992001, 31.777)                    # a dirt road in the forest near Eshtaol
         ctx, pg = await page(geo=FIELD); ev = pg.evaluate
-        await pg.click('#q'); await search(pg, 'אהוד מנור 5 באר יעקב', 2500); await search(pg, 'אהוד מנור 5 באר יעקב ', 600); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); await search(pg, 'אהוד מנור 5 באר יעקב', 2500); await search(pg, 'אהוד מנור 5 באר יעקב ', 600); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1500)
         await ev("document.querySelector('#view [data-act=routeto]').click()"); await pg.wait_for_timeout(500); t = await ev("document.querySelector('#toast').textContent")
         ok('with no position yet, the app finds it by itself and then works out the way', await wait_js(pg, "__masei.state.routes.some(r => r.temp)", 60000) is not False, t); await ev("document.querySelector('#view [data-act=closeto]').click()"); await pg.wait_for_timeout(400)
         await pg.click('#btnLocate'); await wait_js(pg, '!!__masei.state.pos', 15000); await pg.wait_for_timeout(600)
-        await pg.click('#q'); await search(pg, 'אהוד מנור 5 באר יעקב', 500); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1200)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); await search(pg, 'אהוד מנור 5 באר יעקב', 500); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1200)
         t0 = await ev("performance.now()"); await ev("document.querySelector('#view [data-act=routeto]').click()"); await wait_js(pg, "__masei.state.routes.some(r => r.temp)", 40000); t1 = await ev("performance.now()"); await pg.wait_for_timeout(1200)
         r = await ev("(() => { const r = __masei.state.routes.find(x => x.temp); return { id: r.id, name: r.name, km: r.km, split: r.split, dest: r.dest, first: r.flat[0], last: r.flat[r.flat.length - 1], sel: __masei.state.sel === r.id, wp: !!r.wp, view: document.querySelector('#view').innerText, waze: (document.querySelector('#view a.btn2[href*=\"waze.com\"]') || {}).href || '', kept: localStorage.getItem('masei.mine') }; })()")
         sp = r['split']
@@ -228,7 +228,7 @@ async def main():
         # ---------------- the other way: from a town to a place in the field; and a long way
         ctx, pg = await page(geo=(34.84276, 31.94289)); ev = pg.evaluate
         await pg.click('#btnLocate'); await wait_js(pg, '!!__masei.state.pos', 15000)
-        await ev("__masei.addr.load()"); await pg.click('#q'); rows = await search(pg, 'מעלה עקרבים', 900)
+        await ev("__masei.addr.load()"); await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); rows = await search(pg, 'מעלה עקרבים', 900)
         ok('the climb is found by its exact name', 'מעלה עקרבים' in str(rows[:2]), rows[:2]); await pg.keyboard.press('Escape'); await ev("location.hash = '#p=30.90736,35.13161'"); await pg.wait_for_timeout(1500)      # a climb opens as a route of its own: the way to a point is asked for from a point
         t0 = await ev("performance.now()"); await ev("document.querySelector('#view [data-act=routeto]').click()"); await wait_js(pg, "__masei.state.routes.some(r => r.temp)", 60000); t1 = await ev("performance.now()"); await pg.wait_for_timeout(1000)
         r2 = await ev("(() => { const r = __masei.state.routes.find(x => x.temp); return { km: r.km, split: r.split, view: document.querySelector('#view').innerText.slice(0, 500) }; })()")
@@ -243,7 +243,7 @@ async def main():
         await pg.click('#btnLocate'); await wait_js(pg, '!!__masei.state.pos', 15000); await pg.wait_for_timeout(1500)
         sw = await ev("navigator.serviceWorker ? navigator.serviceWorker.ready.then(() => true) : false")
         await pg.wait_for_timeout(4000); await ctx.set_offline(True); await pg.reload(); await wait_js(pg, 'window.__map && window.__masei && __masei.addr', 60000); await pg.wait_for_timeout(2500)
-        await pg.click('#q'); rows = await search(pg, 'הרצל רחובות', 2500); rows = await search(pg, 'הרצל רחובות ', 500)
+        await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.click('#q'); rows = await search(pg, 'הרצל רחובות', 2500); rows = await search(pg, 'הרצל רחובות ', 500)
         ok('with no reception, after the app was opened once: a street is found', bool(sw) and bool(rows) and rows[0][0] == 'הרצל' and 'רחובות' in rows[0][1], (sw, rows[:1]))
         rows = await search(pg, 'הרצל 12 רחובות', 1500); await ev("document.querySelector('#view .list .row').click()"); await pg.wait_for_timeout(1200)
         chips = await ev("[...document.querySelectorAll('#view .chip')].map(x => x.textContent)")

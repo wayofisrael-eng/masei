@@ -121,9 +121,9 @@ async def main():
         ok('sharing the summary sends the route, the distance and the names of the places, with a link to Masei', r['name'] in sh['text'] and H[DAN]['h'] in sh['text'] and 'ק"מ' in sh['text'] and sh['text'].endswith('https://wayofisrael-eng.github.io/masei/'), sh['text'])
         await pg.evaluate(f"document.querySelector('#view [data-her=\"{DAN}\"]').click()"); await pg.wait_for_timeout(1200)
         ok('a place in the summary opens its card, and "back" returns to the summary', 'חזרה לסיכום' in await ev("document.querySelector('#view .back').textContent"))
-        await pg.click('#view .back'); await pg.wait_for_timeout(600)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(600)
         ok('back in the summary', 'סיכום הנסיעה' in await ev("document.querySelector('#view h2').textContent"))
-        await pg.click('#view .back'); await pg.wait_for_timeout(800)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(800)
         ok('the home screen now has "the log of drives"', await ev("!!document.querySelector('#view [data-act=triplog]')"))
         await pg.evaluate("document.querySelector('#view [data-act=triplog]').click()"); await pg.wait_for_timeout(600); await pg.evaluate("document.querySelector('#view [data-act=tripopen]').click()"); await pg.wait_for_timeout(600)
         ok('the log lists the drive, and opens its summary again', 'סיכום הנסיעה' in await ev("document.querySelector('#view h2').textContent") and 'יומן המסע' in await ev("document.querySelector('#view .back').textContent"))
@@ -140,7 +140,7 @@ async def main():
         # a recording of one's own is played in place of the phone's voice
         ctx, pg = await open_(init=INIT + SHARE + VOICE, permissions=['geolocation', 'microphone'], geolocation={'longitude': flat[0][0], 'latitude': flat[0][1], 'accuracy': 8}); ev = pg.evaluate
         await card(pg, DAN); await pg.click('[data-act=voicerec]'); await pg.wait_for_timeout(1800); await pg.click('[data-act=voicestop]'); await wait_js(pg, "!!document.querySelector('#voiceBox audio')", timeout=8000)
-        await pg.click('#view .back'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view .back').click()"); await pg.wait_for_timeout(500)
         await pg.evaluate(f"document.querySelector('[data-route=\"{r['id']}\"]').click()"); await pg.wait_for_timeout(1500); await ev("window.__played.length = 0; window.__said.length = 0")
         await pg.evaluate("document.querySelector('[data-act=go]').click()"); await wait_js(pg, "!!(__masei.state.nav && __masei.state.nav.gps)", timeout=15000); await pg.wait_for_timeout(2600)
         await drive(pg, ctx, 600); await pg.wait_for_timeout(2600); played = await ev("window.__played.slice()"); said = await ev("window.__said.slice()")

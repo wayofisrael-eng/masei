@@ -13,12 +13,17 @@
 <div id="map" role="region" aria-label="מפה"></div>
 
 <header id="top">
-  <button class="brand" id="btnAbout" title="על מסעי"><img id="emb" src="logo.svg" alt="" width="26" height="28"><span class="bw"><span class="word">ידיעת דרך</span> <span class="org">מסעי · ניווט שטח 4X4</span></span></button>
-  <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+  <div class="sbar"><button class="brand" id="btnAbout" title="על מסעי"><img id="emb" src="logo.svg" alt="" width="31" height="33"><span class="bw"><span class="word">ידיעת דרך</span> <span class="org">מסעי · ניווט שטח 4X4</span></span></button>
+  <label class="search">
     <input id="q" type="search" placeholder="לאן נוסעים?" aria-label="חיפוש: מסלול, יישוב, מעיין, נחל או נקודת ציון" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-    <button id="qx" type="button" aria-label="סגירת החיפוש" hidden>×</button></label>
-  <button id="btnTheme" class="round" aria-label="מצב יום או לילה" title="יום / לילה"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+    <button id="qx" type="button" aria-label="סגירת החיפוש" hidden>×</button><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></label></div>
+  <button id="btnMenu" class="round" aria-label="תפריט"><svg viewBox="0 0 24 24"><path class="s" d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
+<div id="rtTop" role="region" aria-label="כפתורי המסלול">
+  <button id="rtBack" class="round" data-act="rtback" aria-label="חזרה"><svg viewBox="0 0 24 24"><path class="s" d="M9 5l7 7-7 7"/></svg></button>
+  <button id="rtFav" class="round" data-act="rtfav" aria-label="הוספה למועדפים" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="s" d="M12 20S4 15 4 9.300A4.200 4.200 0 0 1 12 7.500a4.200 4.200 0 0 1 8 1.800C20 15 12 20 12 20z"/></svg></button>
+  <button id="rtShare" class="round" data-act="rlink" aria-label="שליחת קישור למסלול"><svg viewBox="0 0 24 24"><path class="s" d="M12 15V4M8 7.500L12 4l4 3.500M5 13v6h14v-6"/></svg></button>
+</div>
 <div id="status" class="status" role="status" hidden></div>
 
 <div id="fabs" role="region" aria-label="כפתורי המפה">

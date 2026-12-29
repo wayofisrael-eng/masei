@@ -25,7 +25,7 @@ async def main():
             except Exception as e:
                 print(f'{n[0]:2} {name:28} !! {type(e).__name__}: {str(e)[:150]}', flush=True); logs.append('STEPFAIL: ' + name)
         async def search(q):
-            await pg.fill('#q', q); await pg.wait_for_timeout(250)
+            await pg.evaluate("document.body.classList.contains('onroute') && document.querySelector('#rtBack').click()"); await pg.fill('#q', q); await pg.wait_for_timeout(250)
         click = lambda sel: (lambda: pg.click(sel, timeout=4000))
         await step('agree terms', click('#btnAgree'), 900)
         print('   home:', (await pg.evaluate("document.querySelector('#view').innerText.replace(/\\n+/g,' / ').slice(0, 230)")))
@@ -56,15 +56,15 @@ async def main():
         if await pg.locator('#view [data-fuel]').count():
             await step('fuel near the route', lambda: pg.locator('#view [data-fuel]').first.click(timeout=4000), 1300)
             await step('back to route', click('#view [data-act=route]'), 900)
-        await step('theme toggle 1', click('#btnTheme'), 1800)
+        await step('theme toggle 1', lambda: pg.evaluate('__masei.flip()'), 1800)
         await step('right-click (point card)', lambda: pg.mouse.click(W * (0.3 if W > 900 else 0.5), 230, button='right'), 900)
-        await step('theme toggle 2 on card', click('#btnTheme'), 1800)
+        await step('theme toggle 2 on card', lambda: pg.evaluate('__masei.flip()'), 1800)
         print('   point card:', (await pg.evaluate("document.querySelector('#view').innerText.replace(/\\n+/g,' / ').slice(0, 200)")))
         await step('back to route', click('#view .back'), 900)
         await step('demo drive', click('#view [data-act=demo]'), 2500)
         await step('report while driving', click('#view [data-act=report]'), 600)
         await step('pick a report', lambda: pg.locator('#view [data-rep]').first.click(timeout=4000), 700)
-        await step('theme toggle while driving', click('#btnTheme'), 1800)
+        await step('theme toggle while driving', lambda: pg.evaluate('__masei.flip()'), 1800)
         await step('stop drive', click('#view [data-act=stop]'), 900)
         await step('home', click('#view .back'), 700)
         await step('rescue', click('#view [data-act=rescue]'), 600)
