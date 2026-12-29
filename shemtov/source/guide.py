@@ -1,6 +1,6 @@
 # "איך זה עובד": מדריך קצר לחדר הלימוד, שאפשר גם לשלוח לחבר. כולל איך נראית הודעה בטלפון
 import html,urllib.parse
-CSS='''.md h2{margin:40px 0 6px}.md h3{font:600 19px Rubik,Arial;margin:22px 0 4px;color:var(--oil)}.md .stq{margin-top:12px}.md .stq+p{margin-top:18px}.md .toc2{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.md .toc2 a{min-height:46px;padding:10px 16px;border-radius:99px;font-weight:400}
+CSS='''.md h2{margin:40px 0 6px;scroll-margin-top:76px}.md h3{font:600 19px Rubik,Arial;margin:22px 0 4px;color:var(--oil)}.md .stq{margin-top:12px}.md .stq+p{margin-top:18px}.md .toc2{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.md .toc2 a{min-height:46px;padding:10px 16px;border-radius:99px;font-weight:400}
 .ntf{display:grid;gap:10px;margin:16px 0 4px;padding:18px 14px;border-radius:20px;background:#0a1430;list-style:none}.ntf li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;background:#f3f4f7;color:#16233f;border-radius:18px;padding:12px 14px}.ntf img{width:44px;height:44px;border-radius:10px}.ntf small{display:block;font-size:14px;color:#53607a}.ntf b{display:block;font-size:17px;line-height:1.35}.ntf span{font-size:16px;line-height:1.4}
 .md table{width:100%;border-collapse:collapse;margin-top:12px}.md th,.md td{text-align:right;vertical-align:top;padding:12px 0 12px 14px;border-top:1px solid #ffffff30;line-height:1.5}.md th{font-weight:600;width:40%}'''
 def st(L): return '<ol class="stq">'+''.join(f'<li><div>{x}</div></li>' for x in L)+'</ol>'
