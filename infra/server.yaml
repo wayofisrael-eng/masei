@@ -82,6 +82,9 @@ Resources:
   RData:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'GET /data', Target: !Sub 'integrations/${Integration}'}
+  RWarn:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /warn', Target: !Sub 'integrations/${Integration}'}
   RFix:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /fix', Target: !Sub 'integrations/${Integration}'}
@@ -100,6 +103,12 @@ Resources:
   RPt:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /pt', Target: !Sub 'integrations/${Integration}'}
+  RReg:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /reg', Target: !Sub 'integrations/${Integration}'}
+  RFlag:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /pt/flag', Target: !Sub 'integrations/${Integration}'}
   RMedia:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'GET /m/{id}/{n}', Target: !Sub 'integrations/${Integration}'}

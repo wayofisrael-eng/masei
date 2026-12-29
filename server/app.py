@@ -1,6 +1,6 @@
 """Masei server: suggestions of corrections, drive times by vehicle, anonymous daily counts, points that users share, trips. Standard library and boto3 only.
 What is kept, and nothing else: see README.md in this folder. Addresses of devices are neither kept nor written to a log."""
-import base64, datetime, hashlib, hmac, json, os, re, secrets, time
+import base64, concurrent.futures, datetime, hashlib, hmac, html, json, os, re, secrets, time, urllib.request, xml.etree.ElementTree as ET
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 import boto3
@@ -14,7 +14,7 @@ REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKE
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
-DAY_CAP = {'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600}
+DAY_CAP = {'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -53,9 +53,10 @@ def link(days=30): exp = int(time.time()) + days * 86400; return f'{SITE}admin.h
 def is_admin(ev):
     m = re.fullmatch(r'Bearer (\d{10})\.([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
     return bool(m) and int(m[1]) > time.time() and hmac.compare_digest(sign(int(m[1])), m[2])
-def notify():                                          # at most one mail in six hours, and nothing that a user wrote is in it
+MAIL_EVERY = 7 * 86400
+def notify():                                          # at most one mail in a week (29.12.2026: less handling), and nothing that a user wrote is in it
     t = int(time.time())
-    try: T.put_item(Item={'pk': 'CAP', 'sk': 'mail', 'at': t}, ConditionExpression='attribute_not_exists(pk) OR #a < :x', ExpressionAttributeNames={'#a': 'at'}, ExpressionAttributeValues={':x': t - 6 * 3600})
+    try: T.put_item(Item={'pk': 'CAP', 'sk': 'mail', 'at': t}, ConditionExpression='attribute_not_exists(pk) OR #a < :x', ExpressionAttributeNames={'#a': 'at'}, ExpressionAttributeValues={':x': t - MAIL_EVERY})
     except ClientError as e:
         if e.response['Error']['Code'] == 'ConditionalCheckFailedException': return
         raise
@@ -94,6 +95,52 @@ def rid(n=10): return secrets.token_hex(n // 2)
 def h(tok): return hashlib.sha256(tok.encode()).hexdigest()
 def same(tok, hh): return isinstance(tok, str) and len(tok) <= 80 and hmac.compare_digest(h(tok), hh)
 
+# ---- a registered user (0.20): a name, and if he chose the kind of vehicle and an area. No phone, no mail, no password: his phone holds the key.
+# Whoever did not register changes nothing on everyone's map before the administrator approved it.
+AREAS = ('', 'n', 'c', 'j', 's', 'a')
+USER_TTL = 730 * 86400                                 # two years without any sign of life, and the record goes by itself
+def user(b):
+    i = b.get('uid')
+    if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): return None
+    u = T.get_item(Key={'pk': 'USR', 'sk': i}).get('Item')
+    return u if u and not u.get('off') and same(b.get('utok'), u['h']) else None
+def post_reg(b):
+    old = None
+    if b.get('uid') is not None:
+        old = user(b)
+        if not old: return out(403, {'error': 'key'})
+        if b.get('del'):                               # his record goes; what he added stays without his name, or goes too if he asks
+            for x in query('PT'):
+                if x.get('u') != old['sk']: continue
+                if b.get('all'): drop(x)
+                else: x.pop('u', None); x['by'] = ''; T.put_item(Item=x)
+            T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
+        if b.get('name') is None:                      # a sign of life, or a move to another phone
+            old['seen'] = now().strftime('%Y-%m'); old['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=old)
+            return out(200, {'ok': 1, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'm': old['m']})
+    name, veh, area = words(b.get('name'), 30), str(b.get('veh') or ''), b.get('area') or ''
+    if len(name) < 2 or veh not in ('', *VEH) or area not in AREAS: raise Bad('reg')
+    if not old and b.get('ok') is not True: raise Bad('consent')
+    m = now().strftime('%Y-%m')
+    if old: tok = None; it = dict(old, name=name, veh=veh, area=area, seen=m)
+    else: cap('reg'); tok = secrets.token_hex(16); it = {'pk': 'USR', 'sk': rid(12), 'h': h(tok), 'name': name, 'veh': veh, 'area': area, 'm': m, 'seen': m, 'n': 0}
+    it['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=it)
+    return out(200, {'ok': 1, 'id': it['sk'], **({'tok': tok} if tok else {})})
+def did(u):                                            # one more thing that he gave the others
+    try: T.update_item(Key={'pk': 'USR', 'sk': u['sk']}, UpdateExpression='ADD n :o', ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues={':o': 1})
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+def post_flag(b):                                      # "this is not right": when three registered users say so, the point waits for the administrator
+    u, pid = user(b), b.get('id')
+    if not u: return out(401, {'error': 'reg'})
+    x = isinstance(pid, str) and re.fullmatch(r'[0-9a-f]{10}', pid) and T.get_item(Key={'pk': 'PT', 'sk': pid}).get('Item')
+    if not x: return out(404, {'error': 'gone'})
+    w, said = hmac.new(secret(), f"flag:{pid}:{u['sk']}".encode(), hashlib.sha256).hexdigest()[:12], list(x.get('fl') or [])
+    if w in said: return out(200, {'ok': 1, 'again': 1})
+    cap('flag'); x['fl'] = (said + [w])[-20:]
+    if len(x['fl']) >= 3 and not x.get('wait'): x['wait'] = 1; notify()
+    T.put_item(Item=x); return out(200, {'ok': 1, 'off': 1 if x.get('wait') else 0})
+
 # ---- points that users share: the words at once, a photo or a clip only after approval. The phone that added a point holds its key.
 def post_pt(b):
     pid = b.get('id'); old = None
@@ -116,34 +163,39 @@ def post_pt(b):
     if len(med) + len(files) > 12: raise Bad('files')
     for f in files:
         if not isinstance(f, dict) or not isinstance(f.get('ct'), str) or f['ct'] not in TYPES or type(f.get('size')) is not int or not 0 < f['size'] <= TYPES[f['ct']][1] << 20: raise Bad('file')
-    trip = b.get('trip') if old is None else old.get('trip')
+    u = user(b); trip = b.get('trip') if old is None else old.get('trip')
     if trip and not get_trip(trip): raise Bad('trip')
     cap('pt')
     for f in files: cap('vid' if TYPES[f['ct']][0] else 'img')
     tok = b['tok'] if old else secrets.token_hex(16); pid = pid or rid()
     it = dict(old or {}, pk='PT', sk=pid, h=h(tok), name=name, note=words(b.get('note'), 400), by=words(b.get('by'), 30), p=place(b.get('p')), m=(old or {}).get('m') or now().strftime('%Y-%m'))
     if trip: it['trip'] = trip
+    elif u:
+        it['u'] = u['sk']; it['by'] = u['name']
+        if old is None: did(u)
+        elif not it.get('fl'): it.pop('wait', None)
+    elif old is None or any(it[k] != old.get(k) for k in ('name', 'note', 'by', 'p')): it['wait'] = 1      # not registered: waits for approval, a change of the words too
     up = []
     for f in files:
         n = rid(8); key = f'new/{pid}/{n}'; med[n] = {'v': TYPES[f['ct']][0], 'ct': f['ct'], 'st': 'new'}
         q = S3.generate_presigned_post(BUCKET, key, Fields={'Content-Type': f['ct']}, Conditions=[{'Content-Type': f['ct']}, ['content-length-range', 1, TYPES[f['ct']][1] << 20]], ExpiresIn=1800)
         up.append({'url': q['url'], 'fields': q['fields'], 'n': n})
-    it['med'] = med; T.put_item(Item=it); notify(); return out(200, {'ok': 1, 'id': pid, 'tok': tok, 'up': up})
+    it['med'] = med; T.put_item(Item=it)
+    if files or it.get('wait'): notify()
+    return out(200, {'ok': 1, 'id': pid, 'tok': tok, 'up': up, 'wait': 1 if it.get('wait') else 0})
 # ---- what is on the road now: the kind, the place and the hour. It goes off by itself. Rangers are not reported here.
 # The phone chooses the report's number and holds its key, so sending the same one again changes nothing, and only its sender can change its kind, move it or take it off.
 # Others can say "still there" (it lives on) or "gone": it goes off when two more say "gone" than "still there".
 REP_D = {'blocked': 7, 'gate': 7, 'mud': 4, 'sand': 7, 'danger': 4, 'water': 1, 'slide': 7, 'hole': 7, 'fence': 7, 'works': 7, 'animal': 1, 'fire': 1}
-def voter(ev, sk):                                     # one word from one connection on one report: a keyed digest that means nothing outside this report, and goes with it
-    ip = str(((ev.get('requestContext') or {}).get('http') or {}).get('sourceIp') or '')
-    if ':' in ip: ip = ':'.join(ip.split(':')[:4])
-    return hmac.new(secret(), f'vote:{sk}:{ip}'.encode(), hashlib.sha256).hexdigest()[:12] if ip else ''
-def post_rep(b, ev=None):
-    n, sk = int(time.time()), b.get('id')
+def voter(i, sk): return hmac.new(secret(), f'vote:{sk}:{i}'.encode(), hashlib.sha256).hexdigest()[:12]      # one word from one user on one report: a keyed digest that means nothing outside this report, and goes with it
+def post_rep(b):
+    n, sk, u = int(time.time()), b.get('id'), user(b)
     if sk is not None and not (isinstance(sk, str) and re.fullmatch(r'[0-9a-f]{10}', sk)): raise Bad('id')
     old = T.get_item(Key={'pk': 'REP', 'sk': sk}).get('Item') if sk else None
     if 'v' in b:                                       # a word from someone who passed there
         if b['v'] not in (0, 1) or not old or old['ttl'] <= n: return out(404, {'error': 'gone'})
-        w = voter(ev or {}, sk); said = list(old.get('w') or [])
+        if not u: return out(401, {'error': 'reg'})
+        w = voter(u['sk'], sk); said = list(old.get('w') or [])
         if w and w in said: return out(200, {'ok': 1, 'again': 1})
         if w: old['w'] = (said + [w])[-60:]
         cap('repv'); f = 'y' if b['v'] else 'n'; old[f] = int(old.get(f, 0)) + 1
@@ -160,16 +212,18 @@ def post_rep(b, ev=None):
     p = place(b.get('p')); cap('rep'); end = t + REP_D[k] * 86400
     it = {'pk': 'REP', 'sk': sk or rid(), 'k': k, 'p': p, 't': t // 3600 * 3600, 'ttl': end}
     if sk: it['h'] = h(b['tok'])
+    if not u and not (old and not old.get('wait')): it['wait'] = 1      # not registered: seen only by the administrator
+    elif u and not old: did(u)
     if end > n: T.put_item(Item=it)
     return out(200, {'ok': 1})
-def reps(): n = int(time.time()); return [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'y': int(x.get('y', 0))} for x in query('REP') if x['ttl'] > n][-500:]
+def reps(): n = int(time.time()); return [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'y': int(x.get('y', 0))} for x in query('REP') if x['ttl'] > n and not x.get('wait')][-500:]
 def drop(it):
     for n, f in (it.get('med') or {}).items():
         for d in ('new', 'ok'): S3.delete_object(Bucket=BUCKET, Key=f"{d}/{it['sk']}/{n}")
     T.delete_item(Key={'pk': 'PT', 'sk': it['sk']})
 def pub(it): return {'id': it['sk'], 'name': it['name'], 'note': it.get('note', ''), 'by': it.get('by', ''), 'p': it['p'], 'm': it['m'], 'med': [{'n': n, 'v': f['v']} for n, f in (it.get('med') or {}).items() if f['st'] == 'ok']}
 def get_media(path):
-    m = re.fullmatch(r'/m/([0-9a-f]{10})/([0-9a-f]{8})', path); it = m and T.get_item(Key={'pk': 'PT', 'sk': m[1]}).get('Item'); f = it and not it.get('off') and (it.get('med') or {}).get(m[2])
+    m = re.fullmatch(r'/m/([0-9a-f]{10})/([0-9a-f]{8})', path); it = m and T.get_item(Key={'pk': 'PT', 'sk': m[1]}).get('Item'); f = it and not it.get('off') and not it.get('wait') and (it.get('med') or {}).get(m[2])
     if not f or f['st'] != 'ok': return out(404, {'error': 'gone'})
     return {'statusCode': 302, 'headers': {'location': S3.generate_presigned_url('get_object', Params={'Bucket': BUCKET, 'Key': f'ok/{m[1]}/{m[2]}'}, ExpiresIn=3600), 'cache-control': 'private, max-age=1800'}, 'body': ''}
 
@@ -279,16 +333,56 @@ def times():
     return res
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off')][-3000:]}, 'public, max-age=300')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
+
+# ---- the warnings of the Israel Meteorological Service, as they stand in its public RSS files: read here at most once in ten minutes for everyone, and passed on with the source and the hour, unchanged
+IMS, W_AREA, W_TYPE = 'https://ims.gov.il', ('country', 'north', 'center', 'south'), ('flood', 'storm', 'general', 'visibility', 'fire')
+def grab(url):                                          # one address only, no redirect to another, and no more than 300 KB
+    if not url.startswith(IMS + '/'): raise ValueError('host')
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'masei-wayofisrael/1.0 (+' + SITE + ')'}), timeout=5) as r:
+        if not r.geturl().startswith(IMS + '/'): raise ValueError('host')
+        d = r.read(300001)
+        if len(d) > 300000: raise ValueError('size')
+        return d
+def plain(v): return re.sub(r'\s+', ' ', re.sub(r'<[^>]*>', ' ', html.unescape(v or ''))).strip()
+def read_feed(area, kind, path):
+    d = grab(IMS + path)
+    if b'<!DOCTYPE' in d or b'<!ENTITY' in d: raise ValueError('xml')
+    root = ET.fromstring(d); ch = root.find('channel')
+    if root.tag != 'rss' or ch is None: raise ValueError('rss')
+    return [{'a': area, 'k': kind, 't': text(plain(i.findtext('title')), 160), 'x': text(plain(i.findtext('description')), 900)} for i in ch.findall('item')[:12]]
+def fetch_warn():
+    idx, jobs = json.loads(grab(IMS + '/he/rss_data'))['data']['alert'], []
+    for a in W_AREA:
+        for k, m in (idx.get(a) or {}).items():
+            path = str((m or {}).get('file_path', ''))
+            if k in W_TYPE and re.fullmatch(r'/sites/default/files/ims_data/rss/alert/[\w.-]+\.xml', path): jobs.append((a, k, path))
+    if not jobs: raise ValueError('index')
+    with concurrent.futures.ThreadPoolExecutor(8) as ex: got = list(ex.map(lambda j: read_feed(*j), jobs[:24]))       # one file that fails fails them all: "no warning" is never said by mistake
+    return [w for g in got for w in g if w['t'] or w['x']][:40]
+def get_warn():
+    t, it = int(time.time()), T.get_item(Key={'pk': 'WARN', 'sk': 'ims'}).get('Item') or {}
+    if t - int(it.get('try', 0)) >= 600:
+        try:
+            T.update_item(Key={'pk': 'WARN', 'sk': 'ims'}, UpdateExpression='SET #y = :t', ConditionExpression='attribute_not_exists(#y) OR #y < :o', ExpressionAttributeNames={'#y': 'try'}, ExpressionAttributeValues={':t': t, ':o': t - 590})
+            try: w = fetch_warn()
+            except Exception as e: print('WARN', type(e).__name__)
+            else:
+                T.update_item(Key={'pk': 'WARN', 'sk': 'ims'}, UpdateExpression='SET #a = :t, w = :w', ExpressionAttributeNames={'#a': 'at'}, ExpressionAttributeValues={':t': t, ':w': json.dumps(w, ensure_ascii=False)}); it = {'at': t, 'w': json.dumps(w)}
+        except ClientError as e:
+            if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+    if not it.get('at'): return out(503, {'error': 'source'})
+    return out(200, {'at': int(it['at']), 'w': json.loads(it['w'])}, 'public, max-age=120')
 
 # ---- the approval page
-def admin_pt(x): return {'id': x['sk'], 'name': x['name'], 'note': x.get('note', ''), 'by': x.get('by', ''), 'p': x['p'], 'm': x['m'], 'trip': 1 if x.get('trip') else 0, 'off': 1 if x.get('off') else 0,
+def admin_pt(x): return {'id': x['sk'], 'name': x['name'], 'note': x.get('note', ''), 'by': x.get('by', ''), 'p': x['p'], 'm': x['m'], 'trip': 1 if x.get('trip') else 0, 'wait': 1 if x.get('wait') else 0, 'reg': 1 if x.get('u') else 0, 'u': x.get('u', ''), 'fl': len(x.get('fl') or []), 'off': 1 if x.get('off') else 0,
     'med': [{'n': n, 'v': f['v'], 'st': f['st'], 'url': S3.generate_presigned_url('get_object', Params={'Bucket': BUCKET, 'Key': f"{'ok' if f['st'] == 'ok' else 'new'}/{x['sk']}/{n}"}, ExpiresIn=3600)} for n, f in (x.get('med') or {}).items() if f['st'] != 'no']}
 def admin_media(b):
     it = T.get_item(Key={'pk': 'PT', 'sk': text(b['pt'], 10)}).get('Item'); do, n = b.get('do'), b.get('n')
     if not it: return out(404, {'error': 'gone'})
     if do in ('off', 'on'):
         it.pop('off', None)
+        if do == 'on': it.pop('wait', None); it.pop('fl', None)      # the administrator's word is the last
         if do == 'off': it['off'] = 1
     elif do in ('ok', 'no') and n in it.get('med', {}):
         a, z = f"new/{it['sk']}/{n}", f"ok/{it['sk']}/{n}"
@@ -299,11 +393,27 @@ def admin_media(b):
         S3.delete_object(Bucket=BUCKET, Key=a); it['med'][n]['st'] = do
     else: raise Bad('do')
     T.put_item(Item=it); return out(200, {'ok': 1})
+def users():                                           # how many registered, by month, vehicle and area; and the last ones, by name
+    U = query('USR'); by = lambda k: dict(sorted(__import__('collections').Counter(str(x.get(k) or '-') for x in U).items()))
+    return {'all': len(U), 'gave': sum(1 for x in U if x.get('n')), 'm': by('m'), 'seen': by('seen'), 'veh': by('veh'), 'area': by('area'), 'last': [{'id': x['sk'], 'name': x['name'], 'm': x['m'], 'n': x.get('n', 0), 'off': 1 if x.get('off') else 0} for x in sorted(U, key=lambda x: (x['m'], x.get('n', 0)), reverse=True)[:60]]}
 def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t']} for x in query('REP') if x['ttl'] > time.time()][-100:]})
+        return out(200, {'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 1 if x.get('wait') else 0} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
+    if b.get('user'):                                  # a user who spoils the map: his words come off, and he adds no more
+        x = T.get_item(Key={'pk': 'USR', 'sk': text(b['user'], 12)}).get('Item')
+        if not x or b.get('do') not in ('off', 'on'): return out(404, {'error': 'gone'})
+        x.pop('off', None)
+        if b['do'] == 'off':
+            x['off'] = 1
+            for q in query('PT'):
+                if q.get('u') == x['sk']: q['off'] = 1; T.put_item(Item=q)
+        T.put_item(Item=x); return out(200, {'ok': 1})
+    if b.get('rep') and b.get('do') == 'ok':
+        x = T.get_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}).get('Item')
+        if not x: return out(404, {'error': 'gone'})
+        x.pop('wait', None); T.put_item(Item=x); return out(200, {'ok': 1})
     if b.get('rep'): T.delete_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}); return out(200, {'ok': 1})
     if b.get('go'):                                    # a trip that asks for the board
         g = T.get_item(Key={'pk': 'GO', 'sk': text(b['go'], 10)}).get('Item'); t = g and get_trip(g['trip'])
@@ -338,12 +448,12 @@ def handler(ev, ctx):
         b = json.loads(raw) if raw else {}
         if not isinstance(b, dict): raise Bad('body')
         if path == '/data' and method == 'GET': return get_data()
+        if path == '/warn' and method == 'GET': return get_warn()
         if method == 'GET' and path.startswith('/m/'): return get_media(path)
         if path == '/trip' and method == 'GET': return read_trip(ev)
         if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep}.get(path)
-        if f is post_rep and method == 'POST': return f(b, ev)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
