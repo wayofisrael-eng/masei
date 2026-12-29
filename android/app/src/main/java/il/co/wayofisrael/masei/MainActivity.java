@@ -1,29 +1,43 @@
 package il.co.wayofisrael.masei;
 
+import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
-import com.google.androidbrowserhelper.trusted.LauncherActivity;
+import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Opens Masei in the browser that is on the phone, with everything that was already saved in it. A place from another app opens on the map. */
-public class MainActivity extends LauncherActivity {
-    private Uri target = Uri.parse(Place.APP);
-
+/**
+ * Opens Masei, and nothing more: no wrapper and no screen of its own. First the Masei that was already saved from Chrome (full screen, with
+ * everything that is kept in it), then Chrome, then any browser. One that refuses to open gives way to the next.
+ */
+public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
-        Intent in = getIntent();
-        String got = null;
-        if (in != null && Intent.ACTION_SEND.equals(in.getAction())) {
-            CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT); if (t != null) { got = Place.read(t.toString()); if (got == null && t.length() < 80 && !t.toString().contains("://")) got = Place.search(t.toString().trim()); }
-        } else if (in != null && in.getData() != null) got = Place.read(in.getDataString());
-        // What another app sent goes no further than the place that was read from it. The flags stay as they came:
-        // without "new task" the launcher starts itself again, and again, and never gets to the browser.
-        if (in != null && (got != null || in.getData() != null || Intent.ACTION_SEND.equals(in.getAction()))) {
-            Intent clean = new Intent(this, MainActivity.class).setFlags(in.getFlags());
-            if (got != null) { target = Uri.parse(got); clean.setAction(Intent.ACTION_VIEW).setData(target); } else clean.setAction(Intent.ACTION_MAIN);
-            setIntent(clean);
-        }
         super.onCreate(state);
+        String to = Place.APP;
+        try { String got = read(getIntent()); if (got != null) to = got; } catch (RuntimeException e) { /* what came from another app could not be read: Masei opens as usual */ }
+        if (!open(Uri.parse(to))) Toast.makeText(getApplicationContext(), "לא נמצא דפדפן שפותח את מסעי. מתקינים Chrome ומנסים שוב.", Toast.LENGTH_LONG).show();
+        finish();
     }
 
-    @Override protected Uri getLaunchingUrl() { return target; }
+    private static String read(Intent in) {
+        if (in == null) return null;
+        if (!Intent.ACTION_SEND.equals(in.getAction())) return in.getData() == null ? null : Place.read(in.getDataString());
+        CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (t == null) return null;
+        String s = t.toString().trim(), got = Place.read(s);
+        return got != null || s.isEmpty() || s.length() >= 80 || s.contains("://") ? got : Place.search(s);
+    }
+
+    private boolean open(Uri to) {
+        List<String> order = new ArrayList<>();
+        for (ResolveInfo r : getPackageManager().queryIntentActivities(view(to), 0)) if (r.activityInfo.packageName.startsWith("org.chromium.webapk.")) order.add(r.activityInfo.packageName);
+        order.add("com.android.chrome"); order.add(null);
+        for (String p : order) try { startActivity(view(to).setPackage(p)); return true; } catch (RuntimeException e) { /* the next one */ }
+        return false;
+    }
+
+    private static Intent view(Uri to) { return new Intent(Intent.ACTION_VIEW, to).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
 }
