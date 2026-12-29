@@ -56,7 +56,7 @@ st=[{**{k:x[k] for k in ('id','lv','t','q','a','src','w')},'f':sf[x['id']]} for 
 nf={k:put(f'n-{k}.json',json.dumps([[{'x':r['x'],'k':r['k']} for r in p] for p in v['p']],ensure_ascii=False,separators=(',',':'))) for k,v in NP.T.items()}
 nt=[{**{k:x[k] for k in ('id','lv','t','q','a','src','w','pt','u','nk','cl','pc')},'f':nf[x['id']]} for x in NP.I]
 assert not {x['id'] for x in NP.I}&({x['id'] for x in SP.I}|{b[0] for b in SP.BOOKS})
-hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/*ST*/[]',json.dumps(st,ensure_ascii=False,separators=(',',':'))).replace('/*NT*/[]',json.dumps(nt,ensure_ascii=False,separators=(',',':'))).replace('/*LIB*/{}',json.dumps(SP.LIB,ensure_ascii=False,separators=(',',':'))).replace('/a/kohelet.json',koh))
+hjs=put('heder.js',open('src2/heder.js').read().replace('/*HC*/',hc).replace('/*ST*/[]',json.dumps(st,ensure_ascii=False,separators=(',',':'))).replace('/*NT*/[]',json.dumps(nt,ensure_ascii=False,separators=(',',':'))).replace('/*LIB*/{}',json.dumps(SP.LIB,ensure_ascii=False,separators=(',',':'))).replace('/a/kohelet.json',koh).replace('/*JEEP*/','<svg class="jp" viewBox="0 -14 58 54" aria-hidden="true">'+__import__('scene').jeep(0,0,1)+'</svg>'))
 hcss=put('heder.css',open('src2/heder.css').read())
 import scene as SCN
 hh=open('src2/heder.html').read().replace('/a/base.css',base).replace('/a/heder.css',hcss).replace('/a/heder.js',hjs)
@@ -90,11 +90,12 @@ ft='<footer class="band" style="background:var(--deep)"><div class="in"><p>״ש�
 ZJS="(()=>{let z=1;try{z=+localStorage.getItem('stz')||1}catch{}const s=()=>document.documentElement.style.setProperty('--z',z);s();for(const b of document.querySelectorAll('[data-z]'))b.onclick=()=>{z=Math.min(1.8,Math.max(.8,z+b.dataset.z*.12));s();try{localStorage.setItem('stz',z)}catch{}}})();"
 def page(u,t,d,b,g,img=None,wide='',js=''):
     urls.append(u);w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(t,d,u,img)+f'<link rel="stylesheet" href="{scss}"></head><body>{navd.replace(' class="on"','').replace('href="/heder/"','href="/heder/" class="on"')}<main class="sp{wide}" id="main" tabindex="-1">{b}</main>{ft}<script>{ga.replace("dream_%s",g)}</script>{js}</body></html>')
+ljs=put('levad.js',open('src2/levad.js').read().replace('/*D*/{}','self.LV'))
 ART=lambda v,n=0:f'<div class="art{" scn" if n else ""}">{SCN.far() if n else ""}{v}</div>'
 page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',ART(SCN.stories())+SP.index(),'stories','og2/sipurim.jpg',' wide')
 page('/madrich/','איך לומדים עם חבר מרחוק: מדריך קצר | שם טוב','לפתוח חדר, להזמין חבר, לקבוע מועד ולקבל תזכורת לטלפון, באנדרואיד ובאייפון. צעד אחר צעד, בלי הרשמה.',ART(SCN.scene(),1)+GP.body(HOST),'guide','og2/madrich.jpg')
 page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',ART(SCN.scene(),1)+SP.start(),'start','og2/hatchala.jpg')
-for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og2/{x["id"]}.jpg',js='<script>'+ZJS+'</script>')
+for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og2/{x["id"]}.jpg',js=f'<template id="lvs"><div class="off">{SCN.scene()}</div></template><script>self.LV={SP.solo(n,sf[x["id"]])};'+ZJS+f'</script><script src="{ljs}"></script>')
 page('/nachman/','סיפורי רבי נחמן מברסלב: כל סיפורי המעשיות, מנוקדים | שם טוב','כל 13 סיפורי המעשיות של רבי נחמן מברסלב, מנוקדים וכלשונם, ו-9 משלים קצרים: תרנגול ההודו, האוצר שמתחת לגשר, שבעת הקבצנים. לבד או עם חבר.',ART(SCN.stories())+NP.index(),'nachman','og2/sipurei-nachman.jpg',' wide')
 for n,x in enumerate(NP.I): page(f'/nachman/{x["id"]}/',*NP.meta(x),NP.tale(n,HOST),'nachman_'+x['id'],f'og2/{x["id"]}.jpg',js='<script>'+ZJS+'</script>')
 tnk=json.load(open('tnk.json'));tnk['s']=XP.sdata();tj=put('tnk.json',json.dumps(tnk,ensure_ascii=False,separators=(',',':')))

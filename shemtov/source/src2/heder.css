@@ -97,3 +97,20 @@ svg:not(.sc):not(.far):not(.sc *){width:26px;height:26px;fill:none;stroke:curren
 .card{border-radius:26px;border-top:0}.card button.go,#wait .row button:not(.q){border-radius:16px;background:linear-gradient(#ffe48c,#ffc633) #ffd257;box-shadow:0 5px 0 #b9780f}.card button.go:active,#wait .row button:not(.q):active{transform:translateY(4px);box-shadow:0 1px 0 #b9780f}
 #wait{background:linear-gradient(#0d1236,#2a2362 60%,#1b1a45) #2a2362;padding-top:0;text-align:center}#wait .wsc{height:206px;overflow:hidden;max-width:400px;margin:0 auto 10px}#wait .wsc .sc{margin-top:-70px}#wait .row{justify-content:center;margin:auto}#wait p{max-width:none}#wait.lit h2{animation:pop .5s}
 .door{grid-template-columns:minmax(0,1fr)}
+
+/* ---- החדר בתוך העולם של הדלת: לילה בחוץ, דף מואר, וכל חבר בחלון שלו */
+#room{background:linear-gradient(#0d1236,#2a2362 300px,#3a2a63 700px,#1b1a45 1300px) #1b1a45}.top{background:#0d1236}#vids{background:#0d1236}
+#page{background:none;padding:10px max(2.4vw,8px) 26px}#page .in{background:var(--klaf);border-radius:24px;padding:12px max(3vw,12px) 18px;box-shadow:0 12px 40px #0006;max-width:700px}
+.fc{height:46px;border-radius:22px 22px 7px 7px;border:2px solid #fbe9b5}.fc.spk{box-shadow:0 0 0 3px #fff,0 0 20px 6px #ffd257}.fc.none{background:#1a1b45;border:2px solid #ffffff55}
+.pnl{margin:10px 0 2px;border-radius:18px;overflow:hidden;line-height:0}svg.pic{display:block;width:100%!important;height:auto!important;stroke:none!important;stroke-width:1!important}.pnl:first-child{margin-top:4px}
+#gd .r .go{background:linear-gradient(#ffe48c,#ffc633) #ffd257;color:#16163a;font-weight:700;box-shadow:0 4px 0 #b9780f;min-height:52px;font-size:18px;border-radius:15px}#gd .r .go:active{transform:translateY(3px);box-shadow:0 1px 0 #b9780f}#gd .r button:last-child:not(.go){box-shadow:none;color:#53607a;font-weight:400;padding:8px 6px}
+.keys #kmic[aria-pressed=false].hot{background:none;color:var(--oil);box-shadow:inset 0 0 0 2px var(--oil)}.keys{background:#0d1236}
+.thm{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.thm div{border-radius:9px;overflow:hidden;line-height:0}#gd .uq{background:#dfe8fb;border-radius:12px;padding:4px 12px;font-size:16px;color:#1c3c80;margin-top:8px}#gd .uq .lnk{color:#1c3c80}
+.crd{display:block;width:100%;max-width:320px;aspect-ratio:4/5;margin:2px auto 14px;border-radius:20px;box-shadow:0 10px 30px #0004;background:#2a2362;animation:pop2 .5s}@keyframes pop2{from{transform:scale(.92);opacity:0}}
+#shb .go.wide,.acts .go,.dl .acts .go{background:linear-gradient(#ffe48c,#ffc633) #ffd257!important;color:#16163a!important;font-weight:700;box-shadow:0 4px 0 #b9780f;border-radius:15px}#shb .go:not(.wide){border-radius:15px;box-shadow:0 4px 0 #b9780f}
+.tk{border:0;margin-bottom:12px}.tkl{max-height:270px;overflow:auto;overscroll-behavior:contain}#shb .tkl .big{font:500 19px/1.5 "Frank Ruhl Libre",serif}
+.org{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;background:#2a2362;color:#fff;border-radius:18px;padding:14px 16px;margin-top:18px}.org p{margin:0;font-size:16px;line-height:1.45}.org a{color:#ffe08a;font-weight:600;display:inline-block;padding:10px 0 4px}.org svg.jp{width:64px!important;height:44px!important;stroke:none!important}
+.card a.lnk{display:block;width:fit-content;margin:10px auto 0;padding:12px 4px}#shb>.lnk{display:block;margin:10px auto 0}
+.dock{display:flex;flex-direction:column}#pill{order:-1}#gd{width:100%}#gd .r .go:last-child{color:#16163a;font-weight:700;padding:8px 16px}
+#shb .sug.ofr{margin:14px 0 4px}#shb label+.pick{margin-bottom:14px}
+#gd .opn{background:#ffd257;color:#16163a;border-radius:99px;padding:7px 16px;font:600 15px Rubik,Arial}
