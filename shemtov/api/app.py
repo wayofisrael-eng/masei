@@ -14,7 +14,7 @@ SNS = boto3.client('sns')
 IL = ZoneInfo('Asia/Jerusalem')
 MAX_PEERS, ALIVE, KEEP = 5, 45, 45 * 86400        # people in a room (the first five), seconds until a silent phone counts as gone, how long an unused room is kept
 CAPS = {'rooms': 1500, 'kb': 1_500_000, 'say': 300, 'sig': 20000, 'push': 20000, 'test': 500}           # for one day, all rooms together
-SIG = re.compile(r'(?:g[1-3][0-4]|r[1-3]|i[0-2]|s0|t\d{1,2})|c[01]|p0')            # what is counted: a step reached, easy or hard, kind of invitation, a book finished, a story finished
+SIG = re.compile(r'(?:g[1-3][0-4]|r[1-3]|i[0-2]|s0|t\d{1,2})|c[01]|p0|n[01]')       # what is counted: a step reached, easy or hard, kind of invitation, a book finished, a story finished, a direct line or not, ״now?״ asked and answered
 ID, AUTH, PID, SEAL = (re.compile(p) for p in (r'[A-Za-z0-9_-]{14}', r'[A-Za-z0-9_-]{22}', r'[A-Za-z0-9_-]{8,16}', r'[A-Za-z0-9_-]+'))
 
 class Bad(Exception):
@@ -43,6 +43,7 @@ def room(b):
     notes, snap = b.get('out') or [], b.get('snap')
     if not isinstance(notes, list) or len(notes) > 24 or any(not isinstance(x, str) or len(x) > 32000 or not SEAL.fullmatch(x) for x in notes): raise Bad('out')
     if snap is not None and (not isinstance(snap, str) or len(snap) > 60000 or not SEAL.fullmatch(snap)): raise Bad('snap')
+    ttl = number(b, 'ring', 60, 14400) if b.get('ring') is not None else 0; kept = False
     pk = 'R#' + rid
     m = T.get_item(Key={'pk': pk, 'sk': 'meta'}, ConsistentRead=True).get('Item')
     if not m:
@@ -75,10 +76,13 @@ def room(b):
         top = add(pk, 'meta', 'n', len(notes))
         for i, x in enumerate(notes): T.put_item(Item={'pk': pk, 'sk': 'M#%09d' % (top - len(notes) + 1 + i), 'f': pid, 'b': x, 'at': now, 'ttl': now + 900})
     if snap and sv > m['sv']:
-        try: T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET snap = :s, sv = :v, #t = :t', ConditionExpression='sv < :v', ExpressionAttributeNames={'#t': 'ttl'}, ExpressionAttributeValues={':s': snap, ':v': sv, ':t': now + KEEP}); res['sv'] = sv
+        try: T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET snap = :s, sv = :v, #t = :t', ConditionExpression='sv < :v', ExpressionAttributeNames={'#t': 'ttl'}, ExpressionAttributeValues={':s': snap, ':v': sv, ':t': now + KEEP}); res['sv'] = sv; kept = True
         except ClientError as e:
             if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
     elif int(m['ttl']) < now + KEEP - 86400: T.update_item(Key={'pk': pk, 'sk': 'meta'}, UpdateExpression='SET #t = :t', ExpressionAttributeNames={'#t': 'ttl'}, ExpressionAttributeValues={':t': now + KEEP})
+    if ttl and kept:                                  # what is new is kept, so whoever asked for reminders may be told. In this same call: the phone that sent it is already on its way to WhatsApp
+        try: ring(rid, b.get('e'), ttl, now)
+        except Bad: pass                              # enough knocks for today; the change itself is kept
     msgs, want = [], lo                               # a number that is missing for a moment is still being written: wait for it, so that nothing is skipped
     for x in got:
         if x['sk'][0] != 'M': continue
@@ -91,10 +95,11 @@ def room(b):
     return out(200, res)
 
 # what learners say about the tool itself. This is for the nonprofit to read, so it is not sealed, and the page says so. No name is asked for
-# once a week the nonprofit gets the counts, so that whoever keeps the tool knows what to improve: where learners stop, what is too hard, which stories are finished
-def week(now=None):
-    d = now or datetime.datetime.now(IL); y, w, _ = d.isocalendar()
-    try: T.put_item(Item={'pk': 'CAP', 'sk': 'week-%d-%02d' % (y, w), 'ttl': int(time.time()) + 40 * 86400}, ConditionExpression='attribute_not_exists(pk)')
+# once a week the nonprofit gets the counts, so that whoever keeps the tool knows what to improve: where learners stop, what is too hard, which stories are finished.
+# Every Tuesday at eight in the morning, the seven days until Monday. Always the same hour: no day is left out, and it is there before somebody comes to read it
+def week(d):
+    mark = {'pk': 'CAP', 'sk': 'digest-' + d.strftime('%Y-%m-%d')}
+    try: T.put_item(Item={**mark, 'ttl': int(time.time()) + 40 * 86400}, ConditionExpression='attribute_not_exists(pk)')
     except ClientError as e:
         if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
         return None
@@ -108,17 +113,18 @@ def week(now=None):
     m += ['הובלה, %s: הגיעו לצעדים 1 עד 5: %s' % (n, ', '.join(str(g('g%d%d' % (l, k))) for k in range(5))) for l, n in ((1, 'אף פעם לא למדתי'), (2, 'למדתי פה ושם'), (3, 'לומדים קבוע'))]
     m += ['איך היה: קל %d, בדיוק %d, קשה %d.' % (g('r1'), g('r2'), g('r3')), 'הזמנות: למי שלא למד %d, לחבר שלומד %d, למשפחה %d.' % (g('i0'), g('i1'), g('i2'))]
     m.append('חיבור בין טלפונים: ישיר, עם אפשרות לווידאו %d. בלי חיבור ישיר, רק הודעות קוליות %d. מיקרופון או מצלמה שלא נפתחו: %d.' % (g('c0'), g('c1'), g('p0')))
+    m.append('שאלו ״אפשר עכשיו?״: %d. נפגשו תוך חצי שעה: %d.' % (g('n0'), g('n1')))
     s = sorted(((v, k) for k, v in c.items() if re.fullmatch(r't\d+', k)), reverse=True)[:8]
     if s: m.append('סיפורים שהושלמו (מספר הסיפור ברשימה): ' + ', '.join('%d: %d' % (int(k[1:]) + 1, v) for v, k in s))
     m = '\n'.join(m)
     try: SNS.publish(TopicArn=os.environ['TOPIC'], Subject='Shem Tov: the week in numbers', Message=m)
-    except ClientError: print('ERROR mail')
+    except ClientError: print('ERROR mail'); T.delete_item(Key=mark); return None                # the next look tries again
     return m
 
 def say(b):
     if 'e' in b:
         if not isinstance(b['e'], str) or not SIG.fullmatch(b['e']): raise Bad('e')
-        cap('sig'); add('COUNT', day(), b['e']); week()
+        cap('sig'); add('COUNT', day(), b['e'])
         return out(200, {'ok': 1})
     r, x = number(b, 'r', 0, 3), b.get('x')
     if not isinstance(x, str) or len(x) > 600 or (not r and not x.strip()): raise Bad('say')
@@ -129,6 +135,10 @@ def say(b):
         try: SNS.publish(TopicArn=os.environ['TOPIC'], Subject='Shem Tov: a word from a learner', Message='מישהו שלמד בחדר של ״שם טוב״ כתב מה כדאי לשפר.\nאיך היה: %s\n\n%s\n\n(%s. זה טקסט של משתמש, בלי שם.)' % (['לא סומן', 'קל', 'בדיוק', 'קשה'][r], x, w))
         except ClientError: print('ERROR mail')
     return out(200, {'ok': 1})
+
+def ring(rid, e, ttl, now):                                      # ttl: for how many seconds it is worth telling. ״Now?״ is not worth much after half an hour
+    if add('CAP', day(), 'ring-' + rid, 1, now + 3 * 86400) > 60: raise Bad('busy', 429)
+    cap('push'); return push.knock(rid, ttl, push.mark(e) if isinstance(e, str) else '')
 
 def bell(b):
     if b.get('k') is True: return out(200, {'k': push.keys()['k']})
@@ -156,14 +166,15 @@ def bell(b):
             if not push.subs(rid): push.due(rid, [], now)
     # the hours are kept only while somebody in the room wants a reminder
     if at is not None and push.subs(rid): cap('push'); push.due(rid, at, now)
-    n = 0
-    if b.get('ring') is True:
-        if add('CAP', day(), 'ring-' + rid, 1, now + 3 * 86400) > 60: raise Bad('busy', 429)
-        cap('push'); n = push.knock(rid, 14400, push.mark(e) if e else '')
-    return out(200, {'ok': 1, 'n': n})
+    return out(200, {'ok': 1, 'n': ring(rid, e, 14400, now) if b.get('ring') is True else 0})      # a page that was opened before 29.12.2026 still knocks from here
+
+def clock(d=None):                                               # once a minute
+    d = d or datetime.datetime.now(IL); n = push.tick()
+    if d.weekday() == 1 and d.hour >= 8 and d.minute % 10 == 0: week(d)       # from eight on, until it went out: a server that slept at eight sends it later
+    return n
 
 def handler(ev, ctx):
-    if ev.get('source') == 'aws.events' and 'rawPath' not in ev: return push.tick()
+    if ev.get('source') == 'aws.events' and 'rawPath' not in ev: return clock()
     try:
         raw = ev.get('body') or ''
         if ev.get('isBase64Encoded'): raw = base64.b64decode(raw).decode('utf-8')

@@ -40,6 +40,10 @@ with sync_playwright() as p:
     # הטלפון, רבע שעה לפני: משנים את השעה בהצעה כך שהלימוד יתחיל עוד 15 דקות
     a.goto('about:blank');a.goto(L);until(a,"document.querySelector('#dc > .go')");a.click('#dc > .go');until(a,"!document.querySelector('#room').hidden");a.wait_for_timeout(1500);q=(datetime.datetime.now(IL)+datetime.timedelta(minutes=15)).strftime('%H:%M');a.evaluate("t=>{_t.state();}",q)
     a.evaluate("t=>_t.poke(t)",q);a.wait_for_timeout(200);a.evaluate("d=>_t.day(d)",datetime.datetime.now(IL).strftime('%Y-%m-%d'));a.wait_for_timeout(3500);clear(a);n=push(a);ok('the reminder',n and 'לומדים עם אור בעוד 1' in n[0]['t'] and q in n[0]['b'],n);a.screenshot(path='w_room.png')
+    # ״אפשר עכשיו?״ מגיע לטלפון של החבר. שאלה בת שעה לא מופיעה שם, ולא מסתירה את התזכורת
+    b.goto(U+'/odot/');push(b);srv.KNOCK.clear();B(a,'לשאול אם אפשר עכשיו','#wait').click();a.wait_for_timeout(700);ok('asked now: only her phone, for half an hour',[(e[-12:],s) for e,s in srv.KNOCK]==[('bbbbbbbbbbbb',1800)],srv.KNOCK)
+    a.evaluate("()=>{const s=_t.state().S;s.th[s.th.length-1].t-=36e5;_t.poke(s.pl.t)}");a.wait_for_timeout(3500);clear(b);n=push(b);ok('an old question does not hide the reminder',n and 'לומדים עם עידן' in n[0]['t'] and 'אפשר ללמוד' not in json.dumps(n,ensure_ascii=False),n)
+    B(a,'לשאול שוב','#wait').click();a.wait_for_timeout(700);clear(b);n=push(b);ok('a fresh one is told',n and n[0]['t']=='עידן' and n[0]['b']=='אפשר ללמוד עכשיו?' and '#r=' in n[0]['u'],n);clear(b)
     # כיבוי
     a.keyboard.press('Escape');a.click('#kmore');ok('the menu says so',B(a,'תזכורות לטלפון: פועל').is_visible());B(a,'תזכורות לטלפון').click();B(a,'לכבות').click();until(a,"/כבוי/.test(document.querySelector('#shb').textContent)");a.wait_for_timeout(500);ok('off',len(rows('W#'))==1,rows('W#'))
     # חדר שנמחק: לא נשאר כלום

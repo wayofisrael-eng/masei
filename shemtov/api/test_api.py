@@ -41,9 +41,17 @@ with mock_aws():
     def tell(**k): r = app.handler({'rawPath': '/api/say', 'body': json.dumps(k)}, None); return r['statusCode']
     ok('a word from a learner is kept and mailed', tell(r=2, x='אותיות\u202e גדולות', w='390px') == 200 and len(mails) == 1 and 'אותיות  גדולות' in mails[0]['Message'], mails)
     ok('only a mark: kept, no mail', tell(r=1, x='') == 200 and len(mails) == 1); ok('refused: nothing, too long, not a mark', [tell(**k) for k in ({'x': ' '}, {'x': 'a' * 601}, {'r': 9, 'x': 'a'}, {'r': 1})] == [400] * 4)
-    ok('a step is counted, with nothing about the learner', [tell(e=x) for x in ('g10', 'r3', 't12', 'i0', 'c0', 'c1', 'p0')] == [200] * 7 and [tell(e=x) for x in ('g99', 'c2', 'x', 5, 't1234', 'שם')] == [400] * 6)
-    app.T.put_item(Item={'pk': 'COUNT', 'sk': (app.datetime.datetime.now(app.IL) - app.datetime.timedelta(days=2)).strftime('%Y-%m-%d'), 'g10': 7, 'g14': 3, 'r3': 2, 't0': 4, 'rooms': 9}); n = len(mails); w = app.week(app.datetime.datetime.now(app.IL) + app.datetime.timedelta(days=3 if app.datetime.datetime.now(app.IL).weekday() > 3 else 0)); w = w or app.T.delete_item(Key={'pk': 'CAP', 'sk': 'week-%d-%02d' % app.datetime.datetime.now(app.IL).isocalendar()[:2]}) and app.week()
-    ok('the week in numbers, once', 'הגיעו לצעדים 1 עד 5: 7, 0, 0, 0, 3' in w and 'קשה 2' in w and '1: 4' in w and len(mails) == n + 1 and app.week() is None, w)
+    ok('a step is counted, with nothing about the learner', [tell(e=x) for x in ('g10', 'r3', 't12', 'i0', 'c0', 'c1', 'p0', 'n0', 'n1')] == [200] * 9 and [tell(e=x) for x in ('g99', 'c2', 'n2', 'x', 5, 't1234', 'שם')] == [400] * 7)
+    # the week in numbers: every Tuesday from eight in the morning, once, the seven days until Monday
+    at = lambda *a: app.datetime.datetime(*a, tzinfo=app.IL); C = lambda day, **k: app.T.put_item(Item={'pk': 'COUNT', 'sk': day, **k})
+    C('2027-03-01', rooms=100); C('2027-03-02', g10=7, g14=3, r3=2, t0=4, rooms=9); C('2027-03-05', n0=6, n1=5); C('2027-03-08', rooms=2, g10=1); C('2027-03-09', rooms=50); n = len(mails)
+    for d in (at(2027, 3, 8, 8, 0), at(2027, 3, 9, 7, 50), at(2027, 3, 9, 8, 1), at(2027, 3, 10, 8, 0)): app.clock(d)
+    ok('not on another day, not before eight', len(mails) == n); boom = lambda **k: (_ for _ in ()).throw(app.ClientError({'Error': {'Code': 'x'}}, 'Publish')); keep = app.SNS; app.SNS = type('S', (), {'publish': staticmethod(boom)})
+    app.clock(at(2027, 3, 9, 8, 0)); app.SNS = keep; ok('a mail that failed is not forgotten', len(mails) == n); app.clock(at(2027, 3, 9, 8, 10)); w = mails[-1]['Message']
+    ok('the week in numbers, Tuesday to Monday', len(mails) == n + 1 and '2027-03-02 עד 2027-03-08' in w and 'חדרים חדשים: 11.' in w and 'הגיעו לצעדים 1 עד 5: 8, 0, 0, 0, 3' in w and 'קשה 2' in w and '1: 4' in w and '״אפשר עכשיו?״: 6. נפגשו תוך חצי שעה: 5.' in w, w)
+    for d in (at(2027, 3, 9, 8, 20), at(2027, 3, 9, 23, 50)): app.clock(d)
+    ok('once', len(mails) == n + 1); app.clock(at(2027, 3, 16, 8, 0)); ok('and the next one starts where it ended', len(mails) == n + 2 and '2027-03-09 עד 2027-03-15' in mails[-1]['Message'] and 'חדרים חדשים: 50.' in mails[-1]['Message'], mails[-1]); app.clock(at(2027, 3, 30, 8, 0)); ok('a week without use: no mail', len(mails) == n + 2)
+    tell(e='g10'); ok('a step at a phone does not send it', len(mails) == n + 2); [app.T.delete_item(Key={'pk': 'COUNT', 'sk': '2027-03-%02d' % x}) for x in (1, 2, 5, 8, 9)]
     ok('refused: not json, a list', [call(raw=x)[0] for x in ('{', '[1]')] == [400] * 2)
     # ---- reminders
     import base64, hashlib, push
@@ -55,6 +63,10 @@ with mock_aws():
     ok('another key does not listen', bell(a='z' * 22, e=E1, on=True)[0] == 401); bell(at=[now + 60]); ok('no hours without a listener', not [x for x in db.scan(TableName='masei-room')['Items'] if x['sk']['S'] == 'T'])
     ok('two listen', bell(e=E1, on=True, at=[now + 60, now + 700000])[0] == 200 and bell(e=E2, on=True)[0] == 200 and bell(e=E3, on=True)[0] == 200)
     ok('a knock: all but who sent', bell(e=E1, ring=True)[1]['n'] == 1 and {x[0] for x in GOT} == {E2, E3}, GOT); GOT.clear(); bell(e=E1, ring=True); ok('a closed one is forgotten', [x[0] for x in GOT] == [E2], GOT); GOT.clear()
+    sv = call(peek=True)[1]['sv']; r = call(after=0, snap='state2', sv=sv + 1, ring=1800, e=E1); ok('one call keeps the state and knocks, not at who sent it', r[0] == 200 and call(peek=True)[1]['snap'] == 'state2' and GOT == [(E2, 1800)], (r, GOT)); GOT.clear()
+    call(after=0, snap='late', sv=sv, ring=1800, e=E1); call(after=0, ring=1800, e=E1); call(after=0, snap='state3', sv=sv + 2); ok('nothing new was kept, or nobody asked: no knock', GOT == [] and call(peek=True)[1]['snap'] == 'state3', GOT)
+    ok('refused: a strange number of seconds', [call(after=0, snap='x', sv=sv + 9, ring=x)[0] for x in (5, 99999, '60', True, -1)] == [400] * 5 and call(peek=True)[1]['snap'] == 'state3' and GOT == [])
+    add0 = app.CAPS['push']; app.CAPS['push'] = 0; r = call(after=0, snap='state4', sv=sv + 10, ring=1800); app.CAPS['push'] = add0; ok('enough knocks for today: the state is kept all the same', r[0] == 200 and call(peek=True)[1]['snap'] == 'state4' and GOT == [], (r, GOT))
     tick = lambda t: push.tick(t); ok('not before time', tick(now + 30) == 0 and not GOT); ok('in time, to both, once', tick(now + 61) == 2 and tick(now + 62) == 0 and len(GOT) == 2, GOT); GOT.clear()
     ok('the next one waits', [x['sk']['S'][:10] for x in db.scan(TableName='masei-room')['Items'] if x['pk']['S'] == 'DUE'] == [str(now + 700000)])
     bell(at=[now + 5000]); ok('a changed hour replaces', tick(now + 4000) == 0 and tick(now + 5001) == 2, GOT); GOT.clear(); bell(at=[now + 100]); ok('too late is silent, and goes', tick(now + 5000) == 0 and not GOT and tick(now + 5001) == 0)
