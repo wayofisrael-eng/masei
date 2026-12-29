@@ -2,7 +2,7 @@ import srv,json,sys
 from playwright.sync_api import sync_playwright
 exec(open('tm.py').read().split("words=")[0]);srv.start(8124);U='http://localhost:8124';bad=[]
 def ok(n,c,x=''): print('PASS' if c else 'FAIL',n,'' if c else x);c or bad.append(n)
-pages=['/','/shem/','/bohrim/','/mishpacha/','/bracha/','/halom/','/azkara/','/kohelet/','/shemot/','/halom/shinayim/','/halom/niftar/','/halom/mayim/','/heder/','/sipurim/','/sipurim/achnai/','/sipurim/sira/','/hatchala/','/heder/avot/','/heder/kamtza/','/404.html']
+pages=['/','/shem/','/bohrim/','/mishpacha/','/bracha/','/halom/','/azkara/','/kohelet/','/shemot/','/halom/shinayim/','/halom/niftar/','/halom/mayim/','/heder/','/sipurim/','/sipurim/achnai/','/sipurim/sira/','/hatchala/','/madrich/','/heder/avot/','/heder/kamtza/','/404.html']
 with sync_playwright() as p:
     br=p.chromium.launch()
     for w in (320,390,1300):

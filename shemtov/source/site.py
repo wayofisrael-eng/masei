@@ -74,10 +74,11 @@ for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'
 for x in NP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/nachman/{x["id"]}/',x['t'],[x['q'],x['src']],[(f'/nachman/{x["id"]}/','הסיפור המלא'),('/nachman/','סיפורי רבי נחמן'),LK[0]])
 for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/',f'לומדים ביחד: {n_}',[d_+'.'],LK[:2]+LK[3:])
 assert os.path.isdir('img/og2'),'python3 imgst.py';shutil.copytree('img/og2',OUT+'/og2')
-scss=put('story.css',SP.CSS+XP.CSS+XP.ACSS+NP.CSS)
+import guide as GP
+scss=put('story.css',SP.CSS+XP.CSS+XP.ACSS+NP.CSS+GP.CSS)
 # דפי החלומות
 dcss=put('dream.css','''.dp{max-width:720px;margin:auto;padding:26px max(5vw,16px) 50px}.dp h1{font-size:clamp(36px,10vw,56px);font-weight:900}.dp h2{font-size:clamp(25px,6.4vw,31px);margin:34px 0 8px}.dp .lead{font-size:19px;margin-top:12px}.dp blockquote{margin:12px 0;background:var(--klaf);color:var(--ink);border-radius:16px;padding:16px 18px}.dp blockquote p{font:500 clamp(22px,5.8vw,27px)/1.65 "Frank Ruhl Libre",David,serif;margin:0 0 6px}.dp cite{font-style:normal;font-size:15px}.dp cite a{color:#53607a}.dp .row{margin-top:14px}.chip a{min-height:44px;padding:8px 16px;border-radius:99px;font-weight:400}nav a{flex:1 1 auto;max-width:170px;text-align:center;padding:14px 4px;color:var(--moon);text-decoration:none;font-size:17px}''')
-FL='<div class="fl"><a href="/hipus/">איפה זה כתוב?</a><a href="/odot/">אודות, פרטיות ונגישות</a><a href="/odot/#takala">משהו לא עובד?</a></div>'
+FL='<div class="fl"><a href="/madrich/">איך זה עובד?</a><a href="/hipus/">איפה זה כתוב?</a><a href="/odot/">אודות, פרטיות ונגישות</a><a href="/odot/#takala">משהו לא עובד?</a></div>'
 navd='<a class="skip" href="#main">דילוג לתוכן</a><nav aria-label="ראשי"><a class="lg" href="/">שם טוב</a><a href="/heder/">לומדים</a><a href="/shem/">המשפחה</a><a href="/halom/" class="on">חלום</a></nav>'
 ga="self.dataLayer=self.dataLayer||[];self.gtag=function(){dataLayer.push(arguments)};if(/wayofisrael\\.co\\.il$/.test(location.hostname)){gtag('js',new Date());const u=location.origin+location.pathname;gtag('config','G-V0PYW07096',{send_page_view:false,page_location:u,page_referrer:document.referrer.split('#')[0]});gtag('event','tool_view',{tool:'dream_%s'});const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-V0PYW07096';addEventListener('load',()=>setTimeout(()=>document.head.append(s),600))}"
 for p in DP.P:
@@ -88,6 +89,7 @@ ZJS="(()=>{let z=1;try{z=+localStorage.getItem('stz')||1}catch{}const s=()=>docu
 def page(u,t,d,b,g,img=None,wide='',js=''):
     urls.append(u);w(u+'index.html','<!DOCTYPE html>\n<html lang="he" dir="rtl"><head>'+meta(t,d,u,img)+f'<link rel="stylesheet" href="{scss}"></head><body>{navd.replace(' class="on"','').replace('href="/heder/"','href="/heder/" class="on"')}<main class="sp{wide}" id="main" tabindex="-1">{b}</main>{ft}<script>{ga.replace("dream_%s",g)}</script>{js}</body></html>')
 page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',SP.index(),'stories','og2/sipurim.jpg',' wide')
+page('/madrich/','איך לומדים עם חבר מרחוק: מדריך קצר | שם טוב','לפתוח חדר, להזמין חבר, לקבוע מועד ולקבל תזכורת לטלפון, באנדרואיד ובאייפון. צעד אחר צעד, בלי הרשמה.',GP.body(HOST),'guide','og2/madrich.jpg')
 page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',SP.start(),'start','og2/hatchala.jpg')
 for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og2/{x["id"]}.jpg',js='<script>'+ZJS+'</script>')
 page('/nachman/','סיפורי רבי נחמן מברסלב: כל סיפורי המעשיות, מנוקדים | שם טוב','כל 13 סיפורי המעשיות של רבי נחמן מברסלב, מנוקדים וכלשונם, ו-9 משלים קצרים: תרנגול ההודו, האוצר שמתחת לגשר, שבעת הקבצנים. לבד או עם חבר.',NP.index(),'nachman','og2/sipurei-nachman.jpg',' wide')
