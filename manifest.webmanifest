@@ -6,8 +6,8 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#F3EFE6",
- "theme_color": "#14110F",
+ "background_color": "#FFFFFF",
+ "theme_color": "#13204A",
  "description": "ניווט שטח לרכבי 4X4, של עמותת ידיעת דרך ישראל.",
  "icons": [
   {
