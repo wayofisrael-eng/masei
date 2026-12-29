@@ -22,21 +22,24 @@ with sync_playwright() as p:
         while g.locator('.lvd .go').is_hidden() and n<20: 
             for q in g.locator('.or button').all(): q.click()
             n+=1
-        ok(f'ordered {w}',g.locator('.or b').count()==4);g.click('.lvd .go');g.fill('.lvd textarea','סוד שלי');look(g,f'q {w}');g.click('.lvd .go');look(g,f'pick {w}');g.locator('.lvd .tk button').nth(2).click();look(g,f'end {w}');g.screenshot(path=f'lv_{w}_4.png')
+        ok(f'ordered {w}',g.locator('.or [data-ok]').count()==4);g.click('.lvd .go');g.fill('.lvd textarea','סוד שלי');look(g,f'q {w}');g.click('.lvd .go');look(g,f'pick {w}');g.locator('.lvd .tk button').nth(2).click();look(g,f'end {w}');g.screenshot(path=f'lv_{w}_4.png')
         ok('the friend',g.locator('.lvd a.go').get_attribute('href')=='/heder/regel/');g.locator('.lvd button.q').click();t=g.evaluate("decodeURIComponent(__o[0])");ok('the message has the question, not the answer','סוד' not in t and '/sipurim/regel/#levad' in t and 'במשפט אחד' in t and '\\n' not in t and t.count('\n')>4,t)
         ok('nothing written is kept','סוד' not in g.evaluate("JSON.stringify(localStorage)"));g.go_back();g.wait_for_timeout(300);ok('back closes it, to the story',g.locator('.lvd').count()==0 and g.url.endswith('/sipurim/regel/'),g.url);g.click('text=לבד, צעד אחר צעד');ok('and opens again',g.locator('.lvd h2').inner_text()=='כל התורה על רגל אחת');g.keyboard.press('Escape');g.wait_for_timeout(300);ok('Escape',g.locator('.lvd').count()==0)
     print(t)
+    import nachpages as NP
     g=ph()
-    for x in SP.I:
-        d=SP.T[x['id']];L=d['z'] or d['o'];g.goto(U+f'/sipurim/{x["id"]}/#levad');g.wait_for_selector('.lvd .go');tx=''
-        for i in range(len(L)): tx+=g.locator('.lvd .sg').inner_text();g.click('.lvd .go')
-        full=''.join(c for y in L for c,_ in y['x']);same=lambda a:''.join(a.split());good=same(tx)==same(full)
-        if x['id']!='regel': g.click('.lvd .go')
-        else: g.click('.lvd .bk')
-        good=good and g.locator('.lvd h2').inner_text().replace('\n',' ')==x['a'];g.click('.lvd .go');good=good and g.locator('.lvd .tk button').count()==len(L);g.locator('.lvd .tk button').first.click()
-        nx=g.locator('.lvd a.q').get_attribute('href')
-        if not good: ok(x['id'],0,(tx[:80],nx))
-    ok('all forty, word for word',1);ok('remembered for the next offer',len(g.evaluate("JSON.parse(localStorage.st_sd)"))==40)
+    def run(u,L,a,rtl=''):
+        g.goto(U+u);g.wait_for_selector('.lvd .go');tx=''
+        while g.locator('.lvd .sg').count() and 'צעד 1 ' in g.locator('.lvd header span').inner_text(): tx+=''.join(g.locator('.lvd .sg').all_inner_texts());g.click('.lvd .go')
+        full=''.join(c for y in L for c,_ in y['x']);same=lambda a:''.join(a.split());good=same(tx)==same(full);bt=g.locator('.lvd .bk',has_text='לדלג')
+        bt.click() if bt.count() else g.click('.lvd .go')
+        good=good and g.locator('.lvd h2').inner_text().replace('\n',' ')==a;g.click('.lvd .go');good=good and g.locator('.lvd .tk button').count()==len(L);g.locator('.lvd .tk button').first.click();good=good and g.locator('.lvd a.go').count()==1
+        if not good: ok(u,0,(tx[:80],same(full)[:80]))
+    for x in SP.I: d=SP.T[x['id']];run(f'/sipurim/{x["id"]}/#levad',d['z'] or d['o'],x['a'])
+    for x in NP.I:
+        m=len(x['w'])
+        for k in sorted({0,m-1}): run(f'/nachman/{x["id"]}/#levad'+(f'-{k+1}' if k else ''),NP.T[x['id']]['p'][k],NP.NQ[k%3] if k<m-1 else x['a'])
+    ok('all forty, and Rabbi Nachman, word for word',1);ok('remembered for the next offer',len(g.evaluate("JSON.parse(localStorage.st_sd)"))==62)
     ok('no errors',not errs,errs[:3])
 for k,v in eye.items(): print('EYE',v,k)
 print('RESULT',bad or 'all passed','| eye',len(eye))

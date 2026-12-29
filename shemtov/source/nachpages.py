@@ -1,5 +1,6 @@
 # דפי סיפורי רבי נחמן. הנוסח כלשונו; הכותרות, משפטי הפתיחה, השאלות והחלוקה לחלקים שלנו, וכתוב שהם שלנו
 import json,html,urllib.parse
+import pics as PC
 E=html.escape
 J=json.load(open('nachman.json'));I,T=J['i'],J['t'];OFF={};o=0
 for x in I: OFF[x['id']]=o;o+=len(x['w'])
@@ -14,7 +15,10 @@ def paras(p):
         if r['p']!=cur: o.append([]);cur=r['p']
         o[-1].append(seg(r['x']))
     return ''.join('<p>'+' '.join(q)+'</p>' for q in o)
-def row(i,x): return f'<li><a href="/nachman/{x["id"]}/"><i>{i}</i><div><b>{E(x["t"])}</b><span>{E(x["q"])}</span></div><small>{mins(sum(x["w"]))}{"<br>"+str(len(x["w"]))+" חלקים" if len(x["w"])>1 else ""}</small></a></li>'
+def row(i,x): return f'<li><a class="wp" href="/nachman/{x["id"]}/"><span class="th">{PC.th(x["id"])}</span><div><b>{E(x["t"])}</b><span>{E(x["q"])}</span></div><small>{mins(sum(x["w"]))}{"<br>"+str(len(x["w"]))+" חלקים" if len(x["w"])>1 else ""}</small></a></li>'
+NQ=['עוצרים באמצע. מה לדעתכם יקרה בחלק הבא?','מי בחלק הזה מזכיר לכם מישהו?','איזה פרט קטן כאן אולי עוד יחזור?']
+def solo(n,f):
+    x=I[n];nx=I[(n+1)%len(I)];return json.dumps({**{k:x[k] for k in ('id','t','q','a','src')},'f':f,'n':[nx['id'],nx['t']],'b':'nachman','pt':x.get('pt') or [''],'nq':NQ,'c':PC.of(x['id'])[0]},ensure_ascii=False).replace('</','<\\/')
 def li(x): return f'<li><a href="/nachman/{x["id"]}/"><b>{E(x["t"])}</b><span>{E(x["q"])}</span><small>{mins(sum(x["w"]))}</small></a></li>'
 CSS='''.sp .txt h2{color:var(--ink);font-size:25px;margin:26px 0 10px;scroll-margin-top:16px}.sp .txt h2:first-of-type{margin-top:4px}.pts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.pts a{color:var(--moon);min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #ffffff66;text-decoration:none}.pts a:hover{background:#ffffff1c}.sp .txt .ln{font:400 16px/1.5 Rubik,Arial;margin:4px 0 0}.ln a{color:#2f4470;display:inline-block;padding:9px 0}.sp .txt .us{font:400 15px/1.6 Rubik,Arial;color:#53607a;margin:0}
 .qt{list-style:none;margin:14px 0 0;padding:0}.qt li{border-top:1px solid #ffffff30}.qt a{display:block;padding:16px 0;color:var(--moon);text-decoration:none}.qt a:hover p{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:7px}.qt p{font:500 clamp(23px,6vw,29px)/1.5 "Frank Ruhl Libre",David,serif;margin:0;max-width:none}.qt small{color:var(--oil);font-size:16px}'''
@@ -27,8 +31,8 @@ def lic(x):
     return s
 def tale(n,HOST):
     x=I[n];d=T[x['id']];m=len(x['w']);u=f'/heder/{x["id"]}/';gl=any(k for p in d['p'] for r in p for c,k in r['x'])
-    b=f'<a class="up" href="/nachman/">סיפורי רבי נחמן</a><h1>{E(x["t"])}</h1><p class="lead">{E(x["q"])}</p><p class="src">{E(x["k"])}. {E(x["src"])} · {mins(sum(x["w"]))}</p>'
-    b+=f'<div class="row"><a class="btn go" href="{u}">לומדים את זה עם חבר</a><a class="btn q go" href="{wa(chr(10).join([x["t"],x["q"],HOST+"/nachman/"+x["id"]+"/"]))}" target="_blank" rel="noopener">לשלוח את הסיפור</a></div>'
+    b=f'<a class="up" href="/nachman/">סיפורי רבי נחמן</a><div class="cvr">{PC.of(x["id"])[0]}</div><h1>{E(x["t"])}</h1><p class="lead">{E(x["q"])}</p><p class="src">{E(x["k"])}. {E(x["src"])} · {mins(sum(x["w"]))}</p>'
+    b+=f'<div class="row"><a class="btn go" href="{u}">לומדים את זה עם חבר</a><a class="btn q go" href="#levad">לבד, צעד אחר צעד</a><a class="btn q go" href="{wa(chr(10).join([x["t"],x["q"],HOST+"/nachman/"+x["id"]+"/"]))}" target="_blank" rel="noopener">לשלוח את הסיפור</a></div>'
     if m>1: b+='<div class="pts" role="navigation" aria-label="חלקי הסיפור">'+''.join(f'<a href="#h{i+1}">{E(t)}</a>' for i,t in enumerate(x['pt']))+'</div>'
     lg='<p class="us">[בסוגריים מרובעים ובירוק]: תרגום של מילה ביידיש או בלעז. הוא לא חלק מהסיפור.</p>' if gl else '<span></span>'
     b+=f'<div class="txt"><div class="hd">{lg}<div class="az"><button class="q" type="button" data-z="-1" aria-label="א−, אותיות קטנות יותר">א−</button><button class="q" type="button" data-z="1" aria-label="א+, אותיות גדולות יותר">א+</button></div></div>'

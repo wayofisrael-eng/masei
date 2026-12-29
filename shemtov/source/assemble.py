@@ -21,7 +21,8 @@ SRC=json.load(open('src.json'));KQD=SRC.pop('KQ');FAM=json.load(open('fam.json')
 app=app.replace('/*PICK*/',open('src/pick.js').read()).replace('/*KOH*/',open('src/koh_app.js').read()).replace('/*V3*/',open('src/v3.js').read()+open('src/faces.js').read()+open('src/azk.js').read()+open('src/dream5.js').read())
 t=t.replace('const D=/*DATA*/;','const D=/*DATA*/;const SRC='+js(SRC)+',FAM='+js(FAM)+',PN='+js(PN)+';')
 for k,v in [('/*KQ*/',open('src/kohelet.js').read().replace('/*KQD*/',js(KQD))),('/*DATA*/',js(D)),('/*PAR*/',js({'names':names,'idx':''.join(chr(48+i) for i in p['lst']),'start':st})),('/*APP*/',app)]: t=t.replace(k,v,1)
-import scene as SCN
-for k,v in (('css',SCN.CSS+'.art{max-width:560px;border-radius:26px;overflow:hidden;margin:0 0 22px;box-shadow:0 14px 34px #0005}.art svg{display:block;width:100%;height:auto}'),('far',SCN.far()),('home',SCN.scene()),('stories',SCN.stories()),('family',SCN.family()),('dream',SCN.dream())):
+import scene as SCN,pics as PC
+LZ=lambda k:PC.of(k)[0].replace(' decoding',' loading="lazy" decoding')
+for k,v in (('css',SCN.CSS+'.art{max-width:560px;border-radius:26px;overflow:hidden;margin:0 0 22px;box-shadow:0 14px 34px #0005}.art svg,.art img{display:block;width:100%;height:auto}'),('far',SCN.far()),('home',SCN.scene()),('stories',LZ('t-stories')),('family',LZ('t-family')),('dream',LZ('t-dream'))):
     assert '/*SC:%s*/'%k in t,k;t=t.replace('/*SC:%s*/'%k,v)
 os.makedirs('out',exist_ok=True);open('out/pub.html' if PUB else 'out/index.html','w').write(t);print(len(t.encode())//1024,'KB')
