@@ -1,0 +1,24 @@
+--------- beginning of main
+12-30 11:39:48.055  4411  4411 I MaseiProbe: ready terms true wide 1280
+12-30 11:39:48.203  4411  4411 I MaseiProbe: list 8 terms true wide 1280
+12-30 11:39:54.280  4411  4411 I MaseiProbe: picture list colours 75
+12-30 11:39:55.206  4411  4411 I MaseiProbe: busy 8 terms true wide 1280
+12-30 11:39:55.255  4411  4411 I MaseiProbe: awake 8 terms true wide 1280
+12-30 11:39:55.266  4411  4411 I MaseiProbe: nav 0 חסר קטע במסלול. החץ: לנקודה הבאה left 147962 min 592
+12-30 11:39:55.275  4411  4411 I MaseiProbe: busy 8 terms true wide 1280
+12-30 11:40:00.266  4411  4411 I MaseiProbe: nav 2749 פנייה חדה ימינה left 147892 min 592
+12-30 11:40:05.301  4411  4411 I MaseiProbe: nav 2679 פנייה חדה ימינה left 147822 min 591
+12-30 11:40:10.350  4411  4411 I MaseiProbe: nav 2609 פנייה חדה ימינה left 147752 min 591
+12-30 11:40:15.286  4411  4411 I MaseiProbe: nav 2539 פנייה חדה ימינה left 147682 min 591
+12-30 11:40:18.539  4411  4411 I MaseiProbe: picture drive colours 135
+12-30 11:40:20.294  4411  4411 I MaseiProbe: nav 2469 פנייה חדה ימינה left 147612 min 590
+12-30 11:40:25.364  4411  4411 I MaseiProbe: nav 2399 פנייה חדה ימינה left 147542 min 590
+12-30 11:40:30.335  4411  4411 I MaseiProbe: nav 2329 פנייה חדה ימינה left 147472 min 590
+12-30 11:40:30.905  4411  4411 I MaseiProbe: picture dark colours 109
+12-30 11:40:35.243  4411  4411 I MaseiProbe: nav 2259 פנייה חדה ימינה left 147402 min 590
+12-30 11:40:40.321  4411  4411 I MaseiProbe: nav 2189 פנייה חדה ימינה left 147332 min 589
+12-30 11:40:45.297  4411  4411 I MaseiProbe: nav 2119 פנייה חדה ימינה left 147262 min 589
+12-30 11:40:50.299  4411  4411 I MaseiProbe: nav 2049 פנייה חדה ימינה left 147192 min 589
+12-30 11:40:52.606  4411  4411 I MaseiProbe: picture again colours 113
+12-30 11:40:54.640  4411  4411 I MaseiProbe: end 8 terms true wide 1280
+12-30 11:40:54.641  4411  4411 I MaseiProbe: awake 8 terms true wide 1280
