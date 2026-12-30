@@ -1,0 +1,58 @@
+# Builds and tests the car version (Android Auto). Only on its own branch: no key, no access to AWS, and nothing that reaches a user.
+name: car
+on: {push: {branches: [car]}}
+permissions: {contents: read}
+concurrency: masei-car
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: The code
+        run: git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
+      - name: Gradle
+        run: |
+          curl -fsSL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.11.1-bin.zip
+          echo "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6  /tmp/g.zip" | sha256sum -c
+          unzip -q /tmp/g.zip -d /tmp
+      - name: Build and unit tests
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME_17_X64}"; cd android; G=/tmp/gradle-8.11.1/bin/gradle
+          MASEI_SITE=http://127.0.0.1:8099/masei/ $G --no-daemon -q app:assembleDebug >/tmp/out 2>&1 || { sleep 30; MASEI_SITE=http://127.0.0.1:8099/masei/ $G --no-daemon -q app:assembleDebug >/tmp/out 2>&1; } || { echo "::error title=build::$(grep -E 'error:|warning: \[|FAILED|went wrong|Could not|\.java' /tmp/out | head -30 | tr '\n' ' ' | cut -c1-3000)"; exit 1; }
+          mkdir -p /tmp/apk; cp app/build/outputs/apk/debug/app-debug.apk /tmp/apk/
+          $G --no-daemon -q app:testDebugUnitTest app:bundleRelease >/tmp/out 2>&1 || { python3 - <<'P' > /tmp/fail
+          import glob,re
+          for f in glob.glob('app/build/test-results/**/*.xml',recursive=True):
+              s=open(f,encoding='utf-8').read()
+              for m in re.finditer(r'<testcase name="([^"]*)"[^>]*>\s*<failure message="([^"]{0,300})[^>]*>([\s\S]{0,500})',s): print(m[1],m[2],m[3].replace('\n',' ')[:400])
+          P
+          echo "::error title=tests::$( (cat /tmp/fail; grep -E 'error:|went wrong|Could not' /tmp/out) | head -20 | tr '\n' ' ' | cut -c1-3000)"; exit 1; }
+          echo "::notice title=size::$(du -h app/build/outputs/bundle/release/app-release.aab | cut -f1)"
+      - name: The site for the test
+        run: |
+          git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY gh-pages; mkdir -p /tmp/www/masei; git archive FETCH_HEAD | tar x -C /tmp/www/masei; cp webcar/* /tmp/www/masei/; cp /tmp/www/masei/sw.js /tmp/sw0
+          sed -i 's/connect-src/connect-src http:\/\/127.0.0.1:8099/' /tmp/www/masei/index.html
+          cat > /tmp/serve.py <<'P'
+          import http.server,os,re
+          class H(http.server.SimpleHTTPRequestHandler):
+              def log_message(s,*a): pass
+              def do_GET(s):
+                  r=re.match(r'bytes=(\d+)-(\d*)$',s.headers.get('Range') or ''); p=s.translate_path(s.path)
+                  if not r or not os.path.isfile(p): return super().do_GET()
+                  n=os.path.getsize(p); a=int(r[1]); b=min(n-1,int(r[2] or n-1)); s.send_response(206); s.send_header('Content-Range',f'bytes {a}-{b}/{n}'); s.send_header('Content-Length',str(b-a+1)); s.send_header('Content-Type','application/octet-stream'); s.end_headers()
+                  with open(p,'rb') as f: f.seek(a); s.wfile.write(f.read(b-a+1))
+          os.chdir('/tmp/www'); http.server.ThreadingHTTPServer(('127.0.0.1',8099),H).serve_forever()
+          P
+          (setsid nohup python3 /tmp/serve.py >/tmp/serve.log 2>&1 &); sleep 2; curl -fsI http://127.0.0.1:8099/masei/ | head -1
+      - name: On an emulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" ANDROID_AVD_HOME=$HOME/.android/avd; I='system-images;android-34;google_apis;x86_64'; mkdir -p $ANDROID_AVD_HOME
+          (yes | sdkmanager --install "$I" emulator platform-tools) >/tmp/sdk 2>&1 || { echo "::error title=sdk::$(tail -5 /tmp/sdk | tr '\n' ' ')"; exit 1; }
+          echo no | avdmanager create avd -n p -k "$I" -d pixel_6 >/dev/null 2>&1
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emu 2>&1 &
+          for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done; sleep 25
+          bash android/car_test.sh /tmp/apk/app-debug.apk /tmp/shots
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: {name: shots, path: /tmp/shots, retention-days: 3}

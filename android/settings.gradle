@@ -2,4 +2,3 @@ pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal()
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = 'masei'
 include ':app'
-include ':stub'      // only for the test: stands in for the Masei that Chrome saves on a phone

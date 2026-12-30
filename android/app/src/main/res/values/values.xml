@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">ידיעת דרך</string>
     <color name="navy">#13204A</color>
+    <style name="Masei" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/navy</item><item name="android:statusBarColor">@color/navy</item><item name="android:navigationBarColor">@color/navy</item></style>
 </resources>
