@@ -96,5 +96,11 @@ public class MainActivity extends ComponentActivity {
     @Override protected void onStop() { super.onStop(); if (page != null) page.pause(); }
     @Override protected void onStart() { super.onStart(); if (page != null) page.resume(); }
     @Override protected void onDestroy() { super.onDestroy(); if (page != null) page.close(); page = null; }
-    private void browser(String to) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(to)).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (RuntimeException e) { Toast.makeText(this, "צריך לעדכן בחנות את Android System WebView.", Toast.LENGTH_LONG).show(); } finish(); }
+    /** An old web view cannot hold Masei: a real browser opens it. Never this app again, which also answers to the address. */
+    private void browser(String to) {
+        Intent v = new Intent(Intent.ACTION_VIEW, Uri.parse(to)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ArrayList<String> by = new ArrayList<>(); by.add("com.android.chrome");
+        for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(v, 0)) if (!r.activityInfo.packageName.equals(getPackageName())) by.add(r.activityInfo.packageName);
+        for (String p : by) try { startActivity(new Intent(v).setPackage(p)); finish(); return; } catch (RuntimeException e) { /* the next one */ }
+        Toast.makeText(this, "צריך לעדכן בחנות את Android System WebView.", Toast.LENGTH_LONG).show(); finish();
+    }
 }
