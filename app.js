@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.22';
+  const APP_V = '0.23';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
@@ -650,7 +650,7 @@
   let homeStay = false;                              // the menu is drawn again in place (a colour was chosen), and not closed
   function home() {
     if (REST.on && REST.emg) return restView();          // on Shabbat the emergency board stands in for the home screen
-    if (stMk.length) stPins(null);
+    if (stMk.length) stPins(null); if (rsMk.length) rsPins(null);
     const stay = cur === home && document.body.classList.contains('menu') && homeStay, y0 = view.scrollTop; homeStay = false;
     cur = home; state.pick = null;
     const s = sky(), total = state.routes.reduce((a, r) => a + r.km, 0), rn = restNext(s.now);
@@ -671,6 +671,7 @@
       <div id="homeMore" tabindex="-1"><div class="brandrow"><img src="${emblem()}" alt=""><div><b>ידיעת דרך</b><p class="orgline">מסעי · ניווט השטח של עמותת ידיעת דרך ישראל</p></div></div>
       <div class="actions">${act('report', I.rep, 'דיווח מהשטח')}${act('record', I.rec, 'הקלטת מסלול')}${act('newpt', I.pin, 'שמירת נקודה')}</div>${FRAMED ? '' : `<button class="btn2" data-act="here" style="margin:0 0 12px">איפה אני: נ"צ ושליחת המיקום</button>`}
       <div class="seg" role="radiogroup" aria-label="צבעי המפה">${[['auto', 'לפי השעה'], ['day', 'בהיר'], ['night', 'כהה']].map(t => `<button role="radio" aria-checked="${state.pref === t[0]}" class="${state.pref === t[0] ? 'on' : ''}" data-theme="${t[0]}">${t[1]}</button>`).join('')}</div><h3>תנ"ך ומסורת בדרך</h3><ul class="list">${know('herlist', 'book', 'מקומות מהמקרא', '318 מקומות על המפה, והפסוק של כל אחד').replace('318', HER ? HER.list.filter(herShown).length : 318) + know('stories', 'book', 'סיפורי דרך', 'שמשון, דוד והשפלה, דרך הבשמים, מים במדבר') + know('prayer', 'book', 'תפילת הדרך', 'שלושה נוסחים, גם בלי קליטה') + know('', 'place', 'מטמון הדרך', 'משחק לכל המשפחה: 12 שבטים, 12 אבנים, דרך אחת', 'https://matmon.wayofisrael.co.il/?2027')}</ul>
+      <h3>מחלצים מתנדבים</h3><ul class="list">${know('rescues', 'wheel', 'המחלצים שלנו', (n => n ? `${n === 1 ? 'קריאה אחת פתוחה' : n + ' קריאות פתוחות'} עכשיו` : 'מי יצא, מה קרה שם, ואיך מצטרפים')(callsNow().a.filter(c => c.st !== 'done').length))}</ul>
       <div id="nearBox">${homeNearHTML()}</div>
       ${(h => h && !FRAMED ? `<ul class="list"><li><button class="row" data-act="gohome"><i class="ki"><svg viewBox="0 0 24 24">${G.place}</svg></i><span><b>הביתה</b><small>${esc(h.name + (h.addr ? ', ' + h.addr.town : ''))}</small></span><span class="chev">‹</span></button></li></ul>` : '')(getHome())}
       <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
@@ -873,7 +874,7 @@
       <h3>איפה אתם</h3><div id="rLoc">${rescueLoc()}</div>
       <h3>ההודעה שתישלח ללירי</h3><pre class="msg" id="rMsg">${esc(rescueMsg())}</pre>
       <a class="cta" id="rSend" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent(rescueMsg())}">פתיחת וואטסאפ מול לירי</a>
-      <p class="note"><b>זה נפתח מול לירי האמיתית.</b> שולחים רק בחילוץ אמיתי. לירי תבקש תמונה או סרטון ואישור לפני שיוצא מחלץ. החילוץ הוא מהשטח לכביש.</p>`;
+      <p class="note"><b>זה נפתח מול לירי האמיתית.</b> שולחים רק בחילוץ אמיתי. לירי תבקש תמונה או סרטון ואישור לפני שיוצא מחלץ. החילוץ הוא מהשטח לכביש.</p><button class="btn2" data-act="rescues">מי המתנדבים שיוצאים לחלץ</button>`;
     snap(wide() ? 'half' : 'full');
     if (!FRAMED && !freshPos(120000)) startWatch(() => { if (cur === rescueView) updRescue(); }, true);
   }
@@ -1383,11 +1384,11 @@
       try { await srvCall(q[0].path, q[0].body); } catch (e) { if (!(e.code >= 400 && e.code < 500 && e.code !== 429 && e.code !== 408)) break; }
       LS.set('masei.out', LS.arr('masei.out').filter(x => !(x && x.t === q[0].t && x.path === q[0].path))); } } finally { outBusy = false; }
   }
-  function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], rates: {} }; }
+  function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], rates: {} }; }
   async function srvPull(now) {
     if (!SRV || srvBusy || REST.on || navigator.onLine === false) return; srvFlush(); repFlush(); if (!now) { pubFlush(); crewFlush(); }
     if (!now && Date.now() - srvData().t < 900e3) return; srvBusy = true;
-    try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {} }); refreshData(); usrDraw(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
+    try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {} }); refreshData(); usrDraw(); if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
   }
   function srvCount(e) {                             // at most once a day from this device for each thing; no name, number or place goes with it
     if (!SRV || REST.on || state.opts.count === false || navigator.onLine === false) return; const day = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), k = LS.obj('masei.cnt'); if (k[e] === day) return;
@@ -1854,6 +1855,37 @@
   function stOnRoute(r) {
     if (!ST) return ''; const a = ST.s.map(x => ({ x, ...project(r, x.p) })).filter(q => q.d < 1500).sort((p, q) => p.s - q.s); if (!a.length) return '';
     return `<h3>סיפורים לאורך הדרך</h3><ul class="list">${a.map(({ x, s }) => `<li><button class="row" data-act="stgo" data-v="${x.id}">${kindIcon('ruins')}<span><b>${esc(x.n)}</b><small>ק"מ ${fmtKm(s / 1000)} · ${esc(x.t.split('. ')[0].slice(0, 90))}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
+  }
+  // ---------- rescues (0.23): the calls that are open now, as Liri tells the server, and the rescues that ended, with the volunteers who came (rescues.json, tools/rescues.py).
+  // An area and never a place; nothing about the caller; nothing about how long anyone waited.
+  let RS = null, rsP = null, rsMk = [];
+  const ensureRs = () => rsP || (rsP = getJSON(BASE + 'rescues.json').then(j => { RS = j && Array.isArray(j.s) && j.w && Array.isArray(j.team) ? j : null; if (!RS) rsP = null; return RS; }, () => { rsP = null; return null; }));
+  const rsDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('he-IL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
+  const CALL_ST = { open: 'מחפשים מתנדב', taken: 'מתנדב בדרך', done: 'נסגרה' };
+  const okCall = c => c && Number.isInteger(c.n) && Object.hasOwn(CALL_ST, c.st) && typeof c.area === 'string' && okP(c.p) && Number.isFinite(c.at);
+  // what the phone knows is shown only while it is fresh: an old "open" would send someone to a car that is long gone
+  const callsNow = () => { const d = srvData(); return SRV && Date.now() - d.t < 45 * 60e3 ? { t: d.t, a: d.calls.filter(okCall).sort((a, b) => 'otd'.indexOf(a.st[0]) - 'otd'.indexOf(b.st[0]) || b.at - a.at) } : { t: 0, a: [] }; };
+  const callWhen = t => { const d = new Date(t * 1000); return `${d.toLocaleDateString('he-IL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'numeric' })}, ${HM(d)}`; };
+  const callHTML = c => { const me = freshPos(600000) ? state.pos : null, km = me ? hav(me, c.p) / 1000 : 0;
+    return `<div class="call ${c.st}"><div class="callh"><b>${esc(c.area)}</b><span>${CALL_ST[c.st]}</span></div>${c.st === 'done' ? '' : `<p>${[c.car, c.what].filter(Boolean).map(x => esc(x)).join('. ')}</p>${c.need ? `<p><b>מה צריך:</b> ${esc(c.need)}</p>` : ''}`}
+      <small>נפתחה ב${esc(callWhen(c.at))}${me && c.st !== 'done' ? ` · בערך ${Math.max(1, Math.round(km))} ק"מ מכם` : ''}</small>${c.st === 'open' ? `<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('יכול לצאת לקריאה ' + c.n)}">אני יכול לצאת</a>` : ''}</div>`; };
+  function rsPins(a) { rsMk.forEach(m => m.remove()); rsMk = (a || []).map(x => { const d = document.createElement('button'); d.className = 'stpin rs' + (x.st ? ' ' + x.st : ''); d.textContent = x.st ? '!' : '✓'; d.addEventListener('click', ev => { ev.stopPropagation(); if (state.nav) return; if (x.st) rescuesView(); else { rescuesView(''); const e = view.querySelector(`[data-rs="${x.id}"]`); if (e) { snap(wide() ? 'half' : 'full'); view.scrollTop = Math.max(0, e.offsetTop - 50); } } }); return mark(d, x.p, x.area ? 'קריאה, ' + x.area : 'חילוץ, ' + x.a, {}); }); }
+  const rsCard = x => `<li class="rsc" data-rs="${x.id}"><small>${esc(rsDay(x.d))} · ${esc(x.a)}</small><h4>${esc(x.t)}</h4><p>${esc(x.x)}</p>${x.w.some(k => k !== state.rscId) ? `<div class="chips">${x.w.filter(k => k !== state.rscId).map(k => `<button class="chip" data-act="rswho" data-v="${k}">תודה, ${esc(RS.w[k].n)}</button>`).join('')}</div>` : ''}${x.u && /^https:\/\/www\.instagram\.com\//.test(x.u) ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(x.u)}">לראות את הסרטון באינסטגרם</a>` : ''}</li>`;
+  function rescuesView(id) {
+    if (id === undefined) id = state.rscId || ''; cur = rescuesView; state.rscId = id; const me0 = state.rscId;
+    if (stMk.length) stPins(null);
+    if (!RS) { view.innerHTML = backTo() + '<h2>המחלצים שלנו</h2><p class="sub">טוען…</p>'; ensureRs().then(() => { if (cur !== rescuesView || state.rscId !== me0) return; if (RS) rescuesView(id); else view.innerHTML = backTo() + '<h2>המחלצים שלנו</h2><p class="note">הסיפורים לא נטענו. מנסים שוב כשיש קליטה.</p>'; }); snap(wide() ? 'half' : 'full'); return; }
+    const w = id && Object.hasOwn(RS.w, id) ? RS.w[id] : null, S = w ? RS.s.filter(x => x.w.includes(id)) : RS.s, C = callsNow(), live = C.a.filter(c => c.st !== 'done');
+    const people = Object.keys(RS.w).map(k => [k, RS.s.filter(x => x.w.includes(k)).length]).sort((a, b) => b[1] - a[1]);
+    const join = `<div class="how"><b>רוצים להיות מי שמגיע?</b><p>יש לכם 4X4 וניסיון בשטח? כותבים ללירי, והיא רושמת אתכם. כל אחד יוצא רק כשהוא יכול, ורק למה שמתאים לו.</p><a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('מתנדב חדש')}">להצטרף למחלצים</a></div>`;
+    view.innerHTML = w ? `<button class="back" data-act="rescues">› כל המחלצים</button><h2>${esc(w.n)}</h2>${w.a ? `<p class="sub">${esc(w.a)}</p>` : ''}<ul class="rsl">${S.map(rsCard).join('')}</ul>${join}`
+      : `${backTo()}<h2>המחלצים שלנו</h2><p class="sub">מתנדבים מכל הארץ, עם הרכב שלהם, בלי תשלום.</p><blockquote class="rsv">${esc(RS.verse[0])}<cite>${esc(RS.verse[1])}</cite></blockquote>
+        ${C.a.length ? `<h3>קריאות עכשיו</h3>${C.a.map(callHTML).join('')}<p class="note">עודכן ב-${HM(new Date(C.t))}. המקום מסומן בערך. המיקום המדויק עובר רק למתנדב שיוצא.</p>` : ''}
+        <h3>מי יצא</h3><div class="chips rsw">${people.map(([k, n]) => `<button class="chip" data-act="rswho" data-v="${k}">${esc(RS.w[k].n)}${n > 1 ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>
+        <button class="btn2" data-act="rsmap">לראות את החילוצים על המפה</button><h3>מה קרה שם</h3><ul class="rsl">${S.map(rsCard).join('')}</ul>
+        <h3>צוות החילוץ של העמותה</h3><ul class="facts">${RS.team.map(t => `<li><b>${esc(t[0])}</b><br>${esc(t[1])}</li>`).join('')}</ul>${join}
+        <p class="note">חלק מהחילוצים, לפי מה שהמתנדבים והנהגים כתבו לנו. האזורים מסומנים בערך. מתנדבים: חסר סיפור, או עדיף בלי השם? כותבים לנו ומעדכנים.</p>`;
+    rsPins(w ? S : live); snap(wide() ? 'half' : 'full'); view.scrollTop = 0; if (SRV && !w && Date.now() - srvData().t > 60000) srvPull(true);
   }
   // ---------- registration (0.20): a name, and a key that stays on the phone. No phone number, no mail, no password.
   const okReg = q => q && typeof q === 'object' && /^[0-9a-f]{12}$/.test(q.id) && /^[0-9a-f]{32}$/.test(q.tok) && typeof q.name === 'string';
@@ -4678,6 +4710,9 @@
       case 'fltclr': { const inV = cur === fltView; state.flt = flt0(); inV ? fltView() : runSearch(); break; }
       case 'fltk': case 'fltw': case 'fltd': case 'fltf': case 'fltg': case 'fltr': { const F = state.flt, v = t.dataset.v, a = t.dataset.act, tog = (l, x) => l.includes(x) ? l.filter(z => z !== x) : l.concat([x]); delete F.ks; delete F.at; if (a === 'fltk') F.k = tog(F.k, +v); else if (a === 'fltf') F.f = tog(F.f, v); else if (a === 'fltd') F.d = +v; else if (a === 'fltg') F.g = v; else if (a === 'fltr') F.r = v; else F.w = v; fltView(); break; }
       case 'stories': storiesView(); break;
+      case 'rescues': rescuesView(''); break;
+      case 'rswho': rescuesView(t.dataset.v); break;
+      case 'rsmap': { const P = RS.s.map(x => x.p); map.fitBounds([[Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1]))], [Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]], { padding: wide() ? 60 : { top: 90, left: 40, right: 40, bottom: innerHeight * 0.5 }, duration: 900 }); snap('half'); rsPins(RS.s.concat(callsNow().a.filter(c => c.st !== 'done'))); break; }
       case 'stback': setSpot(null); storiesView(state.stId); break;
       case 'sttrail': storiesView(t.dataset.v); break;
       case 'stgo': ensureIdx().then(() => { document.body.classList.remove('searching'); stGo(t.dataset.v); }); break;
