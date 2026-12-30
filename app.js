@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.30';
+  const APP_V = '0.31';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -984,9 +984,9 @@
   }
   const repTiles = act => `<div class="tiles reps">${Object.entries(REP).filter(([k]) => k !== 'ranger').map(([k, v]) => `<button class="tile" data-${act}="${k}"><i style="background:url(${drawIcon(v[0], v[1]).toDataURL()}) center/cover"></i>${v[2]}</button>`).join('')}</div>`;
   function reportView() {
-    cur = reportView; const sp = state.repAt = repSpot(), mine = state.reports.filter(x => repsNow().includes(x));
+    cur = reportView; const sp = state.repAt = state.pinRep ? { p: state.pinRep, w: 'pin' } : repSpot(), mine = state.reports.filter(x => repsNow().includes(x));
     view.innerHTML = `${backTo()}<h2>מה בדרך?</h2>
-      <p class="sub" id="repWhere">${sp.w === 'here' ? 'הדיווח מסומן במקום שבו אתם עכשיו.' : '<b>המיקום שלכם לא ידוע.</b> הדיווח יסומן במרכז המפה, ואפשר להזיז אותו.'}</p>
+      <p class="sub" id="repWhere">${sp.w === 'pin' ? 'הדיווח מסומן במקום שנגעתם בו במפה.' : sp.w === 'here' ? 'הדיווח מסומן במקום שבו אתם עכשיו.' : '<b>המיקום שלכם לא ידוע.</b> הדיווח יסומן במרכז המפה, ואפשר להזיז אותו.'}</p>
       ${repTiles('rep')}
       <button class="btn2 danger" style="margin-top:10px" data-act="rescue">נתקעתם? לבקשת חילוץ</button>
       ${SRV ? `<button class="sw" role="switch" aria-checked="${state.opts.repShare === true && regOk()}" data-opt="repShare"><span><b>לשלוח את הדיווחים שלי לאישור, כדי שכולם יראו</b><small>${regOk() ? '' : 'לרשומים בלבד: הרשמה של חצי דקה, חינם. '}נשלחים הסוג, המקום והשעה, בלי שם. אפשר למחוק ולשנות גם אחרי ששיתפתם</small></span><i></i></button>` : ''}
@@ -998,7 +998,7 @@
   const hex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
   const repSave = () => { LS.set('masei.reports', state.reports.slice(-200)); refreshData(); };
   function repAdd(kind) {
-    if (!REP[kind]) return; const sp = state.repAt || repSpot(); state.repAt = null;
+    if (!REP[kind]) return; const sp = state.repAt || repSpot(); state.repAt = state.pinRep = null;
     const x = { id: hex(5), tok: hex(16), kind, p: [+(+sp.p[0]).toFixed(6), +(+sp.p[1]).toFixed(6)], t: Date.now() }; if (SRV && regOk() && state.opts.repShare === true && kind !== 'ranger') { x.sh = 1; x.up = 1; }
     state.reports.push(x); repSave(); repFlush(); buzz(20);
     if (state.nav || state.rec) { stripSet({ t: 'new', k: repKey(x) }, 12000); return state.nav ? navBar() : recBar(); }
@@ -1770,7 +1770,7 @@
     legOffer(n, { t: 'byp', d: a - n.s, g, rep: b && block != null ? b.x.kind : '' }, [e + 120, e + 900], { mul, id: 'byp' }, (L, s) => L.wk && !L.wk.keys.includes(block) && !L.wk.parts.some(q => q[1] === 0 && q[2] >= 4 && q[0] > 60) && L.km * 1000 < s - n.s + 12000).catch(() => 0).finally(() => { n.re = false; });
   }
   function offerGo() {
-    const n = state.nav, o = n && n.offer; stripSet(null); if (!o || n.main) return; n.offer = null; const L = o.L, main = n.r; L.turns = findTurns(L); study(L); navSwap(n, L); n.main = main; n.back = o.kind; setLeg(L); navBar(); navFix(); say(o.kind === 'join' ? 'חוזרים למסלול.' : 'עוקפים, וחוזרים למסלול.'); toast(o.kind === 'join' ? 'הקו הכחול: חזרה למסלול.' : 'הקו הכחול: המעקף, עד שחוזרים למסלול.', 4200);
+    const n = state.nav, o = n && n.offer; stripSet(null); if (!o || n.main) return; n.offer = null; const L = o.L, main = n.r; L.turns = findTurns(L); study(L); navSwap(n, L); n.main = main; n.back = o.kind; setLeg(L); navBar(); navFix(); say(o.kind === 'pt' ? 'נוסעים לנקודה שסימנתם.' : o.kind === 'join' ? 'חוזרים למסלול.' : 'עוקפים, וחוזרים למסלול.'); toast(o.kind === 'pt' ? 'הקו הכחול: אל הנקודה. אחריה ממשיכים במסלול.' : o.kind === 'join' ? 'הקו הכחול: חזרה למסלול.' : 'הקו הכחול: המעקף, עד שחוזרים למסלול.', 4200);
   }
   function splitHTML(r) {
     const sp = r.split; if (!sp) return '';
@@ -3047,7 +3047,7 @@
     for (const [id, m] of ptMarks) { const x = state.pts.find(q => q.id === id); if (!x || m.getElement()._st !== x.st) { m.remove(); ptMarks.delete(id); } else m.getElement().classList.toggle('rt', !!x.rid); }
     for (const x of state.pts) if (!ptMarks.has(x.id)) {
       const d = document.createElement('button'); d.className = 'mypin' + (x.rid ? ' rt' : '') + (STOP[x.st] ? ' stp' : ''); d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 22s7-6.700 7-12a7 7 0 0 0-14 0c0 5.300 7 12 7 12z"/><circle cx="12" cy="10" r="2.600"/></svg>';
-      d.addEventListener('click', ev => { ev.stopPropagation(); if (!state.nav && !state.plan) openPt(x.id); });
+      d.addEventListener('click', ev => { ev.stopPropagation(); if (state.nav) return pinAsk(x.p, { name: x.name || 'נקודה שלי', k: 'שמורה אצלכם', kept: 1 }); if (!state.plan) openPt(x.id); });
       if (STOP[x.st]) { d.textContent = STOP[x.st][0]; } d._st = x.st;
       ptMarks.set(x.id, mark(d, x.p, 'נקודה שלי: ' + (x.name || ''), { anchor: 'bottom' }));
       d.removeAttribute('role');                          // it is a real button, so it keeps a button's role and only takes the label
@@ -3061,16 +3061,34 @@
   const ptOn = (r, x) => { const k = r.id + '|' + x.id; let v = ptCache.get(k); if (!v) { const pr = project(r, x.p); v = { s: pr.s, d: pr.d }; ptCache.set(k, v); } return v; };
   const ptsOf = r => r ? state.pts.filter(x => x.rid === r.id).map(x => Object.assign({ x }, ptOn(r, x))).sort((a, b) => a.s - b.s) : [];
   function pinFab() { const b = document.getElementById('btnPin'); if (b) b.hidden = !(state.nav || state.rec); }
-  function quickPt() {                               // no form while the car moves: the point is kept at once, and gets its name and photo at the next stop
+  function quickPt(at, name) {                               // no form while the car moves: the point is kept at once, and gets its name and photo at the next stop
     const n = state.nav, rec = state.rec; if (!n && !rec) return;
-    const p = n && !n.gps ? n.p : state.pos;
+    const p = at || (n && !n.gps ? n.p : state.pos);
     if (!p) return toast('עוד אין מיקום. מנסים שוב בעוד רגע.');
-    const rid = n ? n.r.id : 'rec:' + rec.t0, k = state.pts.filter(q => q.rid === rid).length + 1;
-    const x = { id: 'p' + Date.now().toString(36), name: 'נקודה ' + k, note: '', p: [+p[0].toFixed(6), +p[1].toFixed(6)], t: Date.now(), media: [], rid };
+    const rid = n ? (n.main || n.r).id : 'rec:' + rec.t0, k = state.pts.filter(q => q.rid === rid).length + 1;
+    const x = { id: 'p' + Date.now().toString(36), name: name || 'נקודה ' + k, note: '', p: [+p[0].toFixed(6), +p[1].toFixed(6)], t: Date.now(), media: [], rid };
     state.pts.unshift(x); const kept = savePts();
     try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* not allowed here */ }
+    if (at) return kept ? x : void toast('במכשיר אין מקום לשמור את הנקודה.', 5200);
     toast(kept ? `${x.name} נשמרה ${n ? 'במסלול' : 'בהקלטה'}. שם, הערה ותמונה מוסיפים בעצירה.` : 'במכשיר אין מקום לשמור את הנקודה.', 5200);
   }
+  // ---------- a touch on the map while driving or recording marks that place, also far from the vehicle (0.31). One more touch keeps it; with no answer the mark goes away by itself.
+  let pinM = null, pinP = null, pinT = 0; const pinOff = () => { if (pinM) pinM.remove(); pinM = null; };
+  const pinWhere = p => { const n = state.nav, at = n && !n.gps ? n.p : state.pos; return at ? fmtD(hav(at, p) / 1000) + ' מכם, ' + sideOf(at, p) : 'סימון על המפה'; };
+  function pinCard(h, ms) { const e = $('#navCard'); if (!e) return; tipHide(1); e.className = 'pk'; e.hidden = false; e.style.setProperty('--ms', ms + 'ms'); e.innerHTML = `<div class="pkc">${h}</div><button class="tx" data-act="tipx" aria-label="סגירה">${XI}</button><u></u>`; const b = $('#navTop').getBoundingClientRect(); e.style.top = b.height ? Math.round(b.bottom + 8) + 'px' : ''; document.body.classList.add('tip'); document.body.style.setProperty('--tiph', e.offsetHeight + 'px'); tipT = setTimeout(tipHide, ms); }
+  function pinAsk(p, o) {
+    if (CAR || !(state.nav || state.rec)) return; p = [+p[0].toFixed(6), +p[1].toFixed(6)]; if (!inMap(p)) return; const n = state.nav, x = o || {}; pinP = { p, name: x.name || '' };
+    pinCard(`<small>${x.name ? esc((x.k ? x.k + ' · ' : '') + pinWhere(p)) : 'סימנתם במפה'}</small><b>${x.name ? esc(x.name) : esc(pinWhere(p))}</b>${x.d ? `<em>${esc(x.d)}</em>` : ''}<div class="pkb">${x.kept ? '' : '<button class="y" data-act="pinsave">לשמור נקודה</button>'}${n && n.gps && !n.main && n.r.cat !== 'trail' ? '<button data-act="pingo">לנסוע לשם</button>' : ''}<button data-act="pinrep">דיווח</button></div>`, 12000);
+    pinOff(); const d = document.createElement('div'); d.className = 'spot pinned'; pinM = mark(d, p, 'המקום שסימנתם'); buzz(12);
+  }
+  const PINN = ['תצפית', 'מים', 'צל וחניה', 'מקום לעצירה', 'לבדוק אחר כך'];
+  function pinSave() { if (!pinP) return tipHide(); const x = quickPt(pinP.p, pinP.name); if (!x) return tipHide(); pinP.id = x.id; const was = pinP; pinCard(`<small>נשמר, רק אצלכם</small><b>${esc(x.name)}</b><div class="pkb">${was.name ? '' : PINN.map(t => `<button data-act="pinname" data-v="${t}">${t}</button>`).join('')}</div>`, was.name ? 3500 : 9000); pinP = was; }
+  function pinName(t) { const x = pinP && state.pts.find(q => q.id === pinP.id); if (x && PINN.includes(t)) { x.name = t; savePts(); toast(`נשמר בשם "${t}".`, 2600); } tipHide(); }
+  async function pinGo() {                           // there, and then back to the route: the drive offers the way back by itself
+    const n = state.nav, q = pinP; tipHide(); if (!q || !n || !n.gps || n.main) return; if (!inMap(state.pos) || (state.acc || 0) > 100) return toast('אין עכשיו מיקום מדויק. מנסים שוב בעוד רגע.', 3600); toast('מחפשים דרך לשם…', 9000);
+    const g = await wayTo([+state.pos[0].toFixed(6), +state.pos[1].toFixed(6)], q.p, { name: q.name || 'הנקודה שסימנתם', p: q.p, q: '' }).catch(() => null); if (state.nav !== n || n.main) return; if (!g) return toast('אין במפה דרך שמגיעה לשם. הנקודה לא נשמרה.', 4600); n.offer = { L: g[0], kind: 'pt' }; offerGo();
+  }
+
   function rtPtsHTML(r) {
     const ps = ptsOf(r).filter(q => !STOP[q.x.st]);
     return `<h3>נקודות במסלול${ps.length ? ` <small>${plural(ps.length, 'נקודה אחת', 'נקודות')}</small>` : ''}</h3>
@@ -3770,12 +3788,14 @@
     if (Date.now() - lpAt < 900) return;
     const box = r => [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
     { const q = feats(box(20), /^reports$/)[0]; if (q && repFind(q.properties.rid)) return repOpen(q.properties.rid); }      // a report comes before everything else, in a drive too
+    if (state.rec && !state.nav && cur === recBar) { const ll = [e.lngLat.lng, e.lngLat.lat]; clearTimeout(pinT); pinT = setTimeout(() => pinAsk(ll), 300); return; }
     if (!state.nav && !state.pick && topicTap(e.point)) return;
     if (state.nav) {                                 // in a drive the map answers one thing only: a place from the Bible, and only to someone who is not driving
       const f = state.opts.her === false ? null : feats(box(14), /^her-/).sort((a, b) => b.properties.m - a.properties.m)[0];
       if (f) return void passAsk(f.properties.id);
       const w = feats(box(20), /^way$/)[0], o = w && (state.nav.way || [])[w.properties.w]; if (o) { state.nav.waySaid.add(o); return void wayShow(state.nav, o, 15000); }
-      const q = feats(box(14), /^poi@/)[0]; if (q) { const k = q.properties.kind, P = q.geometry.coordinates, i = detOf({ name: q.properties.name || '', kind: k, p: P }); tipShow(kindIcon(k), `${KHE[k] || ''} · ${fmtD(hav(state.nav.gps ? state.pos : state.nav.p || P, P) / 1000)} מכם`, q.properties.name || KHE[k] || 'נקודה', (i && i.d) || '', 15000); }
+      const q = feats(box(14), /^poi@/)[0]; if (q) { const k = q.properties.kind, P = q.geometry.coordinates, i = detOf({ name: q.properties.name || '', kind: k, p: P }); return void pinAsk(P, { name: q.properties.name || KHE[k] || 'נקודה', k: KHE[k] || '', d: (i && i.d) || '' }); }
+      { const ll = [e.lngLat.lng, e.lngLat.lat]; clearTimeout(pinT); pinT = setTimeout(() => pinAsk(ll), 300); }      // a double touch is a zoom, not a mark
       return;
     }
     const hf = feats(box(11), /^her-/).sort((a, b) => b.properties.m - a.properties.m)[0];          // a place from the Bible: its own card, with the verse
@@ -3789,11 +3809,12 @@
     if (t && (t.properties.g >= 3 || map.getZoom() >= 12.5)) openPlace({ name: t.properties.name || '', kind: 'track', p: [e.lngLat.lng, e.lngLat.lat], stay: true });
     else if (!t && map.getZoom() >= 12) { const q = markAt(e.point, 9); if (q && q.kind === 'path') openPlace({ name: '', kind: 'trail', p: [e.lngLat.lng, e.lngLat.lat], stay: true }); }
   });
-  const openPoint = ll => { if (state.plan || state.pick || document.body.classList.contains('rest')) return; lpAt = Date.now(); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* not allowed here */ } openPlace({ name: '', kind: 'point', p: [ll.lng, ll.lat] }); };
-  map.on('touchstart', e => { clearTimeout(lpT); if (state.nav || e.originalEvent.touches.length !== 1) return; lpXY = e.point; const ll = e.lngLat; lpT = setTimeout(() => openPoint(ll), 600); });
+  const openPoint = ll => { if (state.plan || state.pick || document.body.classList.contains('rest')) return; lpAt = Date.now(); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* not allowed here */ } if (state.nav || state.rec && cur === recBar) return pinAsk([ll.lng, ll.lat]); openPlace({ name: '', kind: 'point', p: [ll.lng, ll.lat] }); };
+  map.on('touchstart', e => { clearTimeout(lpT); if (e.originalEvent.touches.length !== 1) return; lpXY = e.point; const ll = e.lngLat; lpT = setTimeout(() => openPoint(ll), 600); });
+  map.on('dblclick', () => clearTimeout(pinT));
   map.on('touchmove', e => { if (lpXY && Math.hypot(e.point.x - lpXY.x, e.point.y - lpXY.y) > 10) clearTimeout(lpT); });
   for (const ev of ['touchend', 'touchcancel']) map.on(ev, () => clearTimeout(lpT));
-  map.on('contextmenu', e => { e.preventDefault(); if (!state.nav && Date.now() - lpAt > 900) openPoint(e.lngLat); });
+  map.on('contextmenu', e => { e.preventDefault(); if (Date.now() - lpAt > 900) openPoint(e.lngLat); });
 
   // ---------- what the map knows about a route ----------
   const plural = (n, one, many) => n === 1 ? one : n + ' ' + many;
@@ -4160,8 +4181,8 @@
   const wayNote = o => o.t === 'poi' ? (o.i && o.i.d) || '' : o.t === 'ford' ? 'אחרי גשם עוצרים, יורדים ובודקים את העומק והזרם. לא נכנסים למים זורמים חזק.' : o.t === 'mil' ? 'נכנסים רק אם תיאמתם מראש.' : o.t === 'res' ? 'נשארים על הדרך.' : o.t === 'up' ? `${fmtD(o.len / 1000)}. בוחרים הילוך לפני העלייה, ולא מחליפים באמצע.` : o.t === 'dn' ? `${fmtD(o.len / 1000)}. הילוך נמוך, והמנוע מאט.` : o.t === 'grade' ? fmtD(o.len / 1000) + '.' : '';
   const wayIcon = o => o.t === 'poi' || o.t === 'ford' ? kindIcon(o.k) : `<i class="ki w-${o.t}"><svg viewBox="0 0 24 24">${{ up: '<path d="M4 19L19 6M19 6h-7M19 6v7"/>', dn: '<path d="M4 5l15 13M19 18h-7M19 18v-7"/>', mil: '<path d="M12 4l9 15H3zM12 10v4M12 16.5v.5"/>', res: G.tree, grade: '<path d="M12 4l9 15H3zM12 10v4M12 16.5v.5"/>' }[o.t] || G.info}</svg></i>`;
   let tipT = 0;
-  function tipHide() { clearTimeout(tipT); const e = $('#navCard'); if (e) { e.hidden = true; e.innerHTML = ''; } document.body.classList.remove('tip'); }
-  function tipShow(icon, small, name, note, ms) {   // a card over the map for a few seconds: a touch opens the whole text and keeps it
+  function tipHide(k) { clearTimeout(tipT); if (k !== 1) { pinOff(); pinP = null; } const e = $('#navCard'); if (e) { e.hidden = true; e.innerHTML = ''; } document.body.classList.remove('tip'); }
+  function tipShow(icon, small, name, note, ms) { if ($('#navCard') && $('#navCard').className === 'pk' && !$('#navCard').hidden) return;   // a card over the map for a few seconds: a touch opens the whole text and keeps it
     const e = $('#navCard'); if (!e) return; clearTimeout(tipT); e.className = ''; e.hidden = false; e.style.setProperty('--ms', ms + 'ms');
     e.innerHTML = `<button class="tb" data-act="tipopen" aria-expanded="false">${icon}<span><small>${small}</small><b>${esc(name)}</b>${note ? `<em>${esc(note)}</em>` : ''}</span></button><button class="tx" data-act="tipx" aria-label="סגירה">${XI}</button><u></u>`;
     { const b = $('#navTop').getBoundingClientRect(); if (b.height) e.style.top = Math.round(b.bottom + 8) + 'px'; } document.body.classList.add('tip'); document.body.style.setProperty('--tiph', e.offsetHeight + 'px'); tipT = setTimeout(tipHide, ms);
@@ -4334,7 +4355,7 @@
     me.b = b; map.fitBounds(b, { padding: pad(), duration: 900, bearing: 0, pitch: 0, maxZoom: 14 });
   }
   function legStage(n) {                             // the first stage is behind: the same drive goes on along the route itself
-    const r = n.main, pr = project(r, state.pos, null); setLeg(null); if (n.back) { const first = n.first; navSwap(n, r); Object.assign(n, { main: null, back: null, first: first === r ? null : first }); buzz([60, 40, 60]); say('חזרתם למסלול.', false, 'back'); toast('חזרתם למסלול.', 2600); navBar(); return void navFix(); } state.dep = null;
+    const r = n.main, pr = project(r, state.pos, null); setLeg(null); if (n.back) { const first = n.first, wasPt = n.back === 'pt'; navSwap(n, r); Object.assign(n, { main: null, back: null, first: first === r ? null : first }); buzz([60, 40, 60]); if (wasPt) { say('הגעתם לנקודה שסימנתם.'); toast('הגעתם לנקודה. מכאן ממשיכים במסלול.', 4200); } else { say('חזרתם למסלול.', false, 'back'); toast('חזרתם למסלול.', 2600); } navBar(); return void navFix(); } state.dep = null;
     Object.assign(n, { r, main: null, two: true, s: pr.s, s0: pr.s, sMax: pr.s, i: pr.i, off: pr.d, t0: Date.now(), said: null, warned: null, reps: null, repSaid: null, wasOff: false, offN: 0, doneT: 0, keepT: 0, mv: null, exitSaid: false });
     doneDraw(null); buzz([60, 40, 60]); say('הגעתם. מכאן מתחיל המסלול: ' + r.name + ', ' + mSay(r.cum[r.cum.length - 1] - pr.s) + '.'); toast('הגעתם. מכאן מתחיל המסלול, בקו הזהוב.', 5200); navBar(); navFix();
   }
@@ -4451,7 +4472,7 @@
     if (off !== !!n.wasOff) { n.wasOff = off; buzz(off ? [70, 50, 70] : 30); say(off ? (n.main ? 'ירדתם מהדרך.' : 'ירדתם מהמסלול.') : n.main ? 'חזרתם לדרך.' : 'חזרתם למסלול.', false, n.main ? '' : off ? 'off' : 'back'); }
     const sp = $('#navSpd'); if (sp) sp.textContent = state.spd != null && state.spd >= 0 ? Math.round(state.spd * 3.6) : '–';
     if (n.main && n.back === 'join' && n.sMax - n.s0 > 30 && project(n.main, state.pos, null).d < 22) return void legStage(n);
-    if (n.main) { if (total - n.s < 40 && pr.d < 80 || hav(state.pos, r.dest.p) < 50 || (() => { const m = project(n.main, state.pos, null); return m.d < 30 && hav(state.pos, r.dest.p) < 400; })()) legStage(n); return; }
+    if (n.main) { if (total - n.s < 40 && pr.d < 80 || hav(state.pos, r.dest.p) < 50 || n.back !== 'pt' && (() => { const m = project(n.main, state.pos, null); return m.d < 30 && hav(state.pos, r.dest.p) < 400; })()) legStage(n); return; }
     if (!off && !gap && total - n.s < 30) { buzz(90); say('הגעתם לסוף המסלול.', false, 'end'); stopNav(true); }
   }
   // While driving there are two lines and not one: what is behind is thin and grey-blue, what is ahead is bright and lies over it. So a road that is driven there and back shows the way back.
@@ -4491,7 +4512,7 @@
   function navBar() {
     const n = state.nav; if (!n) return;
     cur = navBar;
-    view.innerHTML = `${n.gps && liveOn() ? '<div class="livebar"><span>הבית רואה איפה אתם</span><button data-act="livestop">להפסיק</button></div>' : ''}<div id="navStrip" class="navstrip" hidden></div><div id="navHer" class="navher" hidden></div>${n.main && n.back ? `<div class="stage to"><b>${n.back === 'join' ? 'חזרה למסלול' : 'מעקף'}</b><span>ומשם ממשיכים: ${esc(n.main.name)}</span></div>` : n.main ? `<div class="stage to"><b>שלב 1 מתוך 2: אל המסלול</b><span>אחר כך: ${esc(n.main.name)}, ${fmtKm(n.main.km)} ק"מ</span></div>` : n.two ? `<div class="stage"><b>שלב 2 מתוך 2: המסלול</b><span>${esc(n.r.name)}</span></div>` : ''}<div class="navbar">${n.gps ? `<div class="eta"><div class="num" id="navEta">–</div><small id="navMin">הגעה</small></div>` : `<div><div class="num">פי 6</div><small>הדגמה מואצת</small></div>`}<div><div class="num" id="navLeft">${fmtKm((n.r.cum[n.r.cum.length - 1] - n.s) / 1000)}</div><small>${n.main ? 'ק"מ להתחלה' : 'ק"מ נשארו'}</small></div>
+    view.innerHTML = `${n.gps && liveOn() ? '<div class="livebar"><span>הבית רואה איפה אתם</span><button data-act="livestop">להפסיק</button></div>' : ''}<div id="navStrip" class="navstrip" hidden></div><div id="navHer" class="navher" hidden></div>${n.main && n.back ? `<div class="stage to"><b>${n.back === 'pt' ? 'אל הנקודה שסימנתם' : n.back === 'join' ? 'חזרה למסלול' : 'מעקף'}</b><span>ומשם ממשיכים: ${esc(n.main.name)}</span></div>` : n.main ? `<div class="stage to"><b>שלב 1 מתוך 2: אל המסלול</b><span>אחר כך: ${esc(n.main.name)}, ${fmtKm(n.main.km)} ק"מ</span></div>` : n.two ? `<div class="stage"><b>שלב 2 מתוך 2: המסלול</b><span>${esc(n.r.name)}</span></div>` : ''}<div class="navbar">${n.gps ? `<div class="eta"><div class="num" id="navEta">–</div><small id="navMin">הגעה</small></div>` : `<div><div class="num">פי 6</div><small>הדגמה מואצת</small></div>`}<div><div class="num" id="navLeft">${fmtKm((n.r.cum[n.r.cum.length - 1] - n.s) / 1000)}</div><small>${n.main ? 'ק"מ להתחלה' : 'ק"מ נשארו'}</small></div>
       <div id="altBox"${n.r.prof.some(p => p[1] != null) ? '' : ' hidden'}><div class="num" id="navAlt">–</div><small>מ' גובה</small></div></div>
       <div class="navacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="nsos" data-act="rescue">${I.sos}<span>חילוץ</span></button><button class="stop" data-act="stop" aria-label="עצור: סיום הנסיעה">${XI}</button></div>
       ${n.gps && n.r.dest && !FRAMED ? `<a id="navWaze" class="btn2 navwaze" target="_blank" rel="noopener" href="${esc(wazeTo(n.r.dest.p, n.r.dest.q))}"${n.exitSaid ? '' : ' hidden'}>הגעתם לכביש: ממשיכים ב-Waze</a>` : ''}${rideHTML()}${n.gps && n.r.dest && !n.main && !FRAMED ? '<button class="btn2" data-act="altsnav" style="margin-top:12px">דרכים נוספות</button>' : ''}${n.gps ? '<div class="two" style="margin-top:12px"><button class="btn2" data-act="goback">חזרה באותה דרך</button><button class="btn2" data-act="here">איפה אני: נ"צ ושיתוף</button></div>' : ''}`;
@@ -4888,7 +4909,7 @@
     reg.update().then(() => toast(reg.installing || reg.waiting ? 'גרסה חדשה יורדת. עוד רגע אפשר לעדכן.' : 'זו הגרסה האחרונה.'), () => toast('אין קליטה כרגע. בודקים שוב כשיש.'));
   }
 
-  { const b = document.getElementById('btnPin'); if (b) { b.innerHTML = I.pin; b.addEventListener('click', quickPt); } }
+  { const b = document.getElementById('btnPin'); if (b) { b.innerHTML = I.pin; b.addEventListener('click', () => quickPt()); } }
   const onAct = e => {
     const t = e.target.closest('[data-act],[data-route],[data-rep],[data-edk],[data-stadd],[data-st],[data-repto],[data-repopen],[data-repdel],[data-what],[data-ppl],[data-go],[data-cat],[data-poi],[data-fuel],[data-near],[data-hnear],[data-tveh],[data-pack],[data-theme],[data-opt],[data-srcopt],[data-nusach],[data-pt],[data-me],[data-rt],[data-spot],[data-cat-id],[data-her],[data-pk],.check'); if (!t || t.disabled) return;
     if (REST.on && document.body.classList.contains('rest')) { const a = t.dataset.act; if (!(t.dataset.what || t.dataset.ppl || a === 'home' || a === 'rescue' || a === 'restlocate' || a === 'restback')) return; }   // on Shabbat only the emergency board answers
@@ -5118,7 +5139,9 @@
       case 'recstop': recStop(); break;
       case 'rescuego': { const e = $('#rWhat'); if (e) { snap(wide() ? 'half' : 'full'); view.scrollTo({ top: e.offsetTop - 44, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } break; }
       case 'rescueloc': startWatch(() => { if (cur === rescueView) updRescue(); }, true); toast('מחפש את המיקום…', 4000); break;
-      case 'report': reportView(); break;
+      case 'report': state.pinRep = null; reportView(); break;
+      case 'pinsave': pinSave(); break; case 'pinname': pinName(t.dataset.v); break; case 'pingo': pinGo(); break;
+      case 'pinrep': state.pinRep = pinP && pinP.p; tipHide(); reportView(); break;
       case 'recback': recBar(); break;
       case 'repyes': repVote(state.repk, 1); state.nav ? navBar() : repOpen(state.repk, true); break;
       case 'repno': repVote(state.repk, 0); state.nav ? navBar() : state.sel ? openRoute(state.sel, true) : home(); break;
