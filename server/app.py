@@ -14,7 +14,7 @@ REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKE
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
-DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300}
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -355,9 +355,31 @@ def times():
         a.sort(); n = len(a); cut = n // 8             # from eight drives up the farthest ones on each side are left out
         res.setdefault(rid, {})[veh] = [a[cut], a[n - 1 - cut], n]
     return res
+# ---- open rescue calls, as Liri's own server tells them (0.23). Kept: a number, a state, an area, a point rounded to about two kilometers, the car, what happened, what is needed, the hour.
+# Never a name, a phone, the exact place or a word about how long; whatever else is sent is dropped here. A call goes by itself a day after its last sign of life, a closed one after three hours.
+CALLS = ('open', 'taken', 'done')
+def call_key(): return hmac.new(secret(), b'liri:calls:1', hashlib.sha256).hexdigest()
+def bare(v, n): return re.sub(r'[\d\-+() ]{7,}', ' ', words(v, n)).strip()           # no telephone numbers
+def post_call(ev, b):
+    m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
+    if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
+    n, st, at = b.get('n'), b.get('st'), b.get('at')
+    if type(n) is not int or not 0 < n < 1000000 or st not in CALLS: raise Bad('call')
+    t = int(time.time()); old = T.get_item(Key={'pk': 'CALL', 'sk': str(n)}).get('Item'); cap('call')
+    if st == 'done' and not old: return out(200, {'ok': 1, 'gone': 1})
+    it = dict(old or {'pk': 'CALL', 'sk': str(n), 'at': t}, st=st)
+    if at is not None:
+        if type(at) is not int or not t - 7 * 86400 < at < t + 600: raise Bad('at')
+        it['at'] = at
+    for k, ln in (('area', 60), ('car', 60), ('what', 160), ('need', 120)):
+        if k in b: it[k] = bare(b[k], ln)
+    if b.get('p') is not None: it['p'] = [(x * 50).quantize(Decimal(1)) / 50 for x in place(b['p'])]
+    if not it.get('area') or not it.get('p'): raise Bad('area')
+    it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); T.put_item(Item=it); return out(200, {'ok': 1})
+def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at'])} for x in query('CALL') if x['ttl'] > t]
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'rates': rates(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'rates': rates(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
 
 # ---- the warnings of the Israel Meteorological Service, as they stand in its public RSS files: read here at most once in ten minutes for everyone, and passed on with the source and the hour, unchanged
 IMS, W_AREA, W_TYPE = 'https://ims.gov.il', ('country', 'north', 'center', 'south'), ('flood', 'storm', 'general', 'visibility', 'fire')
@@ -424,7 +446,7 @@ def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 1 if x.get('wait') else 0} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
+        return out(200, {'calls': calls(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 1 if x.get('wait') else 0} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
     if b.get('user'):                                  # a user who spoils the map: his words come off, and he adds no more
         x = T.get_item(Key={'pk': 'USR', 'sk': text(b['user'], 12)}).get('Item')
         if not x or b.get('do') not in ('off', 'on'): return out(404, {'error': 'gone'})
@@ -434,6 +456,8 @@ def admin(ev, method, b):
             for q in query('PT'):
                 if q.get('u') == x['sk']: q['off'] = 1; T.put_item(Item=q)
         T.put_item(Item=x); return out(200, {'ok': 1})
+    if b.get('callkey'): return out(200, {'key': call_key()})
+    if b.get('call'): T.delete_item(Key={'pk': 'CALL', 'sk': str(b['call'])[:7]}); return out(200, {'ok': 1})
     if b.get('rep') and b.get('do') == 'ok':
         x = T.get_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}).get('Item')
         if not x: return out(404, {'error': 'gone'})
@@ -477,6 +501,7 @@ def handler(ev, ctx):
         if path == '/trip' and method == 'GET': return read_trip(ev)
         if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
+        if path == '/call' and method == 'POST': return post_call(ev, b)
         f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
