@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'rescues.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'climbs.json', 'spots.json', 'rescues.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
@@ -56,6 +56,7 @@ for g in (man.get('graph') or {}).get('bands', []):                 # the road n
 shutil.copyfile(os.path.join(src, 'houses.json'), os.path.join(out, 'houses.json'))          # the house numbers: not part of the shell, fetched when a number is first searched for
 shutil.copytree(os.path.join(src, 'welcome'), os.path.join(out, 'welcome'), dirs_exist_ok=True)      # the introduction page: not kept on phones, always from the network
 shutil.copytree(os.path.join(src, 'rs'), os.path.join(out, 'rs'), dirs_exist_ok=True)      # photos of rescues: from the network, when the screen is opened
+shutil.rmtree(os.path.join(out, 'spots'), ignore_errors=True); shutil.copytree(os.path.join(src, 'spots'), os.path.join(out, 'spots'))      # our pictures of places: from the network, when a place is opened
 shutil.copyfile(os.path.join(src, 'admin.js'), os.path.join(out, 'admin.js'))                 # the approval page: not part of the app and not kept on phones
 open(os.path.join(out, 'admin.html'), 'w', encoding='utf-8').write(open(os.path.join(src, 'admin.html'), encoding='utf-8').read().replace('SERVER', 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'))
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))

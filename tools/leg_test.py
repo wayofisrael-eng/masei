@@ -34,7 +34,7 @@ async def main():
         await g.click('#view .back'); await g.wait_for_timeout(700); ok('back: the route screen, and the blue line is gone', await ev("!__masei.state.leg") and 'יוצאים לדרך' in await T())
         await g.click('#view [data-act=go]'); await until(g, "!!document.querySelector('#view [data-act=leggo]')"); await g.click('#view [data-act=leggo]'); await g.wait_for_timeout(2500); t = await T()
         ok('stage 1 of 2 is named, with what comes after', 'שלב 1 מתוך 2' in t and 'אחר כך' in t and 'ק"מ להתחלה' in t, t[:300]); ok('the buttons of the drive are on the screen', await ev("[...document.querySelectorAll('.navacts button')].every(e => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top > 0; })"))
-        ok('the chosen route stays on the map in its own colour', await ev("__masei.state.sel") == 'saharonim-nekarot' and await ev(vis, 'leg') > 0); await shot(g, 'leg2')
+        ok('the chosen route stays on the map in its own colour', await ev("__masei.state.sel") == 'saharonim-nekarot' and await ev("__map.queryRenderedFeatures().filter(f => f.source === 'ahead').length") > 0); await shot(g, 'leg2')
         left0 = await ev("+document.querySelector('#navLeft').textContent"); q = await ev("(() => { const f = __masei.state.leg.flat; return f[Math.floor(f.length * .3)]; })()"); await move(c, g, q); await move(c, g, q)
         ok('what is left to the start goes down', await ev("+document.querySelector('#navLeft').textContent") < left0)
         for k in range(8): await move(c, g, [q[0] + .012, q[1] + .012 + k * 3e-5])

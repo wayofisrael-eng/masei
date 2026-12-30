@@ -27,7 +27,7 @@ VOICE = """
   const ss = { getVoices: () => [v], speak: u => window.__said.push(u.text), cancel: () => {}, addEventListener: () => {}, removeEventListener: () => {}, speaking: false, pending: false };
   Object.defineProperty(window, 'speechSynthesis', { value: ss, configurable: true });
   window.SpeechSynthesisUtterance = function (t) { this.text = t; };
-  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__played.push(String(this.src).slice(0, 5)); { const m = /dor-(\w+)/.exec(this.src); if (m) window.__said.push('דור:' + m[1]); } return Promise.resolve(); };
+  const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__played.push(String(this.src).slice(0, 5)); { const m = /dor-(\w+)/.exec(this.src); if (m) window.__said.push('דור:' + m[1]); } setTimeout(() => this.onended && this.onended(), 200); return Promise.resolve(); };
 """
 bad = []
 def ok(name, cond, extra=''):

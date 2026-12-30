@@ -5,7 +5,7 @@ import sys, json, os
 from PIL import Image, ImageOps, ImageFilter, ImageDraw
 D, A = sys.argv[1:3]
 # a verse for each picture, and one for the end of a road. Never typed: read from the same text and by the same code as tools/heritage.py
-V = {'siddur': 'Ps.5.4', 'descent': 'Ps.18.37', 'boulders': 'Ps.121.1', 'sunset': 'Ps.113.3', 'lookout': 'Ps.125.2', 'prado': 'Ps.121.3', 'canyon': 'Ps.95.4', 'cliffs': 'Isa.26.4', 'white': 'Isa.40.3', 'gorge': 'Ps.18.3', 'wadi': 'Eccl.4.9', 'convoy': 'Ps.133.1', 'bend': 'Isa.43.19', 'end': 'Ps.121.8'}
+V = {'siddur': 'Ps.5.4', 'descent': 'Ps.18.37', 'boulders': 'Ps.121.1', 'sunset': 'Ps.113.3', 'lookout': 'Ps.125.2', 'prado': 'Ps.121.3', 'canyon': 'Ps.95.4', 'cliffs': 'Isa.26.4', 'white': 'Isa.40.3', 'gorge': 'Ps.18.3', 'wadi': 'Eccl.4.9', 'convoy': 'Ps.133.1', 'boker': 'Eccl.4.10', 'bend': 'Isa.43.19', 'end': 'Ps.121.8'}
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'heritage.py'), encoding='utf-8').read(); keep = sys.argv; sys.argv = ['h', '-', '-', keep[3], '-', '-', '-']
 G = {'__name__': 'h'}; exec(src[:src.index("# ---------------------------------------------------------------- verse numbers")], G); sys.argv = keep
 verse = lambda i: [G['verse_text'](V[i])[0], G['heref'](V[i])]
@@ -22,6 +22,7 @@ P = [('siddur', '20260604_070755.jpg', (34.7918, 30.6017), 'יוני 2026', 'ש�
  ('gorge', '20260702_162610.jpg', (35.2757, 31.3377), 'יולי 2026', 'הסלע נסגר בנחל עדשה', 62, []),
  ('wadi', 'DJI_20261112122213_0008_D.JPG', (35.2286, 31.3456), 'נובמבר 2026', 'חמישה רכבים מול סלע אחד, נחל עדשה', 50, []),
  ('convoy', 'DJI_20261112163513_0031_D.JPG', (35.2181, 31.3438), 'נובמבר 2026', 'השיירה על רצפת הסלע, נחל עדשה', 50, [(1208, 428, 26, 14), (488, 296, 16, 10), (787, 291, 16, 10), (327, 270, 16, 10)]),
+ ('boker', '20250925_170756.jpg', (34.7049, 30.8746), 'ספטמבר 2025', 'בונים מדרגה מאבנים, מעלה בוקר', 62, [(177, 533, 11, 6), (264, 546, 11, 6)]),
  ('bend', 'DJI_20261112163821_0037_D.JPG', (35.2179, 31.3437), 'נובמבר 2026', 'הדרך היא הנחל עצמו', 50, [])]
 os.makedirs(A + '/photos', exist_ok=True); out = []
 for i, f, p, d, t, y, B in P:

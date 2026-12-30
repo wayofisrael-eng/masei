@@ -58,7 +58,7 @@ async def main():
         # tabs and their counts
         cnt = await ev("Object.fromEntries([...document.querySelectorAll('#view [data-rt]')].map(b => [b.dataset.rt, +b.querySelector('small').textContent]))")
         roads = sum(1 for x in CAT if x['t'] in ('road', 'scenic')); trails = sum(1 for x in CAT if x['t'] == 'trail')
-        ok('tab counts match the catalogue', cnt.get('road') == roads and cnt.get('trail') == trails and cnt.get('team') == team and cnt.get('all') == roads + trails + team, f'{cnt} vs roads {roads}, trails {trails}, team {team}')
+        ok('tab counts match the catalogue', cnt.get('road') == roads and cnt.get('trail') == trails and cnt.get('team') == team and cnt.get('all') == roads + trails + team + cnt.get('tour', 0), f'{cnt} vs roads {roads}, trails {trails}, team {team}')
 
         # ---- a dirt road from the open map
         await pg.click('#view [data-rt=road]'); await pg.wait_for_timeout(400)

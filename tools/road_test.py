@@ -65,7 +65,7 @@ async def main():
         await pg.goto(URL); await pg.wait_for_timeout(3500); await ev("__map.jumpTo({center: [35.18, 30.918], zoom: 13.5})"); await pg.wait_for_timeout(3500)
         async def tap(ll): q = await ev(f"(() => {{ const p = __map.project({json.dumps(ll)}); return [p.x, p.y]; }})()"); await pg.mouse.click(*q); await pg.wait_for_timeout(1500)
         G = json.load(open('/tmp/qa/tap.json')) if os.path.exists('/tmp/qa/tap.json') else None
-        if G: await ev(f"__map.jumpTo({{center: {json.dumps(G)}, zoom: 14}})"); await pg.wait_for_timeout(3500); await tap(G)
+        if G: await ev(f"__map.jumpTo({{center: {json.dumps(G)}, zoom: 14}}); __map.panBy([0, 200], {{duration: 0}})"); await pg.wait_for_timeout(3500); await tap(G)
         t = await text(); ok('a dirt road without a name offers itself as a route', await ev("!!document.querySelector('#view [data-act=roadopen]')"), t[:80]); await shot('r6')
         await pg.click('#view [data-act=roadopen]'); await until("/הכניסה/.test(document.querySelector('#view').innerText)", 30000); t = await text(); ok('it opens from end to end', 'הכניסה מ' in t and await ev(f"{SEL}.km") > .2, t[:260].replace('\n', ' / ')); await shot('r7')
         await ev("window.open = u => { window.__u = u; }; navigator.share = undefined"); await pg.click('#view [data-act=rlink]'); await pg.wait_for_timeout(300); ok('it has a link too', '#r=' in await ev("decodeURIComponent(window.__u || '')"))
