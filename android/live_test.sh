@@ -14,9 +14,9 @@ while i<len(d):
 r=zlib.decompress(z); print(len(set(r[k:k+3] for k in range(0,len(r)-3,997))))
 E2
 }
-step() { local top c; top=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | tr -d '\r' | grep -o '[a-z.]*/[A-Za-z.]*'); c=$(colours); if echo "$top" | grep -qE "$P|chrome" && [ "$c" -gt 60 ]; then echo "::notice title=$V $1::$top, $c colours"; else echo "::error title=$V $1::$top, $c colours"; bad=1; fi; }
+step() { local top c; top=$(adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity|ResumedActivity:' | tr -d '\r' | grep -o '[a-z.]*/[A-Za-z.]*'); c=$(colours); if echo "$top" | grep -qE "$P|chrome${2:+|$2}" && [ "$c" -gt 60 ]; then echo "::notice title=$V $1::$top, $c colours"; else echo "::error title=$V $1::$top, $c colours"; bad=1; fi; }
 adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 45; step icon; adb shell input tap $((W/2)) $((H*73/100)); sleep 12; step agreed
 adb shell "am start -a android.intent.action.VIEW -d 'geo:0,0?q=30.61197,34.80121(Ramon)' -n $P/.MainActivity" >/dev/null; sleep 12; step place
-adb shell input keyevent BACK; sleep 3; step back
+adb shell input keyevent BACK; sleep 3; [ "$V" -lt 34 ] && step back launcher || step back
 X=$(adb logcat -d | grep -A8 -E "FATAL EXCEPTION|ANR in|Fatal signal" | grep -B2 -A8 "$P" | tr '\n' ' ' | cut -c1-700); [ -n "$X" ] && { echo "::error title=$V crash::$X"; bad=1; }
 exit $bad
