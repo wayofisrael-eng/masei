@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.24';
+  const APP_V = '0.25';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
@@ -140,7 +140,7 @@
       <p class="note"><b>מסעי לא חוזה שיטפונות.</b> שיטפון מגיע גם מגשם שיורד רחוק מהמסלול. לפני נסיעה בנחל בודקים את האזהרות של השירות המטאורולוגי.</p>
       ${w ? '<p class="sub">תחזית: Open-Meteo (CC BY 4.0). זו הערכה של מודל, ולא מדידה.</p>' : ''}`;
   }
-  function wxPaint(id) { const b = document.getElementById('wxBox'), r = state.routes.find(x => x.id === id); if (b && r && state.sel === id) b.innerHTML = wxHTML(r); }
+  function wxPaint(id) { const b = document.getElementById('wxBox'), r = state.routes.find(x => x.id === id); if (b && r && state.sel === id) { b.innerHTML = wxHTML(r); mudPaint(r); } }
   async function wxGet(id, quiet) {
     const r = state.routes.find(x => x.id === id); if (!r || wxBusy[id] || FRAMED || REST.on) return;
     if (navigator.onLine === false) { if (!quiet) { wxErr[id] = 'אין קליטה עכשיו. ' + (wxOf(r) ? 'מוצגת התחזית האחרונה שנשמרה במכשיר.' : 'התחזית תגיע כשתהיה קליטה.'); wxPaint(id); } return; }
@@ -722,7 +722,7 @@
       <div id="statBox">${statHTML(r)}</div>
       ${r.cat ? endsHTML(r) : ''}
       ${r.zones && r.zones.mil >= 0.3 ? `<p class="milbox">${I.rep}<span><b>${fmtKm(r.zones.mil)} ק"מ מהמסלול בשטח צבאי,</b> לפי המפה. <button class="lnk" data-act="coord">עם מי מתאמים</button></span></p>` : ''}
-      <div id="rWarn">${r.temp ? '' : warnLine()}</div><div id="rKnown">${roadKnown(r.name)}</div>${fitHTML(fit(entryOf(r), state.me))}
+      <div id="mudBox">${FRAMED ? '' : mudHTML(r)}</div><div id="rWarn">${r.temp ? '' : warnLine()}</div><div id="rKnown">${roadKnown(r.name)}</div>${fitHTML(fit(entryOf(r), state.me))}
       ${r.cat === 'trail' ? (FRAMED ? '' : `<button class="cta" data-act="go">${r.bike ? 'ניווט לאורך השביל' : 'הליכה לאורך השביל'}</button>`) : FRAMED ? '<button class="cta" data-act="demo">נסיעת הדגמה במסלול</button>' : '<button class="cta" data-act="go">יוצאים לדרך</button>'}
       <div id="tourBox">${PH && ST && HER ? tourBtn(r) : ''}</div>
       ${FRAMED || r.cat === 'trail' || r.temp ? '' : `<div class="three"><button class="btn2" data-act="readymap">${tri('<path d="M12 4v11M8 11.500l4 4 4-4M5 20h14"/>')}הורדה</button><button class="btn2" data-act="edit">${tri('<path d="M4 20l1-4L16 5l3 3L8 19z"/>')}עריכה</button>${r.cat ? `<button class="btn2" data-act="catkeep">${tri(G.check)}שמירה</button>` : `<button class="btn2" data-act="tostops">${tri(G.point)}עצירות</button>`}</div>`}
@@ -743,7 +743,7 @@
     if (!ST) ensureSt().then(() => { const a = $('#rKnown'), b = $('#rStory'); if (a && b && state.sel === r.id) { a.innerHTML = roadKnown(r.name); b.innerHTML = stOnRoute(r); } });
     did('route'); bindProfile(r); readyAsk(r); if (!(PH && ST && HER)) tourFill(r);
     if (same) view.scrollTop = keepY; else { snap('half'); view.scrollTop = 0; }
-    wxAuto(r);
+    wxAuto(r); if (!RS && !FRAMED) ensureRs().then(() => mudPaint(r));
     if (!HER) ensureHer().then(() => { const b = $('#herBox'); if (b && state.sel === id && !b.innerHTML) b.innerHTML = herAlongHTML(r); });
   }
   // ---------- is the phone ready for this route: the map of its regions on the device, the app on the home screen, the position allowed ----------
@@ -1886,6 +1886,14 @@
   // who asked not to appear is not there, with the stories that name him: the administrator takes a name off, and the phones hear of it with the next data
   const rsOff = () => srvData().hid || [];
   const rsAll = () => { const off = rsOff(), names = off.map(k => (RS.w[k] || {}).n || k); return RS.s.filter(x => !x.w.some(k => off.includes(k)) && !names.some(n => x.x.includes(n))); };
+  // a route that passes where we already pulled cars out of mud (the points are areas, so within four kilometres); louder when rain fell or is coming there
+  function mudHTML(r) {
+    if (!RS || r.cat === 'trail') return '';
+    const near = rsAll().filter(x => x.m && distToRoute(r, x.p) < 4000); if (!near.length) return '';
+    const w = wxOf(r), day = n => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: TZ }), wet = !!w && w.days.some(d => d && d.d >= day(-1) && d.d <= day(1) && +d.mm >= 1), a = [...new Set(near.map(x => x.a))].slice(0, 3).join(', ');
+    return `<div class="${wet ? 'mudbox wet' : 'mudbox'}">${tri(G.wheel)}<span><b>${wet ? 'גשם, ובסביבת המסלול כבר חילצנו רכבים מבוץ.' : 'בסביבת המסלול כבר חילצנו רכבים מבוץ.'}</b> ${esc(a)}. ${wet ? 'דרך עפר שנראית יבשה יכולה להיות רכה מתחת.' : 'אחרי גשם הדרך כאן יכולה להיות אחרת.'} <button class="lnk" data-act="rescues">מה קרה שם</button></span></div>`;
+  }
+  const mudPaint = r => { const b = document.getElementById('mudBox'); if (b && state.sel === r.id) b.innerHTML = mudHTML(r); };
   const rsCard = x => `<li class="rsc" data-rs="${x.id}"><small>${esc(rsDay(x.d))} · ${esc(x.a)}</small><h4>${esc(x.t)}</h4><p>${esc(x.x)}</p>${x.w.some(k => k !== state.rscId) ? `<div class="chips">${x.w.filter(k => k !== state.rscId).map(k => `<button class="chip" data-act="rswho" data-v="${k}">תודה, ${esc(RS.w[k].n)}</button>`).join('')}</div>` : ''}${x.u && /^https:\/\/www\.instagram\.com\//.test(x.u) ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(x.u)}">לראות את הסרטון באינסטגרם</a>` : ''}</li>`;
   function rescuesView(id) {
     if (id === undefined) id = state.rscId || ''; cur = rescuesView; state.rscId = id; const me0 = state.rscId;

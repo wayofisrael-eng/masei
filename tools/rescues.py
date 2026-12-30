@@ -38,5 +38,5 @@ for s in S:
     assert not any(b in s[5] + s[4] for b in ('חיכ', 'לא היה מתנדב', 'בלי מענה', 'ביטוח')), s[0]
 used = {w for s in S for w in s[6]}; assert used == set(W), set(W) - used
 json.dump({'v': 1, 'verse': [G['verse_text']('Isa.41.6')[0], G['heref']('Isa.41.6')], 'team': T, 'w': {k: {'n': n, 'a': a} for k, (n, a) in W.items()},
-  's': [{'id': i, 'd': d, 'a': a, 'p': p, 't': t, 'x': x, 'w': w, **({'u': u} if u else {})} for i, d, a, p, t, x, w, u in S]}, open(A + '/rescues.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+  's': [{'id': i, 'd': d, 'a': a, 'p': p, 't': t, 'x': x, 'w': w, **({'m': 1} if i not in ('rosh', 'afula') and any(k in t + x for k in ('בוץ', 'שלולית')) else {}), **({'u': u} if u else {})} for i, d, a, p, t, x, w, u in S]}, open(A + '/rescues.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(len(S), 'rescues,', len(W), 'volunteers')
