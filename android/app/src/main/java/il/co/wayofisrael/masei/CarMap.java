@@ -77,7 +77,7 @@ final class CarMap implements SurfaceCallback {
         drop(); keep = k;
         display = context.getSystemService(DisplayManager.class).createVirtualDisplay("Masei", k.w, k.h, k.dpi, k.s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION); if (display == null) return;
         Display d = display.getDisplay(); shown = new Presentation(context, d); FrameLayout f = new FrameLayout(shown.getContext()); start(shown.getContext()); if (page == null) return; page.in(shown.getContext()); f.addView(page.view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); shown.setContentView(f);
-        try { shown.show(); } catch (RuntimeException e) { drop(); } size();
+        try { shown.show(); } catch (RuntimeException e) { drop(); return; } size(); page.view.invalidate(); if (ready) { ask("c", "again"); page.view.postDelayed(() -> ask("c", "again"), 1500); }
     }
     @Override public void onSurfaceDestroyed(@NonNull SurfaceContainer c) { drop(); }
     private void drop() {                                    // the page lives on without a screen: the voice of the drive goes on while another app is in front

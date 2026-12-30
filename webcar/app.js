@@ -762,8 +762,9 @@
   const masaRoom = r => { const o = LS.obj('masei.room'); if (o.rid === r.id && /^[0-9a-f]{12}$/.test(o.id) && Date.now() - (+o.t || 0) < 12 * 36e5) return o.id; const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => x.toString(16).padStart(2, '0')).join(''); LS.set('masei.room', { rid: r.id, id, t: Date.now() }); return id; };      // one random mark for the car and the home of this drive: hearts pass between them
   const masaUrl = (r, live) => MASA_URL + '#r=' + masaPack(r) + '&h=' + masaRoom(r) + (live ? '&v=' + live + '&b=1' : '');
   const liveOn = () => { const l = LS.get('masei.live', null); return l && typeof l === 'object' && /^[0-9a-f]{12}$/.test(l.id) && Date.now() - (+l.t || 0) < 6 * 3600e3 ? l : null; };
+  const FAMILY = !/^(wayofisrael-eng\.github\.io|masei\.wayofisrael\.co\.il)$/.test(location.hostname);      // who is in the car, the children's journey and the place for home: built and tested, and not shown to the public until Idan says so
   function whoHTML(r) {
-    if (FRAMED || r.cat === 'trail') return '';
+    if (!FAMILY || FRAMED || r.cat === 'trail') return '';
     const w = who(), l = liveOn(), b = (a, t) => `<button class="btn2" data-act="${a}">${t}</button>`;
     return `<h3 id="whoH">מי ברכב?</h3><div class="opts who" role="group" aria-labelledby="whoH">${WHO.map(x => `<button class="opt${w.includes(x[0]) ? ' on' : ''}" aria-pressed="${w.includes(x[0])}" data-act="who" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
       ${w.length ? `<div class="whoact">${w.includes('k') ? b('masa', 'המסע שלנו: לשלוח לילדים את המשחק') : ''}${w.includes('p') ? b('rlink', 'לשלוח את המסלול למי שמנווט') : ''}${w.includes('g') && SRV && !r.temp && r.cat !== 'road' && r.cat !== 'scenic' ? b('crewwith', 'קישור אחד לכל הרכבים') : ''}${w.includes('a') ? b('tellhome', 'להודיע בבית לאן, ועד מתי') : ''}${SRV ? b('live', l ? 'הבית רואה איפה אתם. לשינוי' : 'שהבית יראה איפה אנחנו') : ''}</div>` : ''}`;
@@ -805,7 +806,7 @@
     for (const l of LS.arr('masei.liveDel')) { try { await srvCall('/live', { id: l.id, tok: l.tok, del: 1 }); } catch (e) { if (!(e.code >= 400 && e.code < 500)) return; } LS.set('masei.liveDel', LS.arr('masei.liveDel').filter(x => x.id !== l.id)); }
   }
   // ---------- is the phone ready for this route: the map of its regions on the device, the app on the home screen, the position allowed ----------
-  const STANDALONE = (() => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
+  const STANDALONE = (() => { try { return !!window.MaseiHost || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let installEvt = null, geoPerm = null, readyBusy = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; readyDraw(); if (cur === installView) installView(); });
@@ -1398,7 +1399,7 @@
   qEl.addEventListener('input', runSearch);
   // Search by voice: the phone's own dictation, where the browser has one. It listens only after a tap, and stops at the end of the sentence. The words are recognised by the maker of the browser, not by us, and the first time says so
   (() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $('#qMic'); if (!SR || FRAMED) return; mic.hidden = false; let rec = null;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $('#qMic'); if (!SR || FRAMED || window.MaseiHost) return; mic.hidden = false; let rec = null;
     const off = () => { rec = null; mic.classList.remove('on'); mic.setAttribute('aria-pressed', 'false'); qEl.placeholder = 'לאן נוסעים?'; };
     const TYPE = 'החיפוש בקול לא זמין כאן. אפשר ללחוץ על המיקרופון שבמקלדת, או לכתוב.';
     const CMD = /^(?:תנווט|נווט|תנווטי|קח אותי|קחי אותי|אני רוצה לנסוע|אני רוצה להגיע|סע|לנסוע|חפש|תחפש|איפה זה|איפה)(?: לי)?(?: את)?(?: אל)? (?=\S)/;
@@ -4991,6 +4992,7 @@
       case 'list': return carList();
       case 'find': return void carFind(m.q || '');
       case 'show': return void carRoute(m.id);
+      case 'again': { const b = document.body; b.style.opacity = '.99'; map.resize(); setTimeout(() => { b.style.opacity = ''; map.triggerRepaint(); if (state.nav) navFix(); }, 250); return; }      // back from another app: everything is drawn anew
       case 'go': return void carGo(m);
       case 'stop': return stopNav(false);
       case 'mute': state.opts.voice = !m.on; LS.set('masei.opts', state.opts); return carHello();
