@@ -34,7 +34,7 @@ public class MainActivity extends ComponentActivity {
     private Page page; private Near near; private JSONObject word; private ValueCallback<Uri[]> files; private PermissionRequest mic;
     private final ActivityResultLauncher<String[]> askPlace = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { if (page != null) page.permission(Gps.allowed(this)); });
     private final ActivityResultLauncher<String[]> askNear = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { JSONObject w = word; word = null; if (w != null) say(w); });
-    private final ActivityResultLauncher<String> askMic = registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> { if (mic == null) return; if (ok) mic.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else mic.deny(); mic = null; });
+    private final ActivityResultLauncher<String[]> askMic = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { PermissionRequest q = mic; mic = null; if (q == null) return; if (granted(q)) q.grant(q.getResources()); else q.deny(); });
     private final ActivityResultLauncher<Intent> pick = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
         if (files == null) return; Uri[] got = null; Intent d = r.getData();
         if (r.getResultCode() == RESULT_OK && d != null) { ClipData c = d.getClipData(); if (c != null) { got = new Uri[c.getItemCount()]; for (int i = 0; i < got.length; i++) got[i] = c.getItemAt(i).getUri(); } else if (d.getData() != null) got = new Uri[]{d.getData()}; }
@@ -55,10 +55,14 @@ public class MainActivity extends ComponentActivity {
             try { Intent i = p.createIntent(); if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); if (i.getType() == null || i.getType().startsWith(".")) i.setType("*/*"); pick.launch(i); return true; } catch (RuntimeException e) { files = null; return false; }
         }
         @Override public void onPermissionRequest(PermissionRequest r) {
-            boolean own = Page.ORIGIN.equals(String.valueOf(r.getOrigin()).replaceAll("/$", "")) && r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]); if (!own) { r.deny(); return; }
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources()); else { if (mic != null) mic.deny(); mic = r; askMic.launch(Manifest.permission.RECORD_AUDIO); }
+            boolean own = Page.ORIGIN.equals(String.valueOf(r.getOrigin()).replaceAll("/$", "")) && needs(r).length == r.getResources().length && r.getResources().length > 0; if (!own) { r.deny(); return; }
+            if (granted(r)) r.grant(r.getResources()); else { if (mic != null) mic.deny(); mic = r; askMic.launch(needs(r)); }
         }
     };
+
+    /** The microphone and the camera, and nothing else that a page may ask for. */
+    private static String[] needs(PermissionRequest r) { ArrayList<String> a = new ArrayList<>(); for (String x : r.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(x)) a.add(Manifest.permission.RECORD_AUDIO); else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(x)) a.add(Manifest.permission.CAMERA); return a.toArray(new String[0]); }
+    private boolean granted(PermissionRequest r) { for (String p : needs(r)) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false; return true; }
 
     private void got(JSONObject m) {
         switch (m.optString("t")) {
