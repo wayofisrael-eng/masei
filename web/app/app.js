@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.23';
+  const APP_V = '0.24';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
   const NO_GPS = FRAMED ? 'המיקום חסום בתצוגה הזאת. הוא עובד בכתובת של מסעי עצמה.' : 'הדפדפן הזה לא נותן מיקום.';
@@ -1384,11 +1384,11 @@
       try { await srvCall(q[0].path, q[0].body); } catch (e) { if (!(e.code >= 400 && e.code < 500 && e.code !== 429 && e.code !== 408)) break; }
       LS.set('masei.out', LS.arr('masei.out').filter(x => !(x && x.t === q[0].t && x.path === q[0].path))); } } finally { outBusy = false; }
   }
-  function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], rates: {} }; }
+  function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], hid: Array.isArray(d.hid) ? d.hid : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], hid: [], rates: {} }; }
   async function srvPull(now) {
     if (!SRV || srvBusy || REST.on || navigator.onLine === false) return; srvFlush(); repFlush(); if (!now) { pubFlush(); crewFlush(); }
     if (!now && Date.now() - srvData().t < 900e3) return; srvBusy = true;
-    try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {} }); refreshData(); usrDraw(); if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
+    try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], hid: Array.isArray(j.hid) ? j.hid : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {} }); refreshData(); usrDraw(); if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
   }
   function srvCount(e) {                             // at most once a day from this device for each thing; no name, number or place goes with it
     if (!SRV || REST.on || state.opts.count === false || navigator.onLine === false) return; const day = new Date().toLocaleDateString('en-CA', { timeZone: TZ }), k = LS.obj('masei.cnt'); if (k[e] === day) return;
@@ -1417,14 +1417,27 @@
     cur = () => fixDone(k); fixDone(k);
   }
   function fixDone(k) {
-    view.innerHTML = `<h2>תודה, זה עוזר לכולם</h2><p class="lead2">${k ? 'ההצעה הגיעה לעמותת ידיעת דרך ישראל.' : 'אין קליטה עכשיו. ההצעה שמורה בטלפון, ותישלח לבד כשתהיה.'} מה שמאושר מופיע אצל כל המשתמשים. אין תשובה אישית: העמותה כולה בהתנדבות.</p><button class="cta" data-act="fixback">חזרה</button>`;
+    view.innerHTML = `<h2>תודה, זה עוזר לכולם</h2><p class="lead2">${k ? 'ההצעה הגיעה לעמותת ידיעת דרך ישראל.' : 'אין קליטה עכשיו. ההצעה שמורה בטלפון, ותישלח לבד כשתהיה.'} ${fixCtx && fixCtx.rs ? 'המנהל יבדוק ויעדכן.' : 'מה שמאושר מופיע אצל כל המשתמשים. אין תשובה אישית: העמותה כולה בהתנדבות.'}</p><button class="cta" data-act="fixback">חזרה</button>`;
     snap('half'); view.scrollTop = 0;
   }
   function fixOpen(ctx) { if (FRAMED || !ctx) return; fixCtx = Object.assign({ k: 0, to: '', why: '', back: cur }, ctx); fixView(); }
   function fixRead() { const c = fixCtx; if (!c) return; const a = $('#fixTo'), b = $('#fixWhy'); if (a) c.to = a.value.trim().slice(0, 120); if (b) c.why = b.value.trim().slice(0, 300); }
+  // the same letter to the administrator, for the volunteers and their rescues: a name, a state, to add, to take off
+  const RS_KINDS = ['השם או הפרטים לא נכונים', 'הסטטוס השתנה', 'להוסיף מחלץ או חילוץ', 'להסיר שם או סיפור', 'משהו אחר'];
+  const RS_ASK = [['איך צריך להיות כתוב?', 'משהו שיעזור לנו לבדוק'], ['מה המצב עכשיו?', 'איך אתם יודעים?'], ['את מי או מה להוסיף?', 'איפה, מתי ומה קרה'], ['את מי או מה להסיר?', 'רוצים להוסיף משהו? לא חובה'], ['מה לשנות?', 'פרטים']];
+  function rsFixView() {
+    const c = fixCtx, q = RS_ASK[c.k];
+    view.innerHTML = `<button class="back" data-act="fixback">› חזרה</button><h2>פנייה למנהל</h2><p class="sub">${esc(c.name)}</p>
+      <h3>במה מדובר?</h3><div class="cats fixk" role="radiogroup" aria-label="במה מדובר?">${RS_KINDS.map((x, i) => `<button class="opt${i === c.k ? ' on' : ''}" role="radio" aria-checked="${i === c.k}" data-act="fixk" data-k="${i}">${x}</button>`).join('')}</div>
+      <label class="lbl" for="fixTo">${q[0]}</label><input class="field" id="fixTo" maxlength="120" autocomplete="off" value="${esc(c.to)}">
+      <label class="lbl" for="fixWhy">${q[1]}</label><textarea class="field" id="fixWhy" rows="3" maxlength="300">${esc(c.why)}</textarea>
+      ${SRV ? '<button class="cta" data-act="fixsend">שליחה למנהל</button>' : ''}<a class="${SRV ? 'btn2' : 'cta'}" data-act="fixmail" href="mailto:${FIX_MAIL}">שליחה במייל</a>
+      <p class="note">נשלח רק מה שכתוב כאן, בלי הפרטים שלכם. לא כותבים כאן טלפון. המנהל בודק ומעדכן. רוצים תשובה? שולחים במייל.</p><p class="note">רכב תקוע עכשיו? כותבים ללירי, מכפתור החילוץ.</p>`;
+    snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
+  }
   function fixView() {
     const c = fixCtx; if (!c) return home();
-    cur = fixView;
+    cur = fixView; if (c.rs) return rsFixView();
     view.innerHTML = `<button class="back" data-act="fixback">› חזרה</button><h2>מצאתם טעות?</h2>
       <p class="sub">${esc(c.what)}: <b>${esc(c.name)}</b></p>
       ${c.p && !c.rid ? `<div class="how"><b>טעות במפה עצמה? מתקנים אותה במקור</b><p>המפה של מסעי היא OpenStreetMap, והיא נבנית בידי מתנדבים מכל העולם. כותבים שם הערה על הנקודה, וכל מי שמשתמש במפה הזאת מרוויח. מסעי מקבלת את התיקון בבנייה הבאה של המפה.</p><a class="cta" target="_blank" rel="noopener" href="https://www.openstreetmap.org/note/new#map=17/${(+c.p[1]).toFixed(5)}/${(+c.p[0]).toFixed(5)}">לכתוב הערה במפה הפתוחה</a></div><h3 style="margin-top:18px">טעות במשהו שמסעי כתבה, או תקלה באפליקציה</h3>` : ''}
@@ -1438,7 +1451,7 @@
   }
   function fixText() {
     const c = fixCtx, g = c.p ? GEO.toITM(c.p[0], c.p[1]).map(Math.round) : null;
-    return ['הצעת תיקון במסעי', `${c.what}: ${c.name}`, c.detail || '', `מה לא נכון: ${FIX_KINDS[c.k]}`, `מה צריך להיות כתוב: ${c.to || '(לא נכתב)'}`, `איך יודעים: ${c.why || '(לא נכתב)'}`,
+    return ['הצעת תיקון במסעי', `${c.what}: ${c.name}`, c.detail || '', `${c.rs ? 'במה מדובר' : 'מה לא נכון'}: ${(c.rs ? RS_KINDS : FIX_KINDS)[c.k]}`, `מה צריך להיות כתוב: ${c.to || '(לא נכתב)'}`, `איך יודעים: ${c.why || '(לא נכתב)'}`,
       g ? `נ"צ: ${g[0]}/${g[1]} (${c.p[1].toFixed(5)}, ${c.p[0].toFixed(5)})` : '', c.p ? `במסעי: ${APP_URL}#p=${c.p[1].toFixed(5)},${c.p[0].toFixed(5)}` : '',
       `גרסה ${APP_V}${state.manifest && state.manifest.built ? ', המפה מ-' + String(state.manifest.built).slice(0, 10) : ''}`].filter(Boolean).join('\n');
   }
@@ -1868,23 +1881,28 @@
   const callWhen = t => { const d = new Date(t * 1000); return `${d.toLocaleDateString('he-IL', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'numeric' })}, ${HM(d)}`; };
   const callHTML = c => { const me = freshPos(600000) ? state.pos : null, km = me ? hav(me, c.p) / 1000 : 0;
     return `<div class="call ${c.st}"><div class="callh"><b>${esc(c.area)}</b><span>${CALL_ST[c.st]}</span></div>${c.st === 'done' ? '' : `<p>${[c.car, c.what].filter(Boolean).map(x => esc(x)).join('. ')}</p>${c.need ? `<p><b>מה צריך:</b> ${esc(c.need)}</p>` : ''}`}
-      <small>נפתחה ב${esc(callWhen(c.at))}${me && c.st !== 'done' ? ` · בערך ${Math.max(1, Math.round(km))} ק"מ מכם` : ''}</small>${c.st === 'open' ? `<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('יכול לצאת לקריאה ' + c.n)}">אני יכול לצאת</a>` : ''}</div>`; };
+      ${c.st === 'done' ? '' : `<small>נפתחה ב${esc(callWhen(c.at))}${me ? ` · בערך ${Math.max(1, Math.round(km))} ק"מ מכם` : ''}</small>`}${c.st === 'open' ? `<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('יכול לצאת לקריאה ' + c.n)}">אני יכול לצאת</a>` : ''}${c.st === 'done' || FRAMED ? '' : `<button class="rsfix" data-act="rsfix" data-k="1" data-n="קריאה ${c.n}, ${esc(c.area)}">הפרטים כבר לא נכונים?</button>`}</div>`; };
   function rsPins(a) { rsMk.forEach(m => m.remove()); rsMk = (a || []).map(x => { const d = document.createElement('button'); d.className = 'stpin rs' + (x.st ? ' ' + x.st : ''); d.textContent = x.st ? '!' : '✓'; d.addEventListener('click', ev => { ev.stopPropagation(); if (state.nav) return; if (x.st) rescuesView(); else { rescuesView(''); const e = view.querySelector(`[data-rs="${x.id}"]`); if (e) { snap(wide() ? 'half' : 'full'); view.scrollTop = Math.max(0, e.offsetTop - 50); } } }); return mark(d, x.p, x.area ? 'קריאה, ' + x.area : 'חילוץ, ' + x.a, {}); }); }
+  // who asked not to appear is not there, with the stories that name him: the administrator takes a name off, and the phones hear of it with the next data
+  const rsOff = () => srvData().hid || [];
+  const rsAll = () => { const off = rsOff(), names = off.map(k => (RS.w[k] || {}).n || k); return RS.s.filter(x => !x.w.some(k => off.includes(k)) && !names.some(n => x.x.includes(n))); };
   const rsCard = x => `<li class="rsc" data-rs="${x.id}"><small>${esc(rsDay(x.d))} · ${esc(x.a)}</small><h4>${esc(x.t)}</h4><p>${esc(x.x)}</p>${x.w.some(k => k !== state.rscId) ? `<div class="chips">${x.w.filter(k => k !== state.rscId).map(k => `<button class="chip" data-act="rswho" data-v="${k}">תודה, ${esc(RS.w[k].n)}</button>`).join('')}</div>` : ''}${x.u && /^https:\/\/www\.instagram\.com\//.test(x.u) ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(x.u)}">לראות את הסרטון באינסטגרם</a>` : ''}</li>`;
   function rescuesView(id) {
     if (id === undefined) id = state.rscId || ''; cur = rescuesView; state.rscId = id; const me0 = state.rscId;
     if (stMk.length) stPins(null);
     if (!RS) { view.innerHTML = backTo() + '<h2>המחלצים שלנו</h2><p class="sub">טוען…</p>'; ensureRs().then(() => { if (cur !== rescuesView || state.rscId !== me0) return; if (RS) rescuesView(id); else view.innerHTML = backTo() + '<h2>המחלצים שלנו</h2><p class="note">הסיפורים לא נטענו. מנסים שוב כשיש קליטה.</p>'; }); snap(wide() ? 'half' : 'full'); return; }
-    const w = id && Object.hasOwn(RS.w, id) ? RS.w[id] : null, S = w ? RS.s.filter(x => x.w.includes(id)) : RS.s, C = callsNow(), live = C.a.filter(c => c.st !== 'done');
-    const people = Object.keys(RS.w).map(k => [k, RS.s.filter(x => x.w.includes(k)).length]).sort((a, b) => b[1] - a[1]);
+    const off = rsOff(), ALL = rsAll(); if (off.includes(id)) id = state.rscId = '';
+    const w = id && Object.hasOwn(RS.w, id) ? RS.w[id] : null, S = w ? ALL.filter(x => x.w.includes(id)) : ALL, C = callsNow(), live = C.a.filter(c => c.st !== 'done');
+    const people = Object.keys(RS.w).filter(k => !off.includes(k)).map(k => [k, ALL.filter(x => x.w.includes(k)).length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
     const join = `<div class="how"><b>רוצים להיות מי שמגיע?</b><p>יש לכם 4X4 וניסיון בשטח? כותבים ללירי, והיא רושמת אתכם. כל אחד יוצא רק כשהוא יכול, ורק למה שמתאים לו.</p><a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('מתנדב חדש')}">להצטרף למחלצים</a></div>`;
-    view.innerHTML = w ? `<button class="back" data-act="rescues">› כל המחלצים</button><h2>${esc(w.n)}</h2>${w.a ? `<p class="sub">${esc(w.a)}</p>` : ''}<ul class="rsl">${S.map(rsCard).join('')}</ul>${join}`
+    const mgr = n => FRAMED ? '' : `<div class="how"><b>משהו לא נכון, חסר, או עדיף שלא יופיע?</b><p>${n ? 'תיקון השם או הפרטים, הוספת חילוץ, או הסרת השם.' : 'תיקון שם, עדכון, הוספה של מחלץ או חילוץ, או הסרה.'}</p><button class="btn2" data-act="rsfix" data-n="${esc(n)}">פנייה למנהל</button></div>`;
+    view.innerHTML = w ? `<button class="back" data-act="rescues">› כל המחלצים</button><h2>${esc(w.n)}</h2>${w.a ? `<p class="sub">${esc(w.a)}</p>` : ''}<ul class="rsl">${S.map(rsCard).join('')}</ul>${mgr(w.n + (w.a ? ', ' + w.a : ''))}${join}`
       : `${backTo()}<h2>המחלצים שלנו</h2><p class="sub">מתנדבים מכל הארץ, עם הרכב שלהם, בלי תשלום.</p><blockquote class="rsv">${esc(RS.verse[0])}<cite>${esc(RS.verse[1])}</cite></blockquote>
         ${C.a.length ? `<h3>קריאות עכשיו</h3>${C.a.map(callHTML).join('')}<p class="note">עודכן ב-${HM(new Date(C.t))}. המקום מסומן בערך. המיקום המדויק עובר רק למתנדב שיוצא.</p>` : ''}
         <h3>מי יצא</h3><div class="chips rsw">${people.map(([k, n]) => `<button class="chip" data-act="rswho" data-v="${k}">${esc(RS.w[k].n)}${n > 1 ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>
         <button class="btn2" data-act="rsmap">לראות את החילוצים על המפה</button><h3>מה קרה שם</h3><ul class="rsl">${S.map(rsCard).join('')}</ul>
-        <h3>צוות החילוץ של העמותה</h3><ul class="facts">${RS.team.map(t => `<li><b>${esc(t[0])}</b><br>${esc(t[1])}</li>`).join('')}</ul>${join}
-        <p class="note">חלק מהחילוצים, לפי מה שהמתנדבים והנהגים כתבו לנו. האזורים מסומנים בערך. מתנדבים: חסר סיפור, או עדיף בלי השם? כותבים לנו ומעדכנים.</p>`;
+        <h3>צוות החילוץ של העמותה</h3><ul class="facts">${RS.team.filter(t => !off.includes(t[0])).map(t => `<li><b>${esc(t[0])}</b><br>${esc(t[1])}</li>`).join('')}</ul>${join}
+        <p class="note">חלק מהחילוצים, לפי מה שהמתנדבים והנהגים כתבו לנו. האזורים מסומנים בערך.</p>${mgr('')}`;
     rsPins(w ? S : live); snap(wide() ? 'half' : 'full'); view.scrollTop = 0; if (SRV && !w && Date.now() - srvData().t > 60000) srvPull(true);
   }
   // ---------- registration (0.20): a name, and a key that stays on the phone. No phone number, no mail, no password.
@@ -4712,7 +4730,7 @@
       case 'stories': storiesView(); break;
       case 'rescues': rescuesView(''); break;
       case 'rswho': rescuesView(t.dataset.v); break;
-      case 'rsmap': { const P = RS.s.map(x => x.p); map.fitBounds([[Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1]))], [Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]], { padding: wide() ? 60 : { top: 90, left: 40, right: 40, bottom: innerHeight * 0.5 }, duration: 900 }); snap('half'); rsPins(RS.s.concat(callsNow().a.filter(c => c.st !== 'done'))); break; }
+      case 'rsmap': { const A = rsAll(), P = A.map(x => x.p); map.fitBounds([[Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1]))], [Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]], { padding: wide() ? 60 : { top: 90, left: 40, right: 40, bottom: innerHeight * 0.5 }, duration: 900 }); snap('half'); rsPins(A.concat(callsNow().a.filter(c => c.st !== 'done'))); break; }
       case 'stback': setSpot(null); storiesView(state.stId); break;
       case 'sttrail': storiesView(t.dataset.v); break;
       case 'stgo': ensureIdx().then(() => { document.body.classList.remove('searching'); stGo(t.dataset.v); }); break;
@@ -4733,8 +4751,9 @@
       case 'fixher': { const h = HER && state.place && HER.list.find(x => x.id === state.place.her); if (h) fixOpen({ what: 'מקום מהמקרא', name: h.h, p: h.p, detail: 'המקור שמוצג: ' + h.r }); break; }
       case 'fixroute': { const r = selR(); if (r) fixOpen({ what: 'מסלול', name: r.name, rid: r.id, p: r.flat[0], detail: `אורך ${fmtKm(r.km)} ק"מ. הנ"צ הוא של תחילת המסלול.` }); break; }
       case 'fixmiss': { const q = qEl.value.trim().slice(0, 80); if (q) { qEl.blur(); document.body.classList.remove('searching'); fixOpen({ what: 'חיפוש שלא מצא', name: q, k: 3, p: map.getCenter().toArray(), back: () => home() }); } break; }
+      case 'rsfix': fixOpen({ rs: 1, what: 'מחלצים', name: t.dataset.n || 'המחלצים שלנו', k: +t.dataset.k || 0, to: '', who: state.rscId, back: () => rescuesView() }); break;
       case 'fixany': fixOpen({ what: 'כללי', name: 'מסעי', k: 4 }); break;
-      case 'fixk': fixRead(); if (fixCtx) { fixCtx.k = Math.max(0, Math.min(FIX_KINDS.length - 1, +t.dataset.k || 0)); const y = view.scrollTop; fixView(); view.scrollTop = y; } break;
+      case 'fixk': fixRead(); if (fixCtx) { fixCtx.k = Math.max(0, Math.min(FIX_KINDS.length - 1, +t.dataset.k || 0)); if (fixCtx.rs && fixCtx.k === 3 && !fixCtx.to && fixCtx.who) fixCtx.to = fixCtx.name; const y = view.scrollTop; fixView(); view.scrollTop = y; } break;
       case 'fixback': { const b = fixCtx && fixCtx.back; fixCtx = null; if (typeof b === 'function' && b !== fixView) b(); else home(); break; }
       case 'fixsend': fixSend(); break;
       case 'timesend': timeSend(); break;

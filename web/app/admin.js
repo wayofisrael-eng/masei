@@ -1,7 +1,8 @@
 /* The approval page: for the nonprofit's administrator. Nothing opens without the personal link that comes by mail. */
 (() => {
   'use strict';
-  const S = document.querySelector('meta[http-equiv]').content.match(/connect-src (\S+?);/)[1], $ = q => document.querySelector(q);
+  const S = document.querySelector('meta[http-equiv]').content.match(/connect-src 'self' (\S+?);/)[1], $ = q => document.querySelector(q);
+  const RKINDS = ['השם או הפרטים לא נכונים', 'הסטטוס השתנה', 'להוסיף מחלץ או חילוץ', 'להסיר שם או סיפור', 'משהו אחר'];
   const KINDS = ['השם או הכיתוב', 'המיקום על המפה', 'לא קיים בשטח', 'חסר במפה', 'משהו אחר'], VEH = { 3: '4X4 בלי הילוך כוח', 4: 'עם הילוך כוח', 5: 'הילוך כוח, נעילות והגבהה' };
   const m = /#k=(\d{10}\.[0-9a-f]{64})/.exec(location.hash); let key = '';
   try { if (m) localStorage.setItem('masei.admin', m[1]); key = m ? m[1] : localStorage.getItem('masei.admin') || ''; } catch (e) { key = m ? m[1] : ''; }
@@ -15,16 +16,16 @@
   const fail = e => { say(e.message === 'key' ? 'הקישור לא תקף, או שעברו 30 יום. פותחים את הדף מהמייל האחרון שהגיע ממסעי.' : 'לא הצלחתי להגיע לשרת. בודקים את החיבור, ומרעננים.'); };
   function card(x, from) {
     const c = el('div', null, 'c'), day = x.sk.slice(6, 8) + '.' + x.sk.slice(4, 6) + '.' + x.sk.slice(0, 4);
-    const h = el('p'); h.append(el('b', x.name), ' ', el('small', [x.what, KINDS[x.k], day, x.ver ? 'גרסה ' + x.ver : ''].filter(Boolean).join(' · '))); c.append(h);
-    if (x.to) c.append(el('p', 'צריך להיות: ' + x.to)); if (x.why) c.append(el('p', 'איך יודעים: ' + x.why)); if (x.detail) c.append(el('p', x.detail, 's'));
+    const h = el('p'); h.append(el('b', x.name), ' ', el('small', [x.what, (x.what === 'מחלצים' ? RKINDS : KINDS)[x.k], day, x.ver ? 'גרסה ' + x.ver : ''].filter(Boolean).join(' · '))); c.append(h);
+    const RSC = x.what === 'מחלצים'; if (x.to) c.append(el('p', (RSC ? 'נכתב: ' : 'צריך להיות: ') + x.to)); if (x.why) c.append(el('p', (RSC ? 'פירוט: ' : 'איך יודעים: ') + x.why)); if (x.detail) c.append(el('p', x.detail, 's'));
     if (x.p) { const a = el('a', 'לראות במפה'); a.href = './#p=' + x.p[1] + ',' + x.p[0]; a.target = '_blank'; a.rel = 'noopener'; const p = el('p'); p.append(a); c.append(p); }
     let t = null;
-    if (from === 'new') { const id = 't' + x.sk, l = el('label', 'מה יראו המשתמשים (אפשר לשנות)'); l.htmlFor = id; t = el('textarea'); t.id = id; t.rows = 2; t.maxLength = 300; t.value = x.to || ''; c.append(l, t); } else if (x.show) c.append(el('p', 'מוצג למשתמשים: ' + x.show));
+    if (from === 'new' && x.what !== 'מחלצים') { const id = 't' + x.sk, l = el('label', 'מה יראו המשתמשים (אפשר לשנות)'); l.htmlFor = id; t = el('textarea'); t.id = id; t.rows = 2; t.maxLength = 300; t.value = x.to || ''; c.append(l, t); } else if (x.show) c.append(el('p', 'מוצג למשתמשים: ' + x.show));
     const b = el('div', null, 'b'), go = (to, txt, cls) => { const q = el('button', txt, cls); q.type = 'button'; q.onclick = async () => {
       if (to === 'ok' && !t.value.trim()) { say('כותבים מה יראו המשתמשים, ואז מאשרים.'); t.focus(); return; }
       b.querySelectorAll('button').forEach(z => { z.disabled = true; });
-      try { await call({ id: x.sk, from, to, show: t ? t.value.trim() : '' }); await load(to === 'ok' ? 'אושר. מופיע במסעי תוך כשעה.' : to === 'no' ? 'נדחה.' : 'הוחזר לרשימה.'); } catch (e) { fail(e); b.querySelectorAll('button').forEach(z => { z.disabled = false; }); } }; b.append(q); };
-    if (from === 'new') { go('ok', 'אישור', 'y'); go('no', 'דחייה'); } else go('new', from === 'ok' ? 'ביטול האישור' : 'החזרה לרשימה');
+      try { await call({ id: x.sk, from, to, show: t ? t.value.trim() : '' }); await load(to === 'ok' ? 'אושר. מופיע במסעי תוך כשעה.' : to === 'no' ? (x.what === 'מחלצים' ? 'סומן שטופל.' : 'נדחה.') : 'הוחזר לרשימה.'); } catch (e) { fail(e); b.querySelectorAll('button').forEach(z => { z.disabled = false; }); } }; b.append(q); };
+    if (from === 'new' && x.what === 'מחלצים') go('no', 'טופל', 'y'); else if (from === 'new') { go('ok', 'אישור', 'y'); go('no', 'דחייה'); } else go('new', from === 'ok' ? 'ביטול האישור' : 'החזרה לרשימה');
     c.append(b); return c;
   }
   function ptCard(x) {                               // a point that a user put on the map: its words are already shown; each photo or clip waits here
@@ -35,7 +36,9 @@
       const b = el('div', null, 'b'); if (m.st === 'new') b.append(act({ n: m.n, do: 'ok' }, 'אישור', 'y', 'אושר. מופיע לכולם.')); else w.append(el('p', 'מוצג לכולם', 's')); b.append(act({ n: m.n, do: 'no' }, m.st === 'new' ? 'דחייה' : 'הסרה', '', 'הוסר.')); w.append(b); c.append(w); });
     const b = el('div', null, 'b'); if (x.wait && !x.off) b.append(act({ do: 'on' }, 'אישור הנקודה', 'y', 'אושרה. מופיעה לכולם.')); b.append(act({ do: x.off ? 'on' : 'off' }, x.off ? 'להחזיר את הנקודה למפה' : x.wait ? 'דחייה' : 'להסיר את הנקודה מהמפה', '', x.off ? 'הוחזרה.' : 'הוסרה מהמפה.')); c.append(b); return c;
   }
+  let RS = null; const rsReady = fetch('rescues.json').then(r => r.json()).then(j => { RS = j; }).catch(() => { /* the list did not come: the rest of the page works */ });
   async function load(done) {
+    await rsReady;
     const d = await call(), v = $('#v'), P = d.pts || [], wait = P.filter(x => !x.off && x.wait || x.med.some(m => m.st === 'new')), pend = P.filter(x => x.wait && !x.off).length, files = wait.reduce((a, x) => a + x.med.filter(m => m.st === 'new').length, 0); v.textContent = '';
     say((done ? done + ' ' : '') + (d.new.length ? (d.new.length === 1 ? 'הצעה אחת מחכה' : d.new.length + ' הצעות מחכות') + ' לאישור.' : 'אין הצעות שמחכות.') + (files ? ' ' + (files === 1 ? 'תמונה או סרטון אחד מחכה.' : files + ' תמונות וסרטונים מחכים.') : '') + (pend ? ' ' + (pend === 1 ? 'נקודה אחת מחכה.' : pend + ' נקודות מחכות.') : ''));
     const goes = (d.go || []).filter(x => x.board !== 'no').sort((a, b) => (a.board === 'new' ? 0 : 1) - (b.board === 'new' ? 0 : 1)); if (goes.length) v.append(el('h2', 'טיולים ללוח "טיולים קרובים"'));
@@ -56,6 +59,8 @@
     v.append(el('h2', 'קריאות מלירי')); if (!(d.calls || []).length) v.append(el('p', 'אין עכשיו קריאות.', 's'));
     (d.calls || []).forEach(x => { const c = el('div', null, 'c'), p = el('p'), q = el('button', 'להוריד מהאפליקציה', ''), b = el('div', null, 'b'); p.append(el('b', x.n + ' · ' + x.area), ' ', el('small', ({ open: 'פתוחה', taken: 'מתנדב בדרך', done: 'נסגרה' })[x.st] || '')); q.type = 'button'; q.onclick = async () => { q.disabled = true; try { await call({ call: x.n }); await load('הקריאה ירדה.'); } catch (e) { q.disabled = false; fail(e); } }; b.append(q); c.append(p, b); v.append(c); });
     { const q = el('button', 'להעתיק את המפתח ללירי', ''), b = el('div', null, 'b'); q.type = 'button'; q.onclick = async () => { q.disabled = true; try { const k = (await call({ callkey: 1 })).key; try { await navigator.clipboard.writeText(k); say('המפתח הועתק. שולחים אותו רק לדן מורדוב, בהודעה פרטית.'); } catch (e) { say('ההעתקה נחסמה בדפדפן. פותחים את הדף בכרום ומנסים שוב.'); } } catch (e) { fail(e); } q.disabled = false; }; b.append(q); v.append(b); }
+    if (RS) { const H = d.hid || [], box = el('details'); box.append(el('summary', 'להסתיר או להחזיר שם')); v.append(el('h2', 'המחלצים באפליקציה'), box);
+      Object.keys(RS.w).map(k => [k, RS.w[k].n + (RS.w[k].a ? ', ' + RS.w[k].a : '')]).concat(RS.team.map(t => [t[0], t[0] + ' (צוות)'])).forEach(([k, n]) => { const o = H.includes(k), c = el('div', null, 'c'), b = el('div', null, 'b'), q = el('button', o ? 'להחזיר' : 'להסתיר', ''); q.type = 'button'; q.onclick = async () => { q.disabled = true; try { await call({ hid: k, do: o ? 'on' : 'off' }); await load(o ? 'חזר לאפליקציה.' : 'הוסתר, עם הסיפורים שלו.'); } catch (e) { q.disabled = false; fail(e); } }; b.append(q); c.append(el('p', n + (o ? ' · מוסתר' : '')), b); box.append(c); }); }
     if (d.ok.length) { v.append(el('h2', 'אושרו')); d.ok.forEach(x => v.append(card(x, 'ok'))); } if (d.no.length) { v.append(el('h2', 'נדחו')); d.no.forEach(x => v.append(card(x, 'no'))); }
   }
   if (!key) say('הדף הזה נפתח רק מהקישור האישי שנשלח למייל של העמותה.'); else load().catch(fail);
