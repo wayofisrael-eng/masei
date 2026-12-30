@@ -37,7 +37,7 @@ class CarHome extends Screen implements CarDrive.Told {
         CarContext c = getCarContext(); CarMap m = drive.map;
         if (!Page.works()) return message("ידיעת דרך", "כשהרכב עומד, מעדכנים בטלפון, בחנות, את Android System WebView.", false);
         if (!Gps.allowed(c)) return message("ידיעת דרך", "כדי להנחות אתכם, מסעי צריכה את המיקום. עוצרים במקום בטוח ומאשרים בטלפון.", false, new Action.Builder().setTitle("לאשר בטלפון").setOnClickListener(ParkedOnlyOnClickListener.create(() -> c.requestPermissions(Arrays.asList(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), (yes, no) -> { m.permission(!yes.isEmpty()); invalidate(); }))).build());
-        if (!m.ready) return late ? message("ידיעת דרך", "המפה עוד לא נפתחה. בפעם הראשונה צריך קליטה.", false, new Action.Builder().setTitle("מנסים שוב").setOnClickListener(() -> { late = false; m.stop(); m.start(); invalidate(); }).build()) : list(null, true);
+        if (!m.ready) return late ? message("ידיעת דרך", "המפה עוד לא נפתחה. בפעם הראשונה צריך קליטה.", false, new Action.Builder().setTitle("מנסים שוב").setOnClickListener(() -> { late = false; m.again(); invalidate(); }).build()) : list(null, true);
         if (!m.terms) return message("לפני שמתחילים", "כשהרכב עומד, פותחים את \"ידיעת דרך\" בטלפון ומאשרים את התנאים. פעם אחת.", false, new Action.Builder().setTitle("אישרתי").setOnClickListener(() -> m.ask("c", "hello")).build());
         if (m.restTitle != null) return message(m.restTitle, m.restText + " בסכנת חיים מחייגים 101 או 100.", false, new Action.Builder().setTitle("חירום").setOnClickListener(() -> getScreenManager().push(new CarHelp(c))).build());
         return list(m.list, m.list == null);

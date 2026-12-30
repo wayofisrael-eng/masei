@@ -759,7 +759,8 @@
     const nb = Array.from(new TextEncoder().encode(String(r.name || '').slice(0, 60))).slice(0, 240); put(nb.length); for (const b of nb) out.push(b);
     return btoa(String.fromCharCode(...out)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  const masaUrl = (r, live) => MASA_URL + '#r=' + masaPack(r) + (live ? '&v=' + live + '&b=1' : '');
+  const masaRoom = r => { const o = LS.obj('masei.room'); if (o.rid === r.id && /^[0-9a-f]{12}$/.test(o.id) && Date.now() - (+o.t || 0) < 12 * 36e5) return o.id; const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => x.toString(16).padStart(2, '0')).join(''); LS.set('masei.room', { rid: r.id, id, t: Date.now() }); return id; };      // one random mark for the car and the home of this drive: hearts pass between them
+  const masaUrl = (r, live) => MASA_URL + '#r=' + masaPack(r) + '&h=' + masaRoom(r) + (live ? '&v=' + live + '&b=1' : '');
   const liveOn = () => { const l = LS.get('masei.live', null); return l && typeof l === 'object' && /^[0-9a-f]{12}$/.test(l.id) && Date.now() - (+l.t || 0) < 6 * 3600e3 ? l : null; };
   function whoHTML(r) {
     if (FRAMED || r.cat === 'trail') return '';
@@ -4944,7 +4945,7 @@
     if (k === carK) return; carK = k; carPost(m);
   }
   function carEnd(done) { carK = ''; if (carSim) { clearInterval(carSim); carSim = null; } carPost({ t: 'end', done }); }
-  function carHello() { const r = REST.on; carPost({ t: 'ready', v: APP_V, terms: LS.get('masei.terms', 0) === TERMS_V, rest: r ? { title: $('#restT').textContent, text: $('#restP').textContent } : null, map: !!state.manifest, voice: voiceOn(), driving: !!state.nav }); }
+  function carHello() { const r = REST.on; carPost({ t: 'ready', v: APP_V, terms: LS.get('masei.terms', 0) === TERMS_V, rest: r ? { title: $('#restT').textContent, text: $('#restP').textContent } : null, map: !!state.manifest, voice: voiceOn(), driving: !!state.nav, w: innerWidth, h: innerHeight }); }
   const carRow = r => { const me = state.pos && freshPos(600000) ? state.pos : null, d = me ? Math.min(hav(me, r.flat[0]), project(r, me, null).d) / 1000 : null; return { id: r.id, name: carWord(r.name), km: +r.km.toFixed(1), min: r.eta ? Math.round(r.eta / 60) : r.movH ? Math.round(r.movH * 60) : null, away: d == null ? null : +d.toFixed(1), mine: !!r.mine, mil: r.zones && r.zones.mil >= 0.3 ? +r.zones.mil.toFixed(1) : 0, p: [r.flat[0][0], r.flat[0][1]] }; };
   function carList() {
     const out = [], last = LS.obj('masei.last'), ok = r => r && r.cat !== 'trail' && !r.temp && !r.bike && r.flat.length > 1, all = state.routes.filter(ok).map(carRow).sort((a, b) => (a.away == null ? 1e9 : a.away) - (b.away == null ? 1e9 : b.away)), d = navLeft();
@@ -4963,7 +4964,7 @@
     if (state.nav) stopNav(false); carPost({ t: 'busy', on: true }); let r = null, L = null;
     try {
       if (REST.on) return carHello();
-      if (m.sim && m.id) { r = carRoute(m.id); if (!r) return carPost({ t: 'fail', text: 'המסלול לא נמצא.' }); return carDrive(r, r.gapSeg[0] ? r.cum[1] : 0); }
+      if (m.sim && m.id) { r = carRoute(m.id); if (!r) return carPost({ t: 'fail', text: 'המסלול לא נמצא.' }); let i = 0; while (i < r.flat.length - 2 && r.gapSeg.slice(i, i + 6).some(Boolean)) i++; return carDrive(r, r.cum[i]); }
       if (!await carHere() || !inMap(state.pos)) return carPost({ t: 'fail', text: state.pos && !inMap(state.pos) ? 'המיקום הוא מחוץ למפה של מסעי, שמכסה את ישראל.' : 'עוד אין קליטת GPS. מנסים שוב תחת שמיים פתוחים.' });
       if (m.id === 'draft') return navResume();
       let to = m.p ? { name: m.name || 'היעד', p: m.p, q: '' } : m.id === 'last' ? LS.obj('masei.last').to : /^f\d+$/.test(m.id || '') && carSeen[+m.id.slice(1)] ? { name: carSeen[+m.id.slice(1)].name, p: carSeen[+m.id.slice(1)].p, q: '' } : null;
@@ -4994,10 +4995,11 @@
       case 'stop': return stopNav(false);
       case 'mute': state.opts.voice = !m.on; LS.set('masei.opts', state.opts); return carHello();
       case 'dark': return setTheme(m.on ? 'night' : 'day');
-      case 'box': carBox = [m.l, m.t, m.r, m.b].map(x => Math.max(0, Math.round(+x || 0))); if (state.nav) navFix(); return;
+      case 'box': carBox = [m.l * innerWidth, m.t * innerHeight, m.r * innerWidth, m.b * innerHeight].map(x => Math.max(0, Math.round(+x || 0)));      // shares of the screen: a car and a page do not count pixels alike
+        if (state.nav) navFix(); return;
       case 'zoom': map.zoomTo(map.getZoom() + (m.by > 0 ? 1 : -1), { duration: 0 }); if (state.nav) { state.nav.z = map.getZoom(); state.nav.zu = true; } return;
       case 'scale': map.jumpTo({ zoom: map.getZoom() + Math.log2(Math.max(0.2, Math.min(5, m.by || 1))) }); if (state.nav) state.nav.free = true; return;
-      case 'pan': map.panBy([m.x || 0, m.y || 0], { duration: 0 }); if (state.nav) state.nav.free = true; return;
+      case 'pan': map.panBy([(m.x || 0) * innerWidth, (m.y || 0) * innerHeight], { duration: 0 }); if (state.nav) state.nav.free = true; return;
       case 'center': if (state.nav) { state.nav.free = false; state.nav.zu = false; state.nav.z = 15.5; navFix(); } else if (inMap(state.pos)) map.jumpTo({ center: state.pos, zoom: Math.max(12, map.getZoom()), padding: carPad() }); return;
     }
   }

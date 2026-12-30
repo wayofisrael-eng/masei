@@ -27,7 +27,7 @@ final class CarDrive extends Session implements DefaultLifecycleObserver {
             @Override public void onStopNavigation() { halt(); }                                                        // another navigation app took over: no words, no turns, no voice
             @Override public void onAutoDriveEnabled() { auto = true; if (last != null) go(last, true); else if (map.list != null && !map.list.isEmpty()) go(map.list.get(0), true); else want = true; }
         });
-        map.start(); CarHome home = new CarHome(getCarContext(), this); Screen first = asked(intent); if (first == null) return home;
+        CarHome home = new CarHome(getCarContext(), this); Screen first = asked(intent); if (first == null) return home;
         getCarContext().getCarService(ScreenManager.class).push(home); return first;
     }
     @Override public void onNewIntent(@NonNull Intent intent) { Screen s = asked(intent); if (s != null) { ScreenManager m = getCarContext().getCarService(ScreenManager.class); m.popToRoot(); m.push(s); } }
