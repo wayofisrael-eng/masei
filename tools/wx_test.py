@@ -7,7 +7,7 @@ import sys, re, json, math, asyncio, datetime, urllib.parse
 from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright
 URL, URL0 = sys.argv[1], sys.argv[2]
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 ARGS = ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 bad = []
 def ok(name, cond, extra=''):

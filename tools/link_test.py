@@ -6,7 +6,7 @@ import sys, re, json, asyncio, random
 import math, base64, os
 from playwright.async_api import async_playwright
 URL, GPX = sys.argv[1], sys.argv[2]
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');window.__shared = []; try { Object.defineProperty(navigator, 'share', { value: d => { window.__shared.push(d); return Promise.resolve(); }, configurable: true }); } catch (e) {}"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});window.__shared = []; try { Object.defineProperty(navigator, 'share', { value: d => { window.__shared.push(d); return Promise.resolve(); }, configurable: true }); } catch (e) {}"
 bad = []
 def ok(name, cond, extra=''):
     if not cond: bad.append(name)

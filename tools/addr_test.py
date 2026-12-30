@@ -6,7 +6,7 @@ usage: python3 -I tools/addr_test.py URL web/app/streets.json web/app/houses.jso
 import sys, re, json, asyncio, random, math, urllib.parse
 from playwright.async_api import async_playwright
 URL, F_STREETS, F_HOUSES = sys.argv[1:4]
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 bad = []
 def ok(name, cond, extra=''):
     if not cond: bad.append(name)

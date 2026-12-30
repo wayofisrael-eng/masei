@@ -19,7 +19,7 @@ async def wait_js(pg, expr, timeout=30000):
         if (time.time() - t0) * 1000 > timeout: raise TimeoutError('waited for: ' + str(expr)[:120])
         await pg.wait_for_timeout(150)
 URL = sys.argv[1]; IL = ZoneInfo('Asia/Jerusalem'); UTC = dt.timezone.utc
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 REF = [[35.57, 33.28], [35.69, 32.99], [34.99, 32.79], [35.22, 31.78], [34.78, 32.08], [34.79, 31.25], [35.39, 31.46], [34.80, 30.61], [35.16, 30.17], [34.95, 29.56]]
 bad = []
 def ok(name, cond, extra=''):

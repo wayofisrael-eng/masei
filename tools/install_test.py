@@ -7,7 +7,7 @@ def ok(n, c, x=''):
     if not c: bad.append(n)
     print(('PASS ' if c else 'FAIL ') + n + (f' | {str(x)[:500]}' if not c else ''), flush=True)
 IOSUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1'; AND = 'Mozilla/5.0 (Linux; Android 16; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36'
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1'); navigator.geolocation.watchPosition = (a, e) => { setTimeout(() => e({ code: 1 }), 50); return 1; }; navigator.geolocation.getCurrentPosition = (a, e) => setTimeout(() => e({ code: 1 }), 50);"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true}); navigator.geolocation.watchPosition = (a, e) => { setTimeout(() => e({ code: 1 }), 50); return 1; }; navigator.geolocation.getCurrentPosition = (a, e) => setTimeout(() => e({ code: 1 }), 50);"
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])

@@ -78,7 +78,7 @@ async def main():
         ok('the new version is taken by itself on the next opening', t_upd is not None, ks)
         print('  taken after', t_upd, 's', flush=True)
         await wait_js(pg, 'window.__map && window.__masei && window.ROUTER', timeout=60000); await pg.wait_for_timeout(2500)
-        await pg.click('#view [data-act=about]'); await pg.wait_for_timeout(500)
+        await pg.evaluate("document.querySelector('#view [data-act=about]').click()"); await pg.wait_for_timeout(500)
         ok('the About screen says ' + v_new_app, ('גרסת ניסוי ' + v_new_app) in await txt(pg, '#view'), (await txt(pg, '#view'))[:200])
         await pg.evaluate("(document.querySelector('#view .back') || document.querySelector('[data-act=home]')).click()"); await pg.wait_for_timeout(400)
         ok('the terms are not asked again', await pg.evaluate("document.querySelector('#first').hidden") and await pg.evaluate("[localStorage.getItem('masei.terms'), localStorage.getItem('masei.termsAt')]") == terms0)

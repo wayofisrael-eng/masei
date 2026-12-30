@@ -18,7 +18,7 @@ async def wait_js(pg, expr, timeout=30000):
         await pg.wait_for_timeout(150)
 URL = sys.argv[1]; H = {p['id']: p for p in json.load(open(sys.argv[2]))['places']}
 R = json.load(open(sys.argv[3])); ROUTES = R['routes'] if isinstance(R, dict) else R
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 SHARE = "window.__shared = []; navigator.share = d => { window.__shared.push({ title: d.title, text: d.text, files: (d.files || []).map(f => [f.name, f.type, f.size]) }); window.__file = (d.files || [])[0]; return Promise.resolve(); }; navigator.canShare = () => true;"
 VOICE = """
   window.__said = []; window.__played = [];

@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.28';
+  const APP_V = '0.29';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -253,12 +253,12 @@
   function saveMine() {
     const mine = state.routes.filter(r => r.mine && !r.temp).map(r => ({ id: r.id, name: r.name, dst: r.dest || undefined, eta: r.eta || undefined, sp: r.split || undefined, rec: !!r.rec, plan: r.mineKind === 'plan' ? (r.planKind || 1) : 0, skm: r.straightKm || undefined, wp: r.wp || undefined, lg: r.wp ? r.lg || '' : undefined, lk: r.linked ? 1 : undefined, fm: r.fromMap ? 1 : undefined, sm: r.simp || undefined, tn: r.turned ? 1 : undefined, pts: thin(r.src, 4000).map(q => [+q[0].toFixed(5), +q[1].toFixed(5), q[2] == null ? null : Math.round(q[2])]) }));
     const all = mine.concat(held.filter(h => !h.id || !mine.some(m => m.id === h.id)));
-    LS.set('masei.mine', all);
+    LS.set('masei.mine', all); if (booted) keepSoon();
     return LS.arr('masei.mine').length === all.length;      // false when the device refused to keep it
   }
   let booted = false;                                // set once the map and the data are up: only then can a new route be studied on the spot
   function addMine(r, pts, rec) { r.mine = true; r.rec = !!rec; r.imported = !rec; r.src = pts; state.routes.unshift(r); if (booted) { study(r); refreshData(); if (!IDX) ensureIdx().then(() => { enrichMine(r); if (!state.nav && !state.rec && cur !== home && /openRoute/.test(String(cur))) cur(); }); } return saveMine(); }
-  for (const m of LS.arr('masei.mine').slice().reverse()) {
+  function loadMine(m) {
     const n0 = state.routes.length;
     try { if (Array.isArray(m.pts) && m.pts.length > 1 && m.pts.every(okP)) { const r = makeRoute(String(m.id || 'm' + Math.random().toString(36).slice(2, 9)), String(m.name == null ? 'מסלול שלי' : m.name), m.pts); r.mine = true; r.rec = !!m.rec; r.imported = !m.rec; r.src = m.pts; if (m.plan) { r.mineKind = 'plan'; r.planKind = m.plan === 2 || m.plan === 3 ? m.plan : 1; r.straightKm = +m.skm || 0; r.planned = true; }
         if (Array.isArray(m.wp) && m.wp.length > 1 && m.wp.length <= 400 && m.wp.every(okP)) { r.wp = m.wp.map(q => [+q[0], +q[1]]); r.lg = String(m.lg == null ? '' : m.lg).replace(/[^01]/g, '').slice(0, 400); }      // the taps, for a link to the route
@@ -266,8 +266,9 @@
         if (m.dst && typeof m.dst.name === 'string' && okP(m.dst.p)) { r.dest = { name: m.dst.name.slice(0, 80), p: [+m.dst.p[0], +m.dst.p[1]], q: typeof m.dst.q === 'string' ? m.dst.q.slice(0, 120) : '' };
           const s = m.sp; if (s && [s.dirt, s.road].every(v => Number.isFinite(v) && v >= 0 && v < 2e6)) r.split = { dirt: s.dirt, road: s.road, exitAt: Number.isFinite(s.exitAt) ? s.exitAt : null, entryAt: Number.isFinite(s.entryAt) ? s.entryAt : null }; }
         state.routes.unshift(r); } } catch (e) { /* a saved route that no longer reads is not shown */ }
-    if (state.routes.length === n0) held.push(m);
+    if (state.routes.length === n0) { held.push(m); return null; } return state.routes[0];
   }
+  LS.arr('masei.mine').slice().reverse().forEach(loadMine);
   { const d = LS.get('masei.recdraft', null);          // a recording that was cut off (the browser was closed): keep what there is
     if (d && typeof d === 'object' && Array.isArray(d.pts) && d.pts.length > 1 && d.pts.every(okP)) { try { const r = makeRoute('rec' + (d.t0 || Date.now()), 'הקלטה ' + new Date(d.t0 || Date.now()).toLocaleDateString('he-IL') + ' (שוחזרה)', d.pts); addMine(r, d.pts, true); } catch (e) { /* nothing to keep */ } }
     LS.set('masei.recdraft', null); }
@@ -649,46 +650,72 @@
   }
   const firstRoute = () => state.routes.find(r => !r.mine && !r.cat && /אשתאול/.test(r.name)) || state.routes.find(r => !r.mine && !r.cat) || null;   // the route a first visit is shown: one of the nonprofit's own
   let homeStay = false;                              // the menu is drawn again in place (a colour was chosen), and not closed
+  // The menu in four short lists and not one long one (0.29): each thing has one place. The last list that was open stays open.
+  const MT = [['go', 'לנסוע', 'line'], ['see', 'לגלות', 'book'], ['us', 'ביחד', 'wheel'], ['mine', 'שלי', 'point']]; let mtab = LS.get('masei.mtab', 'go'); if (!MT.some(t => t[0] === mtab)) mtab = 'go';
+  const mpane = k => `<section class="mpane" id="mp-${k}" role="tabpanel" aria-labelledby="mt-${k}"${mtab === k ? '' : ' hidden'}>`;
+  function mtabSet(k) { if (!MT.some(t => t[0] === k)) return; mtab = k; LS.set('masei.mtab', k); for (const [q] of MT) { const b = $('#mt-' + q), e = $('#mp-' + q); if (b) { b.classList.toggle('on', q === k); b.setAttribute('aria-selected', String(q === k)); } if (e) e.hidden = q !== k; } const m = $('#homeMore'); if (m && sheet.classList.contains('full')) view.scrollTop = Math.max(0, m.offsetTop - view.offsetTop - 4); }
+  // ---------- where I was (0.29): what was opened, heard and looked for stays, and the next opening goes on from there. On the phone; of a registered user, in his private copy too.
+  const histKey = x => x.k + ':' + (x.i || x.u || x.n + x.p), hist = () => LS.arr('masei.hist').filter(x => typeof x.n === 'string' && x.t > 0 && /^[rlph]$/.test(x.k) && (!x.p || okP(x.p)));
+  function histAdd(x) { if (CAR || FRAMED || !booted) return; try { if (LS.arr('masei.hist').length === 0 && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* the browser decides */ }
+    x.t = Date.now(); x.n = String(x.n).slice(0, 80); if (x.p) x.p = [+(+x.p[0]).toFixed(5), +(+x.p[1]).toFixed(5)]; const L = hist(), k = histKey(x), was = L.find(q => histKey(q) === k); if (was && was.s) x.s = 1; LS.set('masei.hist', [x].concat(L.filter(q => q !== was)).slice(0, 30)); keepSoon(60000); }
+  function histRoute(r) {
+    if (r.dest) return histAdd({ k: 'p', n: r.dest.name, p: r.dest.p, d: 'point' }); if (r.temp) return; const n = r.name.split(':')[0], w = fmtKm(r.km) + ' ק"מ';
+    if (!r.cat) return histAdd({ k: 'r', i: r.id, n, w }); let u = ''; try { u = ((routeLinkText(r) || '').match(/#(?:ln|r)=\S+/) || [''])[0]; } catch (e) { /* kept as a place */ }
+    histAdd(u && u.length < 1500 ? { k: 'l', u, n, w } : { k: 'p', n, p: r.flat[0], d: 'track' });
+  }
+  function histGo(i) {
+    const x = hist().find(q => String(q.t) === i); if (!x) return home(); if (x.k === 'r') { if (state.routes.some(r => r.id === x.i)) return openRoute(x.i); LS.set('masei.hist', hist().filter(q => q !== x && histKey(q) !== histKey(x))); toast('המסלול הזה כבר לא בטלפון.'); return home(); }
+    if (x.k === 'l') return void openLink(x.u); if (x.k === 'h') return void ensureHer().then(() => openHer(x.i, false, 'home')); openPlace({ name: x.d === 'grid' ? '' : x.n, kind: x.d || 'point', p: x.p, addr: x.a && okAddr(x.a) || undefined, from: 'home' });
+  }
+  const histIcon = x => `<i class="ki"><svg viewBox="0 0 24 24">${G[x.k === 'h' ? 'book' : x.k === 'p' ? 'point' : 'line']}</svg></i>`, histWhen = t => { const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'היום' : d === 1 ? 'אתמול' : d < 7 ? 'לפני ' + d + ' ימים' : new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }); };
+  const histWhat = x => (x.k === 'h' ? (x.s ? 'שמעתם' : 'מקום מהמקרא') : x.k === 'p' ? 'מקום' : 'מסלול' + (x.w ? ', ' + x.w : '')) + ' · ' + histWhen(x.t);
+  const histHome = () => { const L = hist().slice(0, 8); return L.length ? `<h3 class="hh">ממשיכים מאיפה שעצרתם</h3><div class="hrow" tabindex="0" role="group" aria-label="מה שפתחתם לאחרונה">${L.map(x => `<button data-act="hist" data-v="${x.t}">${histIcon(x)}<span><b>${esc(x.n)}</b><small>${esc(histWhat(x))}</small></span></button>`).join('')}</div>` : ''; };
+  const histMine = () => { const L = hist(), q = LS.arr('masei.recent').filter(x => typeof x.name === 'string' && okP(x.p)); return (L.length ? `<h3>פתחתי לאחרונה</h3><ul class="list">${L.slice(0, 10).map(x => `<li><button class="row" data-act="hist" data-v="${x.t}">${histIcon(x)}<span><b>${esc(x.n)}</b><small>${esc(histWhat(x))}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>` : '') + (q.length ? `<h3>חיפושים אחרונים</h3><ul class="list">${q.slice(0, 8).map((x, i) => `<li><button class="row" data-act="histq" data-v="${i}">${kindIcon(x.kind)}<span><b>${esc(dn(x.name, x.kind))}</b><small>${esc(KHE[x.kind] || x.sub || '')}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>` : '') + (L.length || q.length ? '<button class="btn2 quiet" data-act="histdel">ניקוי ההיסטוריה</button>' : ''); };
+
   function home() {
     if (REST.on && REST.emg) return restView();          // on Shabbat the emergency board stands in for the home screen
     if (stMk.length) stPins(null); if (rsMk.length) rsPins(null);
     const stay = cur === home && document.body.classList.contains('menu') && homeStay, y0 = view.scrollTop; homeStay = false;
     cur = home; state.pick = null;
-    const s = sky(), total = state.routes.reduce((a, r) => a + r.km, 0), rn = restNext(s.now);
+    const s = sky(), rn = restNext(s.now);
     const know = (act, icon, t, sub, href) => `<li><${href ? `a href="${href}" target="_blank" rel="noopener"` : `button data-act="${act}"`} class="row"><i class="ki"><svg viewBox="0 0 24 24">${G[icon]}</svg></i><span><b>${t}</b><small>${sub}</small></span><span class="chev">‹</span></${href ? 'a' : 'button'}></li>`;
     const st = startSteps(), stDone = st.filter(x => x.done).length;
     const tour = LS.get('masei.how', 0) || stDone === st.length ? '' : `<div class="how"><b>${stDone ? 'ממשיכים מאיפה שעצרתם' : 'פעם ראשונה כאן?'}</b><p>${stDone ? `עשיתם ${stDone} מתוך ${st.length} צעדים. הבא: ${st.find(x => !x.done).t}.` : firstRoute() ? 'דקה אחת על מסלול שנסענו בו: הצילומים, הסיפורים והקטע הקשה.' : 'שבעה צעדים קצרים, מהיכרות עם המפה ועד היציאה לשטח.'}</p>
       ${!stDone && firstRoute() ? '<button class="cta" data-act="firstdrive">לראות מסלול שלנו בדקה</button>' : ''}
       <div class="two"${!stDone && firstRoute() ? ' style="margin-top:8px"' : ''}><button class="${!stDone && firstRoute() ? 'btn2' : 'cta'}" data-act="start">מתחילים כאן</button><button class="btn2" data-act="howok">לא עכשיו</button></div></div>`;
     const me = state.me, order = state.routes.map(r => ({ r, f: fit(entryOf(r), me) })).sort((p, q) => !me ? 0 : (q.f.ok - p.f.ok) || (q.f.hits - p.f.hits)), fv = favs(); if (fv.length) order.sort((p, q) => fv.includes(q.r.id) - fv.includes(p.r.id));
+    const myR = order.filter(x => x.r.mine), ourR = order.filter(x => !x.r.mine && (!x.r.cat || x.r.id === state.sel));
     const act = (a, icon, t, cls) => `<button class="act${cls || ''}" data-act="${a}">${icon}<span>${t}</span></button>`, line = p => `<svg viewBox="0 0 24 24">${p}</svg>`;
     view.innerHTML = `<div id="homeTop"><div class="hello"><h2>${s.greet}</h2><p class="sub">${s.heb} · ${s.now.toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}${s.par ? ' · פרשת ' + s.par : ''}</p></div>
       ${s.shab ? `<p class="skyline shab">${s.shab.to ? `<b>ערב שבת.</b> הדלקת נרות בין ${s.shab.from} ל-${s.shab.to}, לפי מנהג המקום. ` : ''}צאת השבת ${s.shab.when} ב-${s.shab.out}.</p>` : ''}
       ${rn ? `<p class="skyline shab restnote"><b>מסעי נחה ${restOf(rn)}:</b> מ${dayWord(rn.start)} ב-${HM(rn.start)} עד ${dayWord(rn.end)} ב-${HM(new Date(+rn.end + 59999))}. נסיעה שכבר התחילה לא נקטעת.</p>` : ''}
       ${INAPP ? '<p class="note"><b>מסעי נפתחה בתוך אפליקציה אחרת.</b> כדי לשמור מפות לנסיעה בלי קליטה ולהוסיף את מסעי למסך הבית, פותחים אותה בכרום או בספארי: שלוש הנקודות למעלה, ואז "פתיחה בדפדפן".</p>' : ''}${crewHome()}
       ${instCard()}
-      ${(d => d ? `<div class="how" style="margin:0 0 10px"><b>הנסיעה נקטעה באמצע</b><p>${esc(d.name)}</p><div class="two"><button class="cta" data-act="navresume">ממשיכים לנסוע</button><button class="btn2" data-act="navdrop">סיימנו</button></div></div>` : '')(FRAMED ? null : navLeft())}<div id="verseCard">${verseCard()}</div>${tour || `<div id="homeCard">${homeCard()}</div>`}
-      <div class="actions four">${act('routes', line(G.line), 'מסלולים')}${act('plan', I.plan, 'תכנון')}${SRV ? act('goboard', line('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.6 3-5.4 6-5.4s5.4 1.8 6 5.4M16 5.2a3.2 3.2 0 0 1 0 5.8M17.6 14c2 .7 3.1 2.4 3.4 5"/>'), 'טיולים') : act('climbs', line(G.hill), 'מעלות')}${act('rescue', I.sos, 'חילוץ', ' sos')}</div></div>
-      <div id="homeMore" tabindex="-1"><div class="brandrow"><img src="${emblem()}" alt=""><div><b>ידיעת דרך</b><p class="orgline">מסעי · ניווט השטח של עמותת ידיעת דרך ישראל</p></div></div>
-      <div class="actions">${act('report', I.rep, 'דיווח מהשטח')}${act('record', I.rec, 'הקלטת מסלול')}${act('newpt', I.pin, 'שמירת נקודה')}</div>${FRAMED ? '' : `<button class="btn2" data-act="here" style="margin:0 0 12px">איפה אני: נ"צ ושליחת המיקום</button>`}
-      <div class="seg" role="radiogroup" aria-label="צבעי המפה">${[['auto', 'לפי השעה'], ['day', 'בהיר'], ['night', 'כהה']].map(t => `<button role="radio" aria-checked="${state.pref === t[0]}" class="${state.pref === t[0] ? 'on' : ''}" data-theme="${t[0]}">${t[1]}</button>`).join('')}</div><h3>תנ"ך ומסורת בדרך</h3><ul class="list">${know('herlist', 'book', 'מקומות מהמקרא', '318 מקומות על המפה, והפסוק של כל אחד').replace('318', HER ? HER.list.filter(herShown).length : 318) + know('stories', 'book', 'סיפורי דרך', 'שמשון, דוד והשפלה, דרך הבשמים, מים במדבר') + know('prayer', 'book', 'תפילת הדרך', 'שלושה נוסחים, גם בלי קליטה') + know('', 'place', 'מטמון הדרך', 'משחק לכל המשפחה: 12 שבטים, 12 אבנים, דרך אחת', 'https://matmon.wayofisrael.co.il/?2027')}</ul>
-      <h3>מחלצים מתנדבים</h3><ul class="list">${know('rescues', 'wheel', 'המחלצים שלנו', (n => n ? `${n === 1 ? 'קריאה אחת פתוחה' : n + ' קריאות פתוחות'} עכשיו` : 'מי יצא, מה קרה שם, ואיך מצטרפים')(callsNow().a.filter(c => c.st !== 'done').length))}</ul>
-      <div id="nearBox">${homeNearHTML()}</div>
+      ${(d => d ? `<div class="how" style="margin:0 0 10px"><b>הנסיעה נקטעה באמצע</b><p>${esc(d.name)}</p><div class="two"><button class="cta" data-act="navresume">ממשיכים לנסוע</button><button class="btn2" data-act="navdrop">סיימנו</button></div></div>` : '')(FRAMED ? null : navLeft())}${tour || `<div id="homeCard">${homeCard()}</div>`}
+      <div class="actions four">${act('routes', line(G.line), 'מסלולים')}${act('plan', I.plan, 'תכנון')}${SRV ? act('goboard', line('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.6 3-5.4 6-5.4s5.4 1.8 6 5.4M16 5.2a3.2 3.2 0 0 1 0 5.8M17.6 14c2 .7 3.1 2.4 3.4 5"/>'), 'טיולים') : act('climbs', line(G.hill), 'מעלות')}${act('rescue', I.sos, 'חילוץ', ' sos')}</div>${histHome()}<div id="verseCard">${verseCard()}</div></div>
+      <div id="homeMore" tabindex="-1"><div class="mtabs" role="tablist" aria-label="מה יש במסעי">${MT.map(t => `<button role="tab" id="mt-${t[0]}" aria-controls="mp-${t[0]}" aria-selected="${mtab === t[0]}" class="${mtab === t[0] ? 'on' : ''}" data-act="mtab" data-v="${t[0]}"><svg viewBox="0 0 24 24">${G[t[2]]}</svg><span>${t[1]}</span></button>`).join('')}</div>
+      ${mpane('go')}<ul class="list">${know('routes', 'line', 'כל המסלולים', 'שלנו, ומהמפה הפתוחה') + know('climbs', 'hill', 'מעלות וצירים', 'מי עבר, ובאיזה רכב') + know('me', 'point', 'מה מתאים לי', me ? meText(me) : 'לפי הרכב, הניסיון והזמן') + know('guide', 'check', 'לפני שיוצאים', 'רשימה קצרה: מסמנים ויוצאים') + (FRAMED ? '' : know('offline', 'down', 'מפות בלי קליטה', 'מורידים בבית, ונוסעים בלי רשת'))}</ul>
       ${(h => h && !FRAMED ? `<ul class="list"><li><button class="row" data-act="gohome"><i class="ki"><svg viewBox="0 0 24 24">${G.place}</svg></i><span><b>הביתה</b><small>${esc(h.name + (h.addr ? ', ' + h.addr.town : ''))}</small></span><span class="chev">‹</span></button></li></ul>` : '')(getHome())}
-      <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
-      <p class="skyline">${s.moon}. השעות לפי האזור שבמרכז המפה.</p>
-      <h3>המסלולים${state.routes.length ? ` <small>${plural(state.routes.length, 'מסלול אחד', 'מסלולים')} · ${Math.round(total)} ק"מ</small>` : ''}</h3>
-      ${state.routes.length ? '' : '<p class="note"><b>עוד אין כאן מסלולים משלכם.</b> "הקלטת מסלול" שומרת את הדרך שאתם נוסעים בה. "מסלול מקובץ" מוסיף מסלול מקובץ GPX שקיבלתם. שניהם נשמרים במכשיר, עם בדיקה של שטחי אש, שמורות ודירוג הדרכים.</p>'}
-      <ul class="list">${know('climbs', 'hill', 'מעלות וצירים', 'כל אחת נפתחת כמסלול, עם כניסה ויציאה')}${know('spots', 'point', 'מקומות שצילמנו', 'תמונות וסרטונים שלנו, כל אחד במקומו')}${know('read', 'list', 'לקרוא לפני שיוצאים', 'לחץ אוויר, חניוני לילה, ירח מלא וברכות')}${SRV ? know('crewnew', 'check', 'טיול עם חברים', 'קישור אחד לכולם: תוכנית, ציוד, מפה, ומי מוכן') + know('near', 'wheel', 'מי נוסע לידכם', nearOn() ? 'דלוק עכשיו' : 'שלום, קפה, או להמשיך יחד. רק מי שהדליק') + know('goboard', 'line', 'טיולים קרובים', goList().length + trList().length ? plural(goList().length + trList().length, 'טיול אחד בלוח', 'טיולים בלוח') + ', של העמותה ושל משתמשים' : 'של העמותה ושל משתמשים') : ''}</ul>
+      ${ourR.length ? `<details class="mmore" id="ourR"><summary>המסלולים של העמותה (${ourR.length})</summary><ul class="list">${ourR.map(x => rowHTML(entryOf(x.r), x.f)).join('')}</ul></details>` : ''}
+      <details class="mmore"><summary>עוד: אזהרות, תיאום ומסלול מקובץ</summary><ul class="list">${know('alerts', 'wadi', 'אזהרות ועדכונים', 'שיטפונות, שטחי אש וכביש 10: מי הודיע ומתי') + know('coord', 'check', 'עם מי מתאמים', 'שטחי אש, שמורות ויערות: הטלפונים') + know('import', 'down', 'מסלול מקובץ', 'GPX, KML או KMZ שקיבלתם או הורדתם')}</ul></details></section>
+      ${mpane('see')}<ul class="list">${know('spots', 'point', 'מקומות שצילמנו', 'תמונות וסרטונים שלנו, כל אחד במקומו') + know('stories', 'book', 'סיפורי דרך', 'שמשון, דוד והשפלה, דרך הבשמים, מים במדבר') + know('herlist', 'book', 'מקומות מהמקרא', '318 מקומות על המפה, והפסוק של כל אחד').replace('318', HER ? HER.list.filter(herShown).length : 318) + know('prayer', 'book', 'תפילת הדרך', 'שלושה נוסחים, גם בלי קליטה') + know('read', 'book', 'לקרוא לפני שיוצאים', 'לחץ אוויר, חניוני לילה, ירח מלא וברכות')}</ul>
+      <div id="nearBox">${homeNearHTML()}</div>
+      </section>
+      ${mpane('us')}<ul class="list">${SRV ? know('near', 'wheel', 'מי נוסע לידכם', nearOn() ? 'דלוק עכשיו' : 'שלום, קפה, או להמשיך יחד. רק מי שהדליק') + know('duel', 'check', 'משחק בין רכבים', 'מי מדויק יותר, ומי ראה ראשון. בלי למהר') + know('crewnew', 'check', 'טיול עם חברים', 'קישור אחד לכולם: תוכנית, ציוד, מפה, ומי מוכן') + know('goboard', 'line', 'טיולים קרובים', goList().length + trList().length ? plural(goList().length + trList().length, 'טיול אחד בלוח', 'טיולים בלוח') + ', של העמותה ושל משתמשים' : 'של העמותה ושל משתמשים') : ''}${know('', 'place', 'מטמון הדרך', 'משחק לכל המשפחה: 12 שבטים, 12 אבנים, דרך אחת', 'https://matmon.wayofisrael.co.il/?2027')}${know('rescues', 'wheel', 'המחלצים שלנו', (n => n ? `${n === 1 ? 'קריאה אחת פתוחה' : n + ' קריאות פתוחות'} עכשיו` : 'מי יצא, מה קרה שם, ואיך מצטרפים')(callsNow().a.filter(c => c.st !== 'done').length))}${know('', 'line', 'האתר של העמותה', 'טיולי שטח ומורשת, עם הצוות שלנו', SITE + '/' + encodeURI('טיולים-קרובים'))}</ul></section>
+      ${mpane('mine')}<div class="actions">${act('report', I.rep, 'דיווח מהשטח')}${act('record', I.rec, 'הקלטת מסלול')}${act('newpt', I.pin, 'שמירת נקודה')}</div>${FRAMED ? '' : `<button class="btn2" data-act="here" style="margin:0 0 12px">איפה אני: נ"צ ושליחת המיקום</button>`}
+      ${SRV ? `<ul class="list">${know('reg', 'point', regOk() ? 'ההרשמה שלי: ' + esc(REG().name) : 'הרשמה למסעי', regOk() ? 'שם, רכב, מעבר לטלפון חדש ומחיקה' : 'חינם. מספיק שם')}</ul>` : ''}
+      <h3>המסלולים שלי</h3>${myR.length ? '' : '<p class="note"><b>עוד אין כאן מסלולים משלכם.</b> "הקלטת מסלול" שומרת את הדרך שאתם נוסעים בה. "מסלול מקובץ", תחת "לנסוע", מוסיף קובץ GPX שקיבלתם.</p>'}
+      ${myR.length ? `<ul class="list">${myR.map(x => rowHTML(entryOf(x.r), x.f)).join('')}</ul>` : ''}
       ${tripList().length ? `<ul class="list"><li><button class="row" data-act="triplog"><i class="ki"><svg viewBox="0 0 24 24">${G.book}</svg></i><span><b>יומן המסע</b><small>${plural(tripList().length, 'נסיעה אחת', 'נסיעות')} עם מסעי, ומה שעברתם לידו</small></span><span class="chev">‹</span></button></li></ul>` : ''}
       ${state.pts.length ? `<h3>הנקודות שלי <small>${plural(state.pts.length, 'נקודה אחת', 'נקודות')}</small></h3><ul class="list">${state.pts.slice(0, 6).map(x => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה שלי')}</b><small>${esc((x.note || '').slice(0, 60)) || new Date(x.t).toLocaleDateString('he-IL')}${x.media && x.media.length ? ' · ' + plural(x.media.length, 'קובץ אחד', 'קבצים') : ''}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>${state.pts.length > 6 ? '<button class="btn2 quiet" data-act="allpts">כל הנקודות שלי</button>' : ''}` : ''}
-      <ul class="list">${order.filter(x => !x.r.cat || x.r.id === state.sel).map(x => rowHTML(entryOf(x.r), x.f)).join('')}</ul>
-      <ul class="list">${know('routes', 'line', 'כל המסלולים', 'גם דרכי עפר, דרכי נוף ושבילים ארוכים מהמפה הפתוחה') + know('me', 'point', 'מה מתאים לי', me ? meText(me) : 'ניסיון, רכב וזמן: מסעי מסננת לפיהם') + know('import', 'down', 'מסלול מקובץ', 'GPX, KML או KMZ שקיבלתם או הורדתם')}</ul>
-      <h3>המפה והשטח</h3><ul class="list">${know('settings', 'layers', 'הגדרות מפה', 'רקע בהיר או כהה, ומה רואים במפה') + (FRAMED ? '' : know('offline', 'down', 'מפות בלי קליטה', 'מורידים לפני שיוצאים, ונוסעים בלי רשת')) +
-        know('settings', 'point', 'נושאים על המפה', 'מעלות, תצפיות, עצים, לינה, אוכל: מה לסמן') + know('legend', 'legend', 'מקרא המפה', 'מה כל קו, צבע וסימן אומרים') + know('sources', 'layers', 'מידע ציבורי', 'מאיפה כל שכבה, מתי עודכנה, ואיפה בודקים') + know('alerts', 'wadi', 'אזהרות ועדכונים', 'שיטפונות, שטחי אש וכביש 10: מי הודיע ומתי') + know('coord', 'check', 'עם מי מתאמים', 'שטחי אש, שמורות ויערות: הטלפונים') + know('guide', 'check', 'לפני שיוצאים', 'רשימה קצרה: מסמנים ויוצאים') +
-        (STANDALONE || FRAMED ? '' : know('install', 'down', 'לשמור כאפליקציה', 'סמל במסך הבית, ומפות בלי קליטה')) + (tour ? '' : know('start', 'check', 'מתחילים כאן', 'סדר הפעולות, מההיכרות עד היציאה')) + know('howto', 'point', 'איך משתמשים במסעי', 'ארבע פעולות, וזה הכול') + (FRAMED ? '' : know('backup', 'down', 'גיבוי לקובץ', 'המסלולים והנקודות שלי, לשמירה או לטלפון חדש')) + know('about', 'info', 'על מסעי', 'מה יש, ומה עוד בדרך')}${SRV ? know('reg', 'point', regOk() ? 'ההרשמה שלי: ' + esc(REG().name) : 'הרשמה למסעי', regOk() ? 'שם, רכב, מעבר לטלפון חדש ומחיקה' : 'חינם, בלי טלפון ובלי מייל') : ''}</ul>
-      <h3>העמותה</h3><ul class="list">${know('', 'line', 'הטיולים הקרובים', 'טיולי שטח ומורשת, עם הצוות של העמותה', SITE + '/' + encodeURI('טיולים-קרובים'))}</ul>
-      <input type="file" id="gpxFile" accept=".gpx,.kml,.kmz,.xml,application/gpx+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,text/xml" hidden></div>`;
+      ${histMine()}
+      ${keepHome()}
+      <h3>הגדרות ועזרה</h3><div class="seg" role="radiogroup" aria-label="צבעי המפה">${[['auto', 'לפי השעה'], ['day', 'בהיר'], ['night', 'כהה']].map(t => `<button role="radio" aria-checked="${state.pref === t[0]}" class="${state.pref === t[0] ? 'on' : ''}" data-theme="${t[0]}">${t[1]}</button>`).join('')}</div><ul class="list">${know('settings', 'layers', 'הגדרות מפה', 'מה רואים במפה, קול ומידע') + know('legend', 'legend', 'מקרא המפה', 'מה כל קו, צבע וסימן אומרים') + know('howto', 'point', 'איך משתמשים במסעי', 'ארבע פעולות, וזה הכול') + (tour ? '' : know('start', 'check', 'מתחילים כאן', 'סדר הפעולות, מההיכרות עד היציאה'))}</ul>
+      <details class="mmore"><summary>עוד: גיבוי, מקורות ועל מסעי</summary><ul class="list">${(FRAMED ? '' : know('backup', 'down', 'גיבוי לקובץ', 'המסלולים והנקודות שלי, לשמירה או לטלפון חדש')) + know('sources', 'layers', 'מידע ציבורי', 'מאיפה כל שכבה, מתי עודכנה, ואיפה בודקים') + (STANDALONE || FRAMED ? '' : know('install', 'down', 'לשמור כאפליקציה', 'סמל במסך הבית, ומפות בלי קליטה')) + know('about', 'info', 'על מסעי', 'מה יש, ומה עוד בדרך')}</ul></details>
+      <div class="stats sky">${s.tiles.map(t => `<div class="stat"><div class="num">${t[0]}</div><span>${t[1]}</span></div>`).join('')}</div>
+      <p class="skyline">${s.moon}. השעות לפי האזור שבמרכז המפה.</p>
+      <input type="file" id="gpxFile" accept=".gpx,.kml,.kmz,.xml,application/gpx+xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,text/xml" hidden></section>
+      ${SRV ? '<button class="btn2 quiet" data-act="tellus">מה כדאי לשפר? לכתוב או להקליט לנו</button>' : ''}</div>`;
     if (!state.nav) snap(stay ? 'full' : 'half'); if (stay) view.scrollTop = y0;
     if (booted) nearAuto();
   }
@@ -715,6 +742,7 @@
     cur = () => openRoute(id, true);
     setSel(id); if (pmark) { pmark.remove(); pmark = null; }
     if (!CAR && !r.cat && r.cat !== 'trail') LS.set('masei.last', r.dest ? { t: Date.now(), to: r.dest } : { t: Date.now(), id: r.id });      // what the car offers first
+    if (!still) histRoute(r);
     if (!still) map.fitBounds(r.bbox, { padding: r.cat && !wide() ? Object.assign(pad(), { left: 92, right: 48, top: 124 }) : pad(), duration: 900, maxZoom: 14 });      // the words at the two ends stay clear of the buttons
     const s = r.flat[0], cut = r.mine ? -1 : r.name.indexOf(': '), nm = cut > 2 ? [r.name.slice(0, cut), r.name.slice(cut + 2)] : [r.name, ''];
     view.innerHTML = `<button class="back" data-act="${r.cat && r.from ? r.from : 'home'}">› ${r.cat && r.from === 'results' ? 'חזרה לתוצאות' : r.cat && /^(climbs|spots)$/.test(r.from) ? 'חזרה לרשימה' : 'כל המסלולים'}</button>${r.cat === 'trail' || FRAMED ? '' : '<button class="gopill" data-act="gonow">יוצאים לדרך</button>'}<h2>${esc(nm[0])}</h2>${nm[1] ? `<p class="sub rsub">${esc(nm[1])}</p>` : ''}
@@ -729,16 +757,16 @@
       <div id="whoBox">${whoHTML(r)}</div>
       <div id="tourBox">${PH && ST && HER ? tourBtn(r) : ''}</div>
       ${FRAMED || r.cat === 'trail' || r.temp ? '' : `<div class="three"><button class="btn2" data-act="readymap">${tri('<path d="M12 4v11M8 11.500l4 4 4-4M5 20h14"/>')}הורדה</button><button class="btn2" data-act="edit">${tri('<path d="M4 20l1-4L16 5l3 3L8 19z"/>')}עריכה</button>${r.cat ? `<button class="btn2" data-act="catkeep">${tri(G.check)}שמירה</button>` : `<button class="btn2" data-act="tostops">${tri(G.point)}עצירות</button>`}</div>`}
-      <div class="two" style="margin-top:8px">${r.dest ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(wazeTo(r.dest.p, r.dest.q))}">ליעד ב-Waze</a>` : `<a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">${r.cat ? 'לכניסה ב-Waze' : 'להתחלה ב-Waze'}</a>`}${FRAMED || r.cat === 'trail' ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
+      ${stopsHTML(r)}<details class="mmore rmore"${LS.get('masei.rmore', 0) ? ' open' : ''}><summary>עוד על המסלול: שיתוף, תחזית, מקומות ומידע</summary><div class="two" style="margin-top:8px">${r.dest ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(wazeTo(r.dest.p, r.dest.q))}">ליעד ב-Waze</a>` : `<a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">${r.cat ? 'לכניסה ב-Waze' : 'להתחלה ב-Waze'}</a>`}${FRAMED || r.cat === 'trail' ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
       ${splitHTML(r)}
       ${(() => { const b = [FRAMED || r.cat === 'trail' ? '' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>', '<button class="btn2" data-act="sipur">סיפור הדרך</button>', FRAMED ? '' : '<button class="btn2" data-act="prayer">תפילת הדרך</button>', r.mine ? '<button class="btn2" data-act="gpx">שיתוף כקובץ GPX</button>' : '', !FRAMED ? '<button class="btn2" data-act="rlink">שליחת קישור למסלול</button>' : '', !r.cat && r.cat !== 'trail' ? '<button class="btn2" data-act="turnround">נסיעה בכיוון ההפוך</button>' : '', !FRAMED && r.cat !== 'trail' ? '<button class="btn2" data-act="tellhome">להודיע בבית מתי חוזרים</button>' : '', r.mine && !r.temp ? '<button class="btn2" data-act="rename">שינוי השם</button>' : '', !FRAMED && r.cat && SNAP_OK ? '<button class="btn2" data-act="toentry">מסלול מכאן לכניסה</button>' : '', FRAMED && r.cat !== 'trail' && !r.temp ? '<button class="btn2" data-act="edit">עריכה וחיבור מסלולים</button>' : ''].filter(Boolean), rows = [];
         for (let i = 0; i < b.length; i += 2) rows.push(b[i + 1] ? `<div class="two" style="margin-top:8px">${b[i]}${b[i + 1]}</div>` : `<div style="margin-top:8px">${b[i]}</div>`); return rows.join(''); })()}
       ${FRAMED ? '' : `<div id="readyBox">${readyHTML(r)}</div>`}
       ${FRAMED ? '' : `<div id="wxBox">${wxHTML(r)}</div>`}
       ${SRV && !r.temp && r.cat !== 'trail' && r.cat !== 'road' && r.cat !== 'scenic' && r.cat !== 'tour' ? '<button class="btn2" data-act="crewwith">טיול עם חברים במסלול הזה</button>' : ''}
-      ${stopsHTML(r)}${repsOnRoute(r)}${rtPtsHTML(r)}${usrOnRoute(r)}
+      ${repsOnRoute(r)}${rtPtsHTML(r)}${usrOnRoute(r)}
       <div id="rStory">${stOnRoute(r)}</div>${notesOfRoute(r)}${routeNotes(r)}
-      <div id="herBox">${herAlongHTML(r)}</div>
+      <div id="herBox">${herAlongHTML(r)}</div></details>
       <p class="note">${FRAMED ? 'ניווט לפי המיקום האמיתי שלכם עובד בכתובת של מסעי עצמה. כאן אפשר לראות איך זה נראה. ' : 'בזמן הניווט המסך נשאר דולק, והחץ מראה את הפנייה הבאה. אם יורדים מהמסלול, מסעי אומרת ומראה לאן לחזור. '}${r.cat ? 'הקו נלקח מהמפה הפתוחה כמו שהוא, וייתכנו בו קטעים חסרים או שגויים. ' + (r.fill ? fmtKm(r.fill / 1000) + ' ק"מ מתוכו הושלמו לפי רשת הדרכים שבמפה. ' : '') : ''}${r.cat === 'trail' ? 'השביל לא נבדק, וההליכה באחריות ההולך.' : 'המסלול לא נבדק, והנסיעה באחריות הנהג.'}</p>
       ${!r.mine && !FRAMED ? '<button class="btn2 quiet" data-act="fixroute" style="margin-top:8px">מצאתם טעות במסלול? הצעת תיקון</button>' : ''}
       ${r.temp ? '<div class="two" style="margin-top:8px"><button class="btn2" data-act="keeproute">שמירה במסלולים שלי</button><button class="btn2 quiet" data-act="closeto">סגירת המסלול</button></div>' : r.mine ? '<button class="btn2 quiet" data-act="del">מחיקת המסלול מהמכשיר</button>' : ''}`;
@@ -775,27 +803,27 @@
     sendText('המסע שלנו', live ? `אנחנו יוצאים לדרך: ${r.name}, ${fmtKm(r.km)} ק"מ.\nכאן רואים את המסלול ובערך איפה אנחנו, וגם משחקים לאורך הדרך:\n${masaUrl(r, live)}\n\nהמיקום מתעדכן כשיש לנו קליטה. אין עדכון? כנראה אין שם קליטה.` : `המסע שלנו: ${r.name}.\nפותחים בטלפון של הנוסעים לפני שיוצאים. המפה נחשפת כשנוסעים, ובכל תחנה מחכה משהו לכולם:\n${masaUrl(r)}\n\nהמסך אצל הנוסעים, לא אצל הנהג. משחק להנאה בלבד.`);
   }
   // ---------- who is near me on the trail (0.28): two drivers who both turned it on, each for his own drive. Ready words only. Before both agreed: about where, and which car. After: the exact place and the name.
-  const HAIL = [['שלום מהרכב שלידכם', 'רק שלום', 'אומר שלום'], ['עוצרים לקפה או תה. באים?', 'קפה או תה יחד', 'מזמין לעצור לקפה או תה'], ['ממשיכים יחד עד סוף המסלול?', 'להמשיך יחד', 'מציע להמשיך יחד'], ['צריכים משהו? אנחנו קרובים', 'צריכים משהו?', 'שואל אם אתם צריכים משהו']], NEARV = { 3: '4X4', 4: '4X4 עם הילוך כוח', 5: '4X4 מוגבה' };
+  const HAIL = [['שלום מהרכב שלידכם', 'רק שלום', 'אומר שלום'], ['עוצרים לקפה או תה. באים?', 'קפה או תה יחד', 'מזמין לעצור לקפה או תה'], ['ממשיכים יחד עד סוף המסלול?', 'להמשיך יחד', 'מציע להמשיך יחד'], ['צריכים משהו? אנחנו קרובים', 'צריכים משהו?', 'שואל אם אתם צריכים משהו'], ['משחק בדרך, בלי למהר. באים?', 'משחק בדרך', 'מזמין למשחק בדרך']], NEARV = { 3: '4X4', 4: '4X4 עם הילוך כוח', 5: '4X4 מוגבה' };
   const HAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="s" d="M7 12.500V6.800a1.300 1.300 0 0 1 2.600 0V11M9.600 11V5a1.300 1.300 0 0 1 2.600 0v6M12.200 11V5.800a1.300 1.300 0 0 1 2.600 0V12M14.800 12V8.300a1.300 1.300 0 0 1 2.600 0V14.500c0 4-2.300 6.500-5.600 6.500-2.600 0-4-1.200-5.300-3.400L4.300 14a1.300 1.300 0 0 1 2.200-1.400l1.300 1.700"/></svg>';
   let nrL = [], nrAt = 0, nrOk = 0, nrBusy = false, nrMk = new Map(), nrSaid = new Set(), nrT = 0;
   const nearOn = () => { const n = LS.get('masei.near', null); return n && typeof n === 'object' && /^[0-9a-f]{12}$/.test(n.id) && Date.now() < +n.end ? n : null; };
   const nearWho = x => x.n ? esc(x.n) : 'רכב ' + (NEARV[x.v] || 'שטח'), nearDist = x => state.pos ? (d => x.n != null ? fmtD(d) : d < .4 ? 'ממש לידכם' : 'בערך ' + fmtD(Math.max(.3, Math.round(d * 5) / 5)))(hav(state.pos, x.p) / 1000) : '';
   function nearView() {
-    if (!SRV) return home(); cur = nearView; const n = nearOn(), P = '<h2>מי נוסע לידכם</h2>';
+    if (!SRV) return home(); cur = nearView; const n = nearOn() || btOn(), P = '<h2>מי נוסע לידכם</h2>';
     if (!n) {
       view.innerHTML = backTo() + P + `<p class="sub">עוד רכב באותה פינה במדבר? אפשר להגיד שלום, לעצור יחד לקפה, או להמשיך יחד.</p>
-        <ul class="facts ok"><li>רואים רק את מי שהדליק גם הוא. מי שלא הדליק לא רואה ולא נראה.</li><li>לפני ששניכם אמרתם כן: בערך איפה הרכב ואיזה רכב. בלי שם.</li><li>אחרי ששניכם אמרתם כן: השם והמקום המדויק, לשעתיים.</li><li>ארבע הזמנות מוכנות. אין הודעות חופשיות ואין טלפון.</li></ul>
+        <ul class="facts ok"><li>רואים רק את מי שהדליק גם הוא. מי שלא הדליק לא רואה ולא נראה.</li><li>לפני ששניכם אמרתם כן: בערך איפה הרכב ואיזה רכב. בלי שם.</li><li>אחרי ששניכם אמרתם כן: השם והמקום המדויק, לשעתיים.</li><li>חמש הזמנות מוכנות. אין הודעות חופשיות ואין טלפון.</li></ul>
         <button class="cta" data-act="nearon"${nrBusy ? ' disabled' : ''}>${nrBusy ? 'מדליק…' : 'אני בן 18 ומעלה, ומסכים. להדליק'}</button>
-        <p class="note">נדלק לשלוש שעות, בכל נסיעה מחדש, ואפשר לכבות בכל רגע. המיקום נשלח לשרת העמותה, ושם נשמר רק האחרון. עד 12 ק"מ, ורק כשיש קליטה בשני הרכבים. לא פועל בשבת ובחג. העמותה לא מכירה את הנוסעים ולא בודקת אותם. נפגשים במקום פתוח, ולא חייבים לענות. ט.ל.ח.</p>`;
+        <p class="note">נדלק לשלוש שעות, בכל נסיעה מחדש, ואפשר לכבות בכל רגע. המיקום נשלח לשרת העמותה, ושם נשמר רק האחרון. עד 12 ק"מ, כשיש קליטה בשני הרכבים. ${BT ? 'בלי קליטה, החיבור ישיר בין הטלפונים ב-Bluetooth: רק כשהרכבים קרובים, בערך בטווח ראייה, ורק מול אפליקציית אנדרואיד.' : 'בלי קליטה זה עובד רק באפליקציית האנדרואיד שלנו, ב-Bluetooth, כשהרכבים קרובים.'} לא פועל בשבת ובחג. העמותה לא מכירה את הנוסעים ולא בודקת אותם. נפגשים במקום פתוח, ולא חייבים לענות. ט.ל.ח.</p>`;
     } else {
       const L = nrL, stale = Date.now() - nrOk > 90000, row = x => `<li class="nrow" data-nr="${x.id}"><p><b>${nearWho(x)}</b><small>${nearDist(x)}${Date.now() / 1000 - x.t > 180 ? ' · לפני ' + Math.round((Date.now() / 1000 - x.t) / 60) + ' דק\'' : ''}</small></p>
-        ${x.ok != null ? `<p class="nyes">שניכם אמרתם כן: ${HAIL[x.ok][1]}</p><div class="two"><button class="cta" data-act="neargo" data-v="${x.id}">דרך אליהם</button><button class="btn2" data-act="nearsee" data-v="${x.id}">על המפה</button></div>` : x.inv != null ? `<p class="nask">"${HAIL[x.inv][0]}"</p><div class="two"><button class="cta" data-act="nearyes" data-v="${x.id}">כן, בשמחה</button><button class="btn2" data-act="nearno" data-v="${x.id}">תודה, לא הפעם</button></div>` : x.no ? '<p class="nwait">ענו: תודה, לא הפעם. נסיעה טובה.</p>' : x.sent != null ? `<p class="nwait">שלחתם: "${HAIL[x.sent][0]}". מחכים לתשובה.</p>` : `<div class="nhail">${HAIL.map((h, i) => `<button class="btn2" data-act="nearhail" data-v="${x.id}" data-k="${i}">${h[1]}</button>`).join('')}</div>`}
+        ${x.ok != null ? `<p class="nyes">שניכם אמרתם כן: ${HAIL[x.ok][1]}</p>${x.ok === 4 ? `<button class="cta" data-act="nearduel" data-v="${x.id}">לפתוח את המשחק</button>` : ''}<div class="two"><button class="cta" data-act="neargo" data-v="${x.id}">דרך אליהם</button><button class="btn2" data-act="nearsee" data-v="${x.id}">על המפה</button></div>` : x.inv != null ? `<p class="nask">"${HAIL[x.inv][0]}"</p><div class="two"><button class="cta" data-act="nearyes" data-v="${x.id}">כן, בשמחה</button><button class="btn2" data-act="nearno" data-v="${x.id}">תודה, לא הפעם</button></div>` : x.no ? '<p class="nwait">ענו: תודה, לא הפעם. נסיעה טובה.</p>' : x.sent != null ? `<p class="nwait">שלחתם: "${HAIL[x.sent][0]}". מחכים לתשובה.</p>` : `<div class="nhail">${HAIL.map((h, i) => `<button class="btn2" data-act="nearhail" data-v="${x.id}" data-k="${i}">${h[1]}</button>`).join('')}</div>`}
         <button class="lnk" data-act="nearhide" data-v="${x.id}">להסתיר זה מזה</button></li>`;
-      view.innerHTML = backTo() + P + `<div class="livebar"><span>אתם נראים למי שהדליק, עד ${HM(new Date(+n.end))}</span><button data-act="nearoff">לכבות</button></div>${stale && nrOk ? '<p class="note">אין קליטה כרגע, ומה שכאן הוא מהפעם האחרונה.</p>' : ''}${L.length ? `<ul class="nlist">${L.map(row).join('')}</ul>` : `<p class="sub">${nrOk ? 'עוד אין לידכם מישהו שהדליק. כשיהיה, מסעי תגיד לכם.' : 'מחפש…'}</p><button class="btn2" data-act="nearinv">לספר לחברים שזה קיים</button>`}<p class="note">הנהג נוהג. עונה מי שיושב לידו, או כשעוצרים.</p>`;
+      view.innerHTML = backTo() + P + `<div class="livebar"><span>אתם נראים למי שהדליק, עד ${HM(new Date(+n.end))}</span><button data-act="nearoff">לכבות</button></div>${btHTML()}${stale && nrOk ? '<p class="note">אין קליטה כרגע, ומה שכאן הוא מהפעם האחרונה.</p>' : ''}${L.length ? `<ul class="nlist">${L.map(row).join('')}</ul>` : btRows().length ? '' : `<p class="sub">${nrOk || !nearOn() ? 'עוד אין לידכם מישהו שהדליק. כשיהיה, מסעי תגיד לכם.' : 'מחפש…'}</p><button class="btn2" data-act="nearinv">לספר לחברים שזה קיים</button>`}<p class="note">הנהג נוהג. עונה מי שיושב לידו, או כשעוצרים.</p>`;
     }
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
   }
-  function nearDraw() { if (cur === nearView) { const y = view.scrollTop; nearView(); view.scrollTop = y; } const b = $('#navNear'); if (b) { b.classList.toggle('on', !!nearOn()); b.dataset.n = nearOn() && nrL.length ? nrL.length : ''; }
+  function nearDraw() { if (cur === nearView) { const y = view.scrollTop; nearView(); view.scrollTop = y; } const b = $('#navNear'); if (b) { const k = (nearOn() ? nrL.length : 0) + btRows().length; b.classList.toggle('on', !!(nearOn() || btOn())); b.dataset.n = k || ''; }
     const keep = new Set(nearOn() ? nrL.map(x => x.id) : []); for (const [k, m] of nrMk) if (!keep.has(k)) { m.remove(); nrMk.delete(k); }
     if (nearOn()) for (const x of nrL) { let m = nrMk.get(x.id); if (!m) { const d = document.createElement('button'); d.innerHTML = HAND; d.addEventListener('click', e => { e.stopPropagation(); nearView(); }); m = mark(d, x.p, 'רכב לידכם', {}); d.setAttribute('role', 'button'); nrMk.set(x.id, m); } m.setLngLat(x.p); const e = m.getElement(); e.classList.add('nrcar'); e.classList.toggle('yes', x.ok != null); e.classList.toggle('ask', x.inv != null); } }
   function nearSet(j) {
@@ -808,11 +836,11 @@
   function nearErr(e) { if (e.code === 404 || e.code === 403 || e.code === 401) { LS.set('masei.near', null); nrL = []; nearDraw(); toast(e.code === 401 ? 'ההרשמה לא נמצאה בשרת. נרשמים שוב.' : e.code === 403 ? 'האפשרות הזאת סגורה אצלכם.' : 'זה נכבה. אפשר להדליק שוב.', 4600); return true; } return false; }
   const nrP = () => state.pos.map(c => +(+c).toFixed(5));
   function nearStart() {
-    if (nrBusy) return; if (REST.on) return toast('בשבת ובחג זה לא פועל.'); if (!regOk()) return regOpen(nearView); if (navigator.onLine === false) return toast('צריך קליטה כדי להדליק.');
+    if (nrBusy) return; if (REST.on) return toast('בשבת ובחג זה לא פועל.'); if (!regOk()) return regOpen(nearView); if (BT) btStart(); if (navigator.onLine === false) { if (!BT) toast('צריך קליטה כדי להדליק.'); return; }
     startWatch(async () => {
       if (nrBusy) return; nrBusy = true; nearDraw();
       try { const j = await srvCall('/near', { ok: true, p: nrP(), veh: (REG() || {}).veh || (state.me ? String(state.me.veh) : '') || '' }); LS.set('masei.near', { id: j.id, tok: j.tok, end: j.end * 1000 }); nrSaid = new Set(); nrBusy = false; nrAt = Date.now(); nearSet(j); nearLoop(); }
-      catch (e) { nrBusy = false; nearDraw(); toast(e.code === 401 ? 'ההרשמה לא נמצאה בשרת. נרשמים שוב.' : e.code === 403 ? 'האפשרות הזאת סגורה אצלכם.' : 'לא הצלחנו להדליק עכשיו. צריך קליטה.', 4600); }
+      catch (e) { nrBusy = false; nearDraw(); toast(e.code === 401 ? 'ההרשמה לא נמצאה בשרת. נרשמים שוב.' : e.code === 403 ? 'האפשרות הזאת סגורה אצלכם.' : btOn() ? 'אין קליטה. מחפש ב-Bluetooth, רק מי שקרוב.' : 'לא הצלחנו להדליק עכשיו. צריך קליטה.', 4600); if (e.code === 403) btStop(); }
     }, true);
   }
   async function nearTick(now) {                     // the last place, and who is around: every half a minute, and every ten seconds when somebody is close or waits for a word
@@ -823,8 +851,65 @@
   }
   function nearLoop() { if (!nrT) nrT = setInterval(() => { if (!LS.get('masei.near', null)) { clearInterval(nrT); nrT = 0; return; } nearTick(); }, 5000); }
   async function nearAct(id, b, ok) { if (!nearOn()) return nearView(); try { await nearCall(Object.assign({ to: id }, b)); if (ok) toast(ok, 3600); } catch (e) { toast(e.code === 404 ? 'הרכב הזה כבר לא לידכם.' : 'לא נשלח. צריך קליטה.', 3600); } nrAt = 0; nearTick(true); }
-  async function nearStop(quiet) { const n = nearOn(); LS.set('masei.near', null); nrL = []; nearDraw(); if (!quiet) toast('נכבה. כבר לא רואים אתכם.', 3600); if (n) try { await srvCall('/near', { id: n.id, tok: n.tok, del: 1 }); } catch (e) { /* silent for ten minutes, and the others do not see it any more */ } }
+  async function nearStop(quiet) { const n = nearOn(); LS.set('masei.near', null); nrL = []; btStop(); nearDraw(); if (!quiet) toast('נכבה. כבר לא רואים אתכם.', 3600); if (n) try { await srvCall('/near', { id: n.id, tok: n.tok, del: 1 }); } catch (e) { /* silent for ten minutes, and the others do not see it any more */ } }
   if (LS.get('masei.near', null)) setTimeout(() => { nearLoop(); if (nearOn()) startWatch(null); }, 4000);
+
+  // ---------- the same greeting with no reception (0.29): two phones with the Android app speak straight to each other by Bluetooth. No place is sent, and a first name only with a "yes".
+  const BT = !FRAMED && !CAR && window.MaseiHost && window.MaseiHost.bt === true ? window.MaseiHost : null; let btL = new Map(), btSay = null, btT = 0, btBad = '', btHid = new Set();
+  const btOn = () => { const n = BT ? LS.get('masei.bt', null) : null; return n && /^[0-9a-f]{6}$/.test(n.id) && Date.now() < +n.end ? n : null; };
+  const hx = a => a.map(b => (b & 255).toString(16).padStart(2, '0')).join(''), unhx = h => (String(h).match(/../g) || []).map(x => parseInt(x, 16));
+  const nmOut = t => hx([...String(t).trim().split(/\s+/)[0]].map(c => { const k = c.codePointAt(0); return k >= 0x5d0 && k <= 0x5ea ? k - 0x5d0 + 0xe0 : k >= 0x20 && k < 0x7f ? k : 0; }).filter(Boolean).slice(0, 11)), nmIn = h => unhx(h).map(k => k >= 0xe0 && k <= 0xfa ? String.fromCharCode(k - 0xe0 + 0x5d0) : /[A-Za-z' -]/.test(String.fromCharCode(k)) ? String.fromCharCode(k) : '').join('').slice(0, 11);
+  // eight bytes: the version and the car, my mark for this drive, whose mark it is meant for, and the word: 16+ an invitation, 32+ yes, 48 no
+  function btSend() { const n = btOn(); if (!n) return; const v = +((REG() || {}).veh || (state.me ? state.me.veh : 0)) || 0, w = btSay; BT.post({ t: 'bt', on: true, d: hx([16 + (v & 15)]) + n.id + (w ? w.to : '000000') + hx([w ? w.k : 0]), n: w && w.k >= 32 && w.k < 48 ? nmOut((REG() || {}).name || '') : '' }); }
+  function btStart() { if (!BT || btOn()) return; const a = new Uint8Array(3); crypto.getRandomValues(a); btL = new Map(); btSay = null; btBad = ''; btHid = new Set(); LS.set('masei.bt', { id: hx([...a]), end: Date.now() + 3 * 36e5 }); btSend(); btLoop(); nearDraw(); }
+  function btStop() { if (!BT || !LS.get('masei.bt', null)) return; LS.set('masei.bt', null); btL.clear(); btSay = null; BT.post({ t: 'bt', on: false }); }
+  function btLoop() { if (!btT) btT = setInterval(() => { if (!LS.get('masei.bt', null)) { clearInterval(btT); btT = 0; return; } if (!btOn() || REST.on) { btStop(); nearDraw(); return; } const k = btL.size; for (const [i, x] of btL) if (Date.now() - x.t > (x.ok != null ? 600000 : 90000)) btL.delete(i); if (btL.size !== k) nearDraw(); }, 5000); }
+  function btGot(m) {
+    if (m.s) { btBad = m.s === 'on' ? '' : m.s; if (m.s !== 'on' && cur !== nearView) toast(btWhy(), 5000); nearDraw(); return; }
+    const me = btOn(), d = unhx(m.d); if (!me || REST.on || d.length !== 8 || d.some(x => x !== x) || d[0] >> 4 !== 1) return; const id = hx(d.slice(1, 4)), to = hx(d.slice(4, 7)), k = d[7]; if (id === me.id || id === '000000' || btHid.has(id)) return;
+    let x = btL.get(id); const nu = !x; if (nu) { if (btL.size >= 20) return; x = { id, v: String(d[0] & 15) }; btL.set(id, x); } const was = JSON.stringify([x.inv, x.ok, x.no, x.n]); x.t = Date.now(); x.r = +m.r || -99;
+    if (to === me.id) { const q = k & 15, w = k >> 4;
+      if (w === 1 && HAIL[q] && x.ok == null && x.said !== q) x.inv = q;
+      if (w === 2 && HAIL[q] && (x.sent === q || x.ok === q)) { if (x.ok == null) { x.ok = q; x.sent = x.inv = null; btSay = { to: id, k: 32 + q }; btSend(); } x.n = nmIn(m.n || '') || x.n || 'הרכב שלידכם'; }
+      if (w === 3 && x.sent != null) { x.no = 1; x.sent = null; } }
+    if (nu || was !== JSON.stringify([x.inv, x.ok, x.no, x.n])) { const w = x.ok != null ? (x.n || 'הרכב שלידכם') + ' אמר כן.' : x.inv != null ? `רכב לידכם ${HAIL[x.inv][2]}.` : x.no ? '' : 'יש ממש לידכם רכב שהדליק גם הוא.'; if (w && !(x.last === w)) { x.last = w; if (cur !== nearView) { stripSet({ t: 'near', w, act: x.ok != null || x.inv != null }, 20000); if (!state.nav) toast(w, 5000); } buzz(40); if (x.inv != null || x.ok != null) sayAfter(w + (x.inv != null ? ' עונים כשעוצרים.' : ''), 3); } nearDraw(); }
+  }
+  const btWhy = () => btBad === 'off' ? 'ה-Bluetooth בטלפון כבוי. מדליקים אותו כדי להתחבר בלי קליטה.' : btBad === 'denied' ? 'בלי הרשאה למכשירים בקרבת מקום אין חיבור בלי קליטה.' : 'הטלפון הזה לא תומך בחיבור בלי קליטה.';
+  // a car that the server shows too, right here and of the same kind, is not shown twice
+  const btRows = () => btOn() ? [...btL.values()].filter(x => x.ok != null || x.inv != null || x.sent != null || x.no || !(Date.now() - nrOk < 90000 && nrL.some(y => y.v === x.v && state.pos && hav(state.pos, y.p) < 700))) : [];
+  function btHTML() {
+    if (!btOn()) return ''; const L = btRows(), row = x => `<li class="nrow" data-bt="${x.id}"><p><b>${x.ok != null ? esc(x.n || 'הרכב שלידכם') : 'רכב ' + (NEARV[x.v] || 'שטח')}</b><small>${x.r > -72 ? 'ממש לידכם' : 'קרוב, בטווח Bluetooth'}</small></p>
+      ${x.ok != null ? `<p class="nyes">שניכם אמרתם כן: ${HAIL[x.ok][1]}</p>${x.ok === 4 ? `<button class="cta" data-act="nearduel" data-v="${x.id}">לפתוח את המשחק</button>` : ''}` : x.inv != null ? `<p class="nask">"${HAIL[x.inv][0]}"</p><div class="two"><button class="cta" data-act="btyes" data-v="${x.id}">כן, בשמחה</button><button class="btn2" data-act="btno" data-v="${x.id}">תודה, לא הפעם</button></div>` : x.no ? '<p class="nwait">ענו: תודה, לא הפעם. נסיעה טובה.</p>' : x.sent != null ? `<p class="nwait">שלחתם: "${HAIL[x.sent][0]}". מחכים לתשובה.</p>` : `<div class="nhail">${HAIL.map((h, i) => `<button class="btn2" data-act="bthail" data-v="${x.id}" data-k="${i}">${h[1]}</button>`).join('')}</div>`}<button class="lnk" data-act="bthide" data-v="${x.id}">להסתיר</button></li>`;
+    return btBad ? `<p class="note">${btWhy()}</p>` : L.length ? `<h3>קרובים ממש, גם בלי קליטה</h3><ul class="nlist">${L.map(row).join('')}</ul>` : '<p class="note">מחפש גם בלי קליטה, ב-Bluetooth. זה מוצא רק מי שקרוב, בערך בטווח ראייה.</p>';
+  }
+  function btAct(id, w) { const x = btL.get(id); if (!x || !btOn()) return nearDraw(); if (w === 'hide') { btHid.add(id); btL.delete(id); if (btSay && btSay.to === id) { btSay = null; btSend(); } return nearDraw(); }
+    if (w === 'yes') { x.ok = x.inv; x.inv = null; btSay = { to: id, k: 32 + x.ok }; } else if (w === 'no') { x.said = x.inv; x.inv = null; btSay = { to: id, k: 48 }; } else { if (!HAIL[w]) return; for (const y of btL.values()) if (y !== x) y.sent = null; x.sent = +w; btSay = { to: id, k: 16 + +w }; } btSend(); nearDraw(); }
+  if (BT) { BT.onBt = btGot; if (btOn()) setTimeout(() => { btSend(); btLoop(); }, 4000); }
+
+  // ---------- a game between cars (0.29). Never who is faster: who guessed the road better, and who saw more. The same four digits make the same game in every car, also with no reception.
+  const SEE = ['עץ שיטה', 'גמל', 'יעל', 'דורס בשמיים', 'עקבות של חיה', 'מים, אפילו שלולית', 'גשר או מעביר מים', 'שלט חום של אתר', 'סימון שבילים על סלע', 'מערה', 'סלע בצורה של משהו', 'פרח', 'רכב שטח אחר', 'רוכב אופניים', 'מישהו עם תרמיל', 'אנטנה על הר', 'עדר', 'חרבה או קיר עתיק', 'אבן אדומה', 'אבן לבנה לגמרי', 'שביל חוצה נחל', 'ציפור שחורה', 'עץ שגדל לבד', 'ענן בצורה של חיה', 'גדר ישנה', 'דרך שנעלמת מאחורי הר'];
+  const duelGet = () => { const d = LS.get('masei.duel', null); return d && /^\d{4}$/.test(d.c) && Date.now() - d.t < 864e5 ? d : null; }, duelSet = d => LS.set('masei.duel', d);
+  function duelBoard(c) { let x = (+c + 1) * 48271 % 2147483647; const a = SEE.map((w, i) => i); for (let i = a.length - 1; i > 0; i--) { x = x * 48271 % 2147483647; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 9); }
+  const duelCode = a => String([...a.slice().sort().join('')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9000, 7) + 1000), minTxt = m => m === 1 ? 'דקה אחת' : m + ' דקות';
+  function duelView() {
+    cur = duelView; const d = duelGet(); let h = backTo() + '<h2>משחק בין רכבים</h2>';
+    if (!d) h += `<p class="sub">כמה רכבים, אותו קוד, אותו משחק. עובד גם בלי קליטה.</p><ul class="facts ok"><li><b>מי מדייק:</b> כל רכב מנחש כמה דקות עד העצירה הבאה. מנצח מי שהכי קרוב לניחוש שלו.</li><li><b>מי ראה ראשון:</b> תשעה דברים שמחפשים מהחלון. אותו לוח בכל הרכבים.</li></ul><button class="cta" data-act="duelnew">משחק חדש</button><h3>קיבלתם קוד?</h3><div class="two"><input id="duelC" class="field" inputmode="numeric" maxlength="4" placeholder="ארבע ספרות" aria-label="קוד המשחק"><button class="btn2" data-act="dueljoin">להצטרף</button></div>`;
+    else { const B = duelBoard(d.c), n = Object.keys(d.s || {}).length, run = d.g0 && !d.g1, df = d.g1 ? Math.abs(Math.round((d.g1 - d.g0) / 60000) - d.g) : 0;
+      h += `<div class="livebar"><span>קוד המשחק: <b class="dcode">${d.c}</b></span><button data-act="duelsend">להזמין</button></div><p class="sub">אומרים את הקוד לרכב השני, גם בקשר, והוא מקליד אותו אצלו.</p><h3>מי מדייק</h3>`;
+      h += d.g1 ? `<p class="nyes">ניחשתם ${minTxt(d.g)}, ולקח ${minTxt(Math.round((d.g1 - d.g0) / 60000))}. ${df ? 'הפרש: ' + minTxt(df) + '.' : 'בול!'}</p><button class="btn2" data-act="duelagain">עוד סיבוב</button>` : run ? `<p class="nask">ניחשתם ${minTxt(d.g)}. יצאתם ב-${HM(new Date(d.g0))}. השעון רץ, ולא מראים אותו: זה כל העניין.</p><button class="cta" data-act="duelstop">הגענו לעצירה</button>` : `<p class="sub">מסכימים יחד איפה העצירה הבאה. כמה דקות ייקח לכם, בנחת?</p><div class="dstep"><button data-act="duelg" data-v="-5" aria-label="−5 דקות">−5</button><button data-act="duelg" data-v="-1" aria-label="−1 דקה">−1</button><b id="duelG">${d.g || 20}</b><button data-act="duelg" data-v="1" aria-label="+1 דקה">+1</button><button data-act="duelg" data-v="5" aria-label="+5 דקות">+5</button></div><button class="cta" data-act="duelgo">זה הניחוש שלנו. יוצאים</button>`;
+      h += `<h3>מי ראה ראשון <small>${n} מתוך 9</small></h3><div class="dgrid">${B.map(i => `<button data-act="duelsee" data-v="${i}" aria-pressed="${!!(d.s || {})[i]}" class="${(d.s || {})[i] ? 'on' : ''}">${SEE[i]}${(d.s || {})[i] ? `<small>${HM(new Date(d.s[i]))}</small>` : ''}</button>`).join('')}</div><p class="note">רואים? לוחצים. ליד כל דבר נשמרת השעה, וככה יודעים מי ראה קודם.</p><button class="cta" data-act="duelres">לשלוח את התוצאה שלנו</button><button class="btn2 quiet" data-act="duelend">לסיים את המשחק</button>`; }
+    view.innerHTML = h + '<p class="note"><b>זה לא מרוץ.</b> מי שמיהר מפסיד בניחוש. הנהג נוהג, ומשחק מי שיושב לידו. להנאה בלבד.</p>'; snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
+  }
+  function duelOpen(c) { if (!/^[1-9]\d{3}$/.test(c)) return toast('הקוד הוא ארבע ספרות.'); const o = duelGet(); if (!o || o.c !== c) duelSet({ c, t: Date.now(), g: 20, s: {} }); duelView(); }
+  function duelAct(a, t) {
+    if (a === 'duelnew') return duelOpen(String(1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000)); if (a === 'dueljoin') return duelOpen(($('#duelC') || {}).value || '');
+    const d = duelGet(), y = view.scrollTop; if (!d) return duelView(); const v = +t.dataset.v;
+    if (a === 'duelg') { d.g = Math.min(240, Math.max(1, (d.g || 20) + v)); duelSet(d); const b = $('#duelG'); if (b) b.textContent = d.g; return; }
+    if (a === 'duelgo') { d.g0 = Date.now(); d.g1 = 0; } if (a === 'duelstop') d.g1 = Date.now(); if (a === 'duelagain') d.g0 = d.g1 = 0; if (a === 'duelsee') { d.s = d.s || {}; if (d.s[v]) delete d.s[v]; else { d.s[v] = Date.now(); buzz(30); } } if (a === 'duelend') { LS.set('masei.duel', null); return duelView(); }
+    if (a === 'duelsend') return sendText('משחק בין רכבים', `משחקים בדרך? קוד המשחק: ${d.c}\n${APP_URL}#duel=${d.c}\nלא מרוץ: מי מדייק בניחוש, ומי רואה ראשון. משחק מי שיושב ליד הנהג.`);
+    if (a === 'duelres') { const L = duelBoard(d.c).filter(i => (d.s || {})[i]).sort((p, q) => d.s[p] - d.s[q]); return sendText('התוצאה שלנו', `משחק ${d.c}, הרכב של ${(REG() || {}).name || 'שלנו'}:\n${d.g1 ? `מי מדייק: ניחשנו ${minTxt(d.g)}, ולקח ${minTxt(Math.round((d.g1 - d.g0) / 60000))}.\n` : ''}מי ראה ראשון: ${L.length} מתוך 9${L.length ? '\n' + L.map(i => `${HM(new Date(d.s[i]))} ${SEE[i]}`).join('\n') : ''}\nומה אצלכם?`); }
+    duelSet(d); duelView(); view.scrollTop = y;
+  }
 
   // ---------- the driver lets those at home see where he is: one place, the last one, until he stops ----------
   let liveBusy = false, liveAt = 0, liveP = null;
@@ -904,9 +989,9 @@
       <p class="sub" id="repWhere">${sp.w === 'here' ? 'הדיווח מסומן במקום שבו אתם עכשיו.' : '<b>המיקום שלכם לא ידוע.</b> הדיווח יסומן במרכז המפה, ואפשר להזיז אותו.'}</p>
       ${repTiles('rep')}
       <button class="btn2 danger" style="margin-top:10px" data-act="rescue">נתקעתם? לבקשת חילוץ</button>
-      ${SRV ? `<button class="sw" role="switch" aria-checked="${state.opts.repShare === true && regOk()}" data-opt="repShare"><span><b>לשתף את הדיווחים שלי עם כולם</b><small>${regOk() ? '' : 'לרשומים בלבד: הרשמה של חצי דקה, חינם. '}נשלחים הסוג, המקום והשעה, בלי שם. אפשר למחוק ולשנות גם אחרי ששיתפתם</small></span><i></i></button>` : ''}
+      ${SRV ? `<button class="sw" role="switch" aria-checked="${state.opts.repShare === true && regOk()}" data-opt="repShare"><span><b>לשלוח את הדיווחים שלי לאישור, כדי שכולם יראו</b><small>${regOk() ? '' : 'לרשומים בלבד: הרשמה של חצי דקה, חינם. '}נשלחים הסוג, המקום והשעה, בלי שם. אפשר למחוק ולשנות גם אחרי ששיתפתם</small></span><i></i></button>` : ''}
       <button class="btn2 quiet" data-rep="ranger" style="margin-top:8px">פקח או שטח אש: סימון לעצמי בלבד</button>
-      ${mine.length ? `<h3>הדיווחים שלכם</h3><ul class="list">${mine.slice().reverse().slice(0, 12).map(x => `<li><div class="row">${repImg(x.kind)}<button class="rowtxt" data-repopen="${esc(repKey(x))}"><b>${REP[x.kind][2]}</b><small>${repAgo(x.t)} · ${x.sh ? 'משותף עם כולם' : 'רק אצלכם'}</small></button><button class="mini" data-repdel="${esc(repKey(x))}" aria-label="מחיקה: ${REP[x.kind][2]}">מחיקה</button></div></li>`).join('')}</ul>` : ''}
+      ${mine.length ? `<h3>הדיווחים שלכם</h3><ul class="list">${mine.slice().reverse().slice(0, 12).map(x => `<li><div class="row">${repImg(x.kind)}<button class="rowtxt" data-repopen="${esc(repKey(x))}"><b>${REP[x.kind][2]}</b><small>${repAgo(x.t)} · ${x.sh ? repUp(x) : 'רק אצלכם'}</small></button><button class="mini" data-repdel="${esc(repKey(x))}" aria-label="מחיקה: ${REP[x.kind][2]}">מחיקה</button></div></li>`).join('')}</ul>` : ''}
       <p class="note">דיווח יורד לבד אחרי יום עד שבוע, לפי הסוג. נוגעים בסימון שעל המפה כדי למחוק, לשנות או להזיז.</p>`;
     snap('half'); view.scrollTop = 0;
   }
@@ -917,9 +1002,10 @@
     const x = { id: hex(5), tok: hex(16), kind, p: [+(+sp.p[0]).toFixed(6), +(+sp.p[1]).toFixed(6)], t: Date.now() }; if (SRV && regOk() && state.opts.repShare === true && kind !== 'ranger') { x.sh = 1; x.up = 1; }
     state.reports.push(x); repSave(); repFlush(); buzz(20);
     if (state.nav || state.rec) { stripSet({ t: 'new', k: repKey(x) }, 12000); return state.nav ? navBar() : recBar(); }
-    toast(x.sh ? 'סומן על המפה, ומשותף עם כולם.' : 'סומן על המפה, רק אצלכם.', 3200); repOpen(repKey(x));
+    toast(x.sh ? 'סומן אצלכם, ונשלח לאישור.' : 'סומן על המפה, רק אצלכם.', 3200); repOpen(repKey(x));
   }
   // What was shared and not yet sent (a new report, a change, a removal) waits on the phone and goes out when there is reception. The same thing sent twice changes nothing.
+  const repUp = x => srvData().reps.some(y => y.id === x.id) ? 'מוצג לכולם' : 'מחכה לאישור';
   let repBusy = false;
   async function repFlush() {
     if (!SRV || repBusy || REST.on || navigator.onLine === false) return; repBusy = true;
@@ -942,10 +1028,10 @@
   function repOpen(k, still) {                       // one report: whose it is, since when, and what can be done with it
     const x = repFind(k); if (!x) { state.nav ? navBar() : state.rec ? recBar() : home(); return; }
     cur = () => repOpen(k, true); state.repk = k; const [E, N] = GEO.toITM(x.p[0], x.p[1]).map(Math.round), voted = x.all && LS.obj('masei.repvote')[x.id] != null, left = Math.max(1, Math.ceil((x.t + REP_D[x.kind] * 864e5 - Date.now()) / 864e5));
-    view.innerHTML = `${backTo()}<h2>${repImg(x.kind)} ${REP[x.kind][2]}</h2><div class="chips"><span class="chip">${x.all ? 'דיווח של משתמש, לא נבדק' : x.sh ? 'שלכם, משותף עם כולם' : 'שלכם, רק במכשיר הזה'}</span><span class="chip">${repAgo(x.t)}</span>${x.y ? `<span class="chip">${x.y === 1 ? 'אדם אחד אישר' : x.y + ' אישרו'}</span>` : ''}</div>
+    view.innerHTML = `${backTo()}<h2>${repImg(x.kind)} ${REP[x.kind][2]}</h2><div class="chips"><span class="chip">${x.all ? 'דיווח של משתמש, לא נבדק' : x.sh ? 'שלכם, ' + repUp(x) : 'שלכם, רק אצלכם'}</span><span class="chip">${repAgo(x.t)}</span>${x.y ? `<span class="chip">${x.y === 1 ? 'אדם אחד אישר' : x.y + ' אישרו'}</span>` : ''}</div>
       <p class="sub">נ"צ <bdi dir="ltr">${E} / ${N}</bdi>${x.all ? '' : ` · יורד לבד בעוד ${left === 1 ? 'יום' : left + ' ימים'}`}</p>
       ${x.all ? (x.id && !voted ? `<h3>עברתם שם?</h3><div class="two"><button class="btn2" data-act="repyes">עדיין שם</button><button class="btn2" data-act="repno">כבר לא שם</button></div>` : voted ? '<p class="note">כבר עניתם על הדיווח הזה. תודה.</p>' : '')
-        : `<div class="two"><button class="btn2" data-act="repkind">שינוי הסוג</button>${state.nav || state.rec ? '' : '<button class="btn2" data-act="repmove">הזזה במפה</button>'}</div>${SRV && x.kind !== 'ranger' ? `<button class="sw" role="switch" aria-checked="${!!x.sh}" data-act="repshare1"><span><b>משותף עם כולם</b><small>הסוג, המקום והשעה, בלי שם</small></span><i></i></button>` : ''}<button class="btn2 danger" data-act="repdel" style="margin-top:8px">מחיקת הדיווח</button>`}`;
+        : `<div class="two"><button class="btn2" data-act="repkind">שינוי הסוג</button>${state.nav || state.rec ? '' : '<button class="btn2" data-act="repmove">הזזה במפה</button>'}</div>${SRV && x.kind !== 'ranger' ? `<button class="sw" role="switch" aria-checked="${!!x.sh}" data-act="repshare1"><span><b>לשתף עם כולם</b><small>${x.sh ? repUp(x) + '. ' : 'אחרי אישור של מנהל המערכת. '}הסוג, המקום והשעה, בלי שם</small></span><i></i></button>` : ''}<button class="btn2 danger" data-act="repdel" style="margin-top:8px">מחיקת הדיווח</button>`}`;
     snap('half'); view.scrollTop = 0; if (!still && !state.nav) map.easeTo({ center: x.p, zoom: Math.max(map.getZoom(), 13.5), offset: off(), duration: 500 });
   }
   function repKind() { const x = repFind(state.repk); if (!x || x.all) return; cur = repKind; view.innerHTML = `<button class="back" data-act="repback">› חזרה לדיווח</button><h2>לשנות ל</h2>${repTiles('repto')}`; snap('half'); view.scrollTop = 0; }
@@ -1440,7 +1526,7 @@
   function go(r) {
     if (!r) return; qEl.blur(); document.body.classList.remove('searching');
     if (r.kind === 'route') return openRoute(r.id);
-    const rec = LS.arr('masei.recent').filter(x => typeof x.name === 'string' && okP(x.p) && !(x.name === r.name && x.kind === r.kind)); rec.unshift({ name: r.name, kind: r.kind, p: r.p, x: r.x, id: r.kind === 'her' ? r.id : undefined, sub: r.kind === 'her' || r.kind === 'addr' ? r.sub : undefined, addr: r.kind === 'addr' ? r.addr : undefined }); LS.set('masei.recent', rec.slice(0, 6));
+    const rec = LS.arr('masei.recent').filter(x => typeof x.name === 'string' && okP(x.p) && !(x.name === r.name && x.kind === r.kind)); rec.unshift({ name: r.name, kind: r.kind, p: r.p, x: r.x, id: r.kind === 'her' ? r.id : undefined, sub: r.kind === 'her' || r.kind === 'addr' ? r.sub : undefined, addr: r.kind === 'addr' ? r.addr : undefined }); LS.set('masei.recent', rec.slice(0, 12)); keepSoon(60000);
     if (r.kind === 'her') return ensureHer().then(() => openHer(r.id, false, cur === herView ? 'herlist' : 'results'));
     if (r.kind === 'addr') { const a = okAddr(r.addr); if (!a) return; return openPlace({ name: a.st + (a.num ? ' ' + a.num : ''), kind: 'addr', p: r.p, addr: a, from: 'results' }); }
     const from = cur === climbsView ? 'climbs' : 'results', place = () => openPlace({ name: r.name, kind: r.kind, p: r.p, x: r.x, from });
@@ -1480,8 +1566,8 @@
   const SRV = (() => { if (FRAMED) return ''; if (/^(wayofisrael-eng\.github\.io|masei\.wayofisrael\.co\.il)$/.test(location.hostname)) return 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'; const t = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? LS.get('masei.srv.test', '') : ''; return typeof t === 'string' ? t : ''; })();
   let srvBusy = false, outBusy = false;
   async function srvCall(path, body) {
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
-    try { const r = await fetch(SRV + path, { method: body ? 'POST' : 'GET', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(/^\/(pt|pt\/flag|rep|rate|near)$/.test(path) && regOk() ? Object.assign({}, body, { uid: REG().id, utok: REG().tok }) : body) : undefined, signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) { const e = new Error('http'); e.code = r.status; throw e; } return await r.json(); }
+    const c = new AbortController(), t = setTimeout(() => c.abort(), path === '/keep' ? 45000 : 12000);
+    try { const r = await fetch(SRV + path, { method: body ? 'POST' : 'GET', headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(/^\/(pt|pt\/flag|rep|rate|near|keep)$/.test(path) && regOk() ? Object.assign({}, body, { uid: REG().id, utok: REG().tok }) : body) : undefined, signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) { const e = new Error('http'); e.code = r.status; throw e; } return await r.json(); }
     finally { clearTimeout(t); }
   }
   // Sent now, or kept and sent when there is reception. true: arrived; false: waits; null: the server refused it.
@@ -1498,7 +1584,7 @@
   }
   function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], hid: Array.isArray(d.hid) ? d.hid : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {}, passes: d.passes && typeof d.passes === 'object' ? d.passes : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], hid: [], rates: {}, passes: {} }; }
   async function srvPull(now) {
-    if (!SRV || srvBusy || REST.on || navigator.onLine === false) return; srvFlush(); repFlush(); liveFlush(); if (!now) { pubFlush(); crewFlush(); }
+    if (!SRV || srvBusy || REST.on || navigator.onLine === false) return; srvFlush(); repFlush(); liveFlush(); if (Date.now() - keepSt().t > 6 * 36e5) keepSoon(9000); if (!now) { pubFlush(); crewFlush(); }
     if (!now && Date.now() - srvData().t < 900e3) return; srvBusy = true;
     try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], hid: Array.isArray(j.hid) ? j.hid : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {}, passes: j.passes && typeof j.passes === 'object' ? j.passes : {} }); refreshData(); usrDraw(); passDraw(); if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
   }
@@ -2081,13 +2167,13 @@
     view.innerHTML = `<button class="back" data-act="passback">› חזרה</button><h2>עברתי כאן</h2><p class="sub">${esc(pf.S.name)}. ארבע שאלות, בלי לכתוב.</p>
       <h3>באיזה רכב?</h3>${seg('lv', PLV.slice(1).map((t, i) => [i + 1, t]))}<h3>מתי?</h3>${seg('m', MS.map(m => [m, pm(m)]).concat(old.filter(a => !MS.includes(a[0]))))}<h3>הייתה קליטה?</h3>${seg('c', [[0, 'כן'], [1, 'חלק מהדרך'], [2, 'לא'], [3, 'לא זוכר']])}
       <h3>מה היה בדרך? <small>אפשר כמה</small></h3><div class="cats fixk">${POB.map((t, i) => `<button class="opt${pf.o.includes(i) ? ' on' : ''}" role="checkbox" aria-checked="${pf.o.includes(i)}" data-act="passob" data-v="${i}">${t}</button>`).join('')}</div>
-      <button class="cta" data-act="passsend">${pf.had ? 'שמירת השינוי' : 'שליחה'}</button>${pf.had ? '<button class="btn2 danger" data-act="passdel">להסיר את מה שסיפרתי</button>' : ''}<p class="note">מוצג לכולם בלי השם שלכם, ורק כעובדה על הנסיעה שלכם. לא נשלח מיקום.</p>`;
+      <button class="cta" data-act="passsend">${pf.had ? 'שמירת השינוי' : 'שליחה'}</button>${pf.had ? '<button class="btn2 danger" data-act="passdel">להסיר את מה שסיפרתי</button>' : ''}<p class="note">מוצג לכולם אחרי אישור, בלי השם שלכם, ורק כעובדה על הנסיעה שלכם. לא נשלח מיקום.</p>`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = y;
   }
   async function passSend(del) {
     const q = REG(); if (!pf || !q) return; if (!del && !pf.lv) return toast('מסמנים באיזה רכב עברתם.'); if (!del && pf.c < 0) return toast('מסמנים אם הייתה קליטה.');
     const all = LS.obj('masei.pass'), S = pf.S; if (del) delete all[S.k]; else all[S.k] = { lv: pf.lv, m: pf.m, c: pf.c, o: pf.o.slice() }; LS.set('masei.pass', all); const body = Object.assign({ uid: q.id, utok: q.tok, name: S.name.slice(0, 80) }, S.b, del ? { del: 1 } : { lv: pf.lv, m: pf.m, c: pf.c, o: pf.o }); pf = null; S.back();
-    const ok = await srvSend('/pass', body); toast(ok === null ? 'השרת לא קיבל את זה.' : ok ? (del ? 'הוסר.' : 'תודה. זה יופיע לכולם בדקות הקרובות.') : 'נשמר בטלפון, ויישלח כשתהיה קליטה.', 4200);
+    const ok = await srvSend('/pass', body); toast(ok === null ? 'השרת לא קיבל את זה.' : ok ? (del ? 'הוסר.' : 'תודה. זה יופיע לכולם אחרי אישור.') : 'נשמר בטלפון, ויישלח כשתהיה קליטה.', 4200);
   }
   // ---------- registration (0.20): a name, and a key that stays on the phone. No phone number, no mail, no password.
   const okReg = q => q && typeof q === 'object' && /^[0-9a-f]{12}$/.test(q.id) && /^[0-9a-f]{32}$/.test(q.tok) && typeof q.name === 'string';
@@ -2107,10 +2193,11 @@
       ${regD.news && !regD.had ? `<label class="lbl" for="regTel">נייד</label><input class="field" id="regTel" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" value="${esc(regD.tel || '')}"><label class="lbl" for="regMail">או מייל</label><input class="field" id="regMail" type="email" inputmode="email" autocomplete="email" dir="ltr" maxlength="80" value="${esc(regD.mail || '')}"><p class="note">רק העמותה רואה אותם, והם לא מוצגים ולא עוברים לאף אחד.</p>` : ''}
       ${q ? more : ''}
       <button class="cta" data-act="regsend"${regBusy ? ' disabled' : ''}>${regBusy ? 'שולח…' : q ? 'שמירת השינויים' : 'מסכימים, ונכנסים'}</button>
-      ${q ? '' : `<p class="note">בלחיצה אתם מסכימים שהשם יישמר בשרת של העמותה, ושמה שתוסיפו למפה יוצג לכולם איתו. אתם אחראים למה שאתם כותבים, והוא לא פוגע באיש. ט.ל.ח.</p><h3>מה זה פותח</h3><ul class="facts ok"><li>הסיפור המלא של כל מקום שכתבנו עליו.</li><li>לספר "עברתי כאן", ולעזור למי שבא אחריכם.</li><li>נקודות ודיווחים שלכם מופיעים אצל כולם מיד, עם השם שבחרתם.</li></ul><p class="note">ניווט, מפות בלי קליטה, חיפוש ובקשת חילוץ פתוחים לכולם, גם בלי הרשמה.</p>`}
-      ${q ? `<h3>טלפון חדש?</h3><p class="sub">פותחים את הקישור הזה בטלפון החדש. מי שמחזיק בו נכנס בשם שלכם, ולכן שולחים אותו רק לעצמכם.</p><button class="btn2" data-act="regmove">העתקת קישור המעבר</button>
+      ${q ? '' : `<p class="note">בלחיצה אתם מסכימים שהשם יישמר בשרת של העמותה, ושעותק פרטי של מה ששמרתם, פתחתם וחיפשתם יישמר שם בשבילכם. מה שתבחרו לשתף יוצג לכולם עם השם, ורק אחרי אישור. אתם אחראים למה שאתם כותבים, והוא לא פוגע באיש. ט.ל.ח.</p><h3>מה זה פותח</h3><ul class="facts ok"><li>הסיפור המלא של כל מקום שכתבנו עליו.</li><li>לספר "עברתי כאן", ולעזור למי שבא אחריכם.</li><li>המסלולים והנקודות ששמרתם נשמרים קבוע, ורק אתם רואים אותם.</li></ul><p class="note">ניווט, מפות בלי קליטה, חיפוש ובקשת חילוץ פתוחים לכולם, גם בלי הרשמה.</p>`}
+      ${q ? `<button class="sw" role="switch" aria-checked="${keepOn()}" data-act="keeptog"><span><b>לשמור לי הכול קבוע</b><small>מסלולים, נקודות, מועדפים, ומה שפתחתם וחיפשתם. עותק פרטי בשרת של העמותה, לא מוצג לאף אחד. תמונות וסרטונים נשארים בטלפון.</small></span><i></i></button><p class="note">${keepLine()}</p>
+        <h3>טלפון חדש?</h3><p class="sub">המסלולים והנקודות יעברו איתכם. פותחים את הקישור הזה בטלפון החדש. מי שמחזיק בו נכנס בשם שלכם, ולכן שולחים אותו רק לעצמכם.</p><button class="btn2" data-act="regmove">העתקת קישור המעבר</button>
         <h3>לעזוב</h3><button class="btn2 danger" data-act="regdel" data-v="0">מחיקת ההרשמה. מה שהוספתי נשאר, בלי השם</button><button class="btn2 danger" data-act="regdel" data-v="1" style="margin-top:8px">מחיקת ההרשמה וכל מה שהוספתי</button>` : ''}
-      ${q ? '' : `<details class="votx"><summary>להוסיף רכב ואזור. לא חובה</summary>${more}</details>`}<details class="votx"><summary>מה בדיוק נשמר</summary><p><b>מה נשמר:</b> השם, הרכב והאזור אם בחרתם, חודש ההרשמה, חודש הפעילות האחרון, וכמה דברים הוספתם. נייד או מייל נשמרים רק למי שסימן "רוצה לשמוע מהעמותה", ונמחקים ברגע שמבטלים. לא נשמרים מיקום, מסלולים או מה שחיפשתם. דירוג של מקום ו"עברתי כאן" מוצגים בלי השם שלכם, ונמחקים עם ההרשמה. מנהל המערכת רואה כמה נרשמו ומי הוסיף מה. שנתיים בלי פעילות, וההרשמה נמחקת לבד. מתחת לגיל 18 נרשמים רק באישור הורה.</p></details>`;
+      ${q ? '' : `<details class="votx"><summary>להוסיף רכב ואזור. לא חובה</summary>${more}</details>`}<details class="votx"><summary>מה בדיוק נשמר</summary><p><b>מה נשמר:</b> השם, הרכב והאזור אם בחרתם, חודש ההרשמה, חודש הפעילות האחרון, וכמה דברים הוספתם. נייד או מייל נשמרים רק למי שסימן "רוצה לשמוע מהעמותה", ונמחקים ברגע שמבטלים. המסלולים והנקודות ששמרתם נשמרים בעותק פרטי, וזה נכבה כאן בלחיצה. יחד איתם נשמר מה שפתחתם, חיפשתם וסימנתם במועדפים, ואפשר לנקות את זה ב"שלי". המיקום שלכם לא נשמר. דירוג של מקום ו"עברתי כאן" מוצגים בלי השם שלכם, ונמחקים עם ההרשמה. מנהל המערכת רואה כמה נרשמו ומי הוסיף מה. שנתיים בלי פעילות, וההרשמה נמחקת לבד. מתחת לגיל 18 נרשמים רק באישור הורה.</p></details>`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = q ? 0 : y;
   }
   async function regSend() {
@@ -2119,19 +2206,58 @@
     regBusy = true; regView(); let err = null, j = null;
     try { j = await srvCall('/reg', Object.assign(q ? { uid: q.id, utok: q.tok } : { ok: true }, { name: regD.name, veh: regD.veh, area: regD.area }, nw)); } catch (e) { err = e; } regBusy = false;
     if (!j) { if (cur === regView) regView(); return toast(err.code === 403 ? 'השרת לא מזהה את ההרשמה הזאת. אפשר למחוק אותה כאן ולהירשם שוב.' : err.code === 400 ? 'השרת לא קיבל את השם הזה. מנסים שם אחר, בלי קישור.' : 'אין חיבור לשרת עכשיו. מנסים שוב כשיש קליטה.', 6000); }
-    LS.set('masei.reg', { id: q ? q.id : j.id, tok: q ? q.tok : j.tok, name: regD.name, veh: regD.veh, area: regD.area, news: regD.news ? 1 : 0, t: Date.now() }); LS.set('masei.nick', regD.name); toast(q ? 'נשמר.' : 'נרשמתם. ברוכים הבאים, ' + regD.name + '.', 4200);
+    LS.set('masei.reg', { id: q ? q.id : j.id, tok: q ? q.tok : j.tok, name: regD.name, veh: regD.veh, area: regD.area, news: regD.news ? 1 : 0, keep: q ? q.keep : 1, t: Date.now() }); LS.set('masei.nick', regD.name); toast(q ? 'נשמר.' : 'נרשמתם. ברוכים הבאים, ' + regD.name + '.', 4200); keepSoon(500);
     const b = regBack; regBack = null; if (cur === regView) { typeof b === 'function' && b !== regView ? b() : home(); }
   }
   async function regDel(all) {
     const q = REG(); if (!q || regBusy) return; if (state.regSure !== all) { state.regSure = all; toast('לוחצים שוב כדי למחוק. אי אפשר לשחזר.', 4200); setTimeout(() => { state.regSure = null; }, 4500); return; } state.regSure = null; regBusy = true;
     try { await srvCall('/reg', Object.assign({ uid: q.id, utok: q.tok, del: 1 }, all ? { all: 1 } : {})); } catch (e) { if (e.code !== 403) { regBusy = false; return toast('אין חיבור לשרת עכשיו. לא נמחק כלום.', 5200); } }
-    regBusy = false; LS.set('masei.reg', null); LS.set('masei.rate', {}); LS.set('masei.pass', {}); if (all) { state.pts.forEach(x => { if (x.pub && !x.pub.trip) { delete x.pub; (x.media || []).forEach(m => { delete m.n; }); } }); savePts(); srvPull(true); } toast('ההרשמה נמחקה.'); home();
+    regBusy = false; LS.set('masei.reg', null); LS.set('masei.keep', null); LS.set('masei.rate', {}); LS.set('masei.pass', {}); if (all) { state.pts.forEach(x => { if (x.pub && !x.pub.trip) { delete x.pub; (x.media || []).forEach(m => { delete m.n; }); } }); savePts(); srvPull(true); } toast('ההרשמה נמחקה.'); home();
   }
   let regIn = null;
   async function regEnter(id, tok) {                 // a link that moves the registration to this phone: never without a question, since someone else may have sent it
-    if (!SRV) return; try { const j = await srvCall('/reg', { uid: id, utok: tok }); regIn = { id, tok, name: String(j.name || '').slice(0, 30), veh: j.veh || '', area: j.area || '', news: j.news ? 1 : 0 }; } catch (e) { return toast(e.code === 403 ? 'הקישור הזה לא תקף.' : 'אין חיבור לשרת עכשיו. פותחים את הקישור שוב כשיש קליטה.', 6000); }
+    if (!SRV) return; try { const j = await srvCall('/reg', { uid: id, utok: tok }); regIn = { id, tok, name: String(j.name || '').slice(0, 30), veh: j.veh || '', area: j.area || '', news: j.news ? 1 : 0, keep: j.kv ? 1 : undefined }; } catch (e) { return toast(e.code === 403 ? 'הקישור הזה לא תקף.' : 'אין חיבור לשרת עכשיו. פותחים את הקישור שוב כשיש קליטה.', 6000); }
     cur = home; view.innerHTML = `<h2>לחבר את הטלפון הזה?</h2><p class="lead2">הקישור מחבר את מסעי בטלפון הזה להרשמה של <b>${esc(regIn.name)}</b>. מאשרים רק אם זה אתם.</p><button class="cta" data-act="reginok">זה אני, לחבר</button><button class="btn2" data-act="home" style="margin-top:8px">לא עכשיו</button>`; snap('half');
   }
+  // ---------- what a registered user saved is kept for good (0.29): one private copy on the nonprofit's server, seen only with his key. Not registered: only on this phone.
+  // Two phones of one person: what changed here since the last copy wins here, everything else comes from the copy, and what was taken off in one place goes from the other.
+  const keepOn = () => { const q = REG(); return !!(SRV && q && q.keep === 1); }, keepSt = () => { const k = LS.get('masei.keep', null); return k && typeof k === 'object' ? { v: +k.v || 0, t: +k.t || 0, b: k.b && typeof k.b === 'object' ? k.b : {}, bad: k.bad || '' } : { v: 0, t: 0, b: {}, bad: '' }; };
+  let keepT = 0, keepBusy = false, keepAgain = false; const kh = o => { const t = JSON.stringify(o); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length.toString(36); };
+  const keepPt = x => { const y = Object.assign({}, x); delete y.media; return y; };
+  const keepLine = () => { const k = keepSt(); return !regOk() ? 'שמור רק בטלפון הזה.' : !keepOn() ? 'שמור רק בטלפון הזה, כי השמירה הקבועה כבויה.' : k.bad === 'big' ? 'יש יותר מדי מסלולים לעותק הקבוע. הם שמורים בטלפון.' : k.t ? `שמור קבוע, רק בשבילכם. עותק אחרון: ${new Date(k.t).toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric' })}, ${HM(new Date(k.t))}.` : 'העותק הקבוע יישמר כשתהיה קליטה.'; };
+  function keepSoon(ms) { if (!booted || !keepOn()) return; clearTimeout(keepT); keepT = setTimeout(keepSync, ms || 15000); }
+  const keepLocal = () => { const m = new Map(); for (const x of LS.arr('masei.pts')) if (x && x.id) m.set('p' + x.id, keepPt(x)); for (const x of LS.arr('masei.mine')) if (x && x.id) m.set('r' + x.id, x);
+    hist().forEach(x => m.set('h' + histKey(x), x)); LS.arr('masei.recent').forEach(x => { if (typeof x.name === 'string' && okP(x.p)) m.set('q' + x.name + '|' + x.kind, x); }); favs().forEach(x => m.set('f' + x, x)); return m; };
+  function keepJoin(L, R, B) {                       // three ways: here, the copy, and what both were at the last time
+    const out = new Map(); for (const k of new Set([...R.keys(), ...L.keys()])) { const l = L.get(k), q = R.get(k), was = B[k]; if (l && q) out.set(k, kh(l) === was ? q : l); else if (l) { if (was && kh(l) === was) continue; out.set(k, l); } else { if (was) continue; out.set(k, q); } } return out;
+  }
+  function keepApply(M, L) {                         // brings to the screen what came from the copy; never in the middle of a drive
+    let n = 0; for (const [k, x] of M) { const l = L.get(k); if (l && kh(l) === kh(x)) continue;
+      if (k[0] === 'p') { if (!okP(x.p) || typeof x.id !== 'string') continue; const i = state.pts.findIndex(q => q.id === x.id); if (i < 0) state.pts.push(x); else state.pts[i] = Object.assign({}, x, state.pts[i].media ? { media: state.pts[i].media } : {}); n++; }
+      else if (k[0] !== 'r') n++; else { state.routes = state.routes.filter(q => q.id !== x.id); const q = loadMine(x); if (q) { try { study(q); } catch (e) { /* shown without the check of the areas */ } n++; } } }
+    for (const k of L.keys()) if (!M.has(k)) { if (k[0] === 'p') state.pts = state.pts.filter(q => 'p' + q.id !== k); else if (k[0] === 'r' && k !== 'r' + state.sel) state.routes = state.routes.filter(q => 'r' + q.id !== k); n++; }
+    { const of = c => [...M].filter(q => q[0][0] === c).map(q => q[1]); LS.set('masei.hist', of('h').sort((a, b) => b.t - a.t).slice(0, 30)); LS.set('masei.recent', of('q').slice(0, 12)); LS.set('masei.fav', of('f').filter(x => typeof x === 'string').slice(0, 200)); }
+    if (n) { LS.set('masei.pts', state.pts); saveMine(); clearTimeout(keepT); drawPts(); refreshData(); if (cur === home) { homeStay = true; home(); } } return n;
+  }
+  async function keepSync() {
+    clearTimeout(keepT); if (!keepOn() || REST.on || navigator.onLine === false || !booted) return; if (keepBusy) { keepAgain = true; return; } if (state.nav || state.rec || state.plan) return keepSoon(120000); keepBusy = true; let back = 0;
+    try { for (let turn = 0; turn < 3; turn++) {
+      const k = keepSt(), j = await srvCall('/keep', { a: 'get', v: k.v }), L = keepLocal(); let R;
+      if (j.v === k.v) R = new Map([...L].filter(([i]) => k.b[i])); else { let d = {}; try { d = j.d ? JSON.parse(j.d) : {}; } catch (e) { d = {}; } R = new Map(); for (const x of Array.isArray(d.pts) ? d.pts : []) if (x && x.id) R.set('p' + x.id, x); for (const x of Array.isArray(d.mine) ? d.mine : []) if (x && x.id) R.set('r' + x.id, x); const z = d.etc && typeof d.etc === 'object' ? d.etc : {}; for (const x of Array.isArray(z.h) ? z.h : []) if (x && typeof x.n === 'string') R.set('h' + histKey(x), x); for (const x of Array.isArray(z.q) ? z.q : []) if (x && typeof x.name === 'string' && okP(x.p)) R.set('q' + x.name + '|' + x.kind, x); for (const x of Array.isArray(z.f) ? z.f : []) if (typeof x === 'string') R.set('f' + x, x); }
+      const M = j.v === k.v ? L : keepJoin(L, R, j.v ? k.b : {}), now = Object.fromEntries([...M].map(([i, x]) => [i, kh(x)])), same = j.v === k.v && Object.keys(now).length === Object.keys(k.b).length && Object.keys(now).every(i => now[i] === k.b[i]); let v = j.v;
+      if (!same && (j.v !== k.v ? M.size !== R.size || [...M].some(([i, x]) => !R.has(i) || kh(R.get(i)) !== now[i]) : true)) {
+        const d = JSON.stringify({ masei: 1, pts: [...M].filter(q => q[0][0] === 'p').map(q => q[1]), mine: [...M].filter(q => q[0][0] === 'r').map(q => q[1]), etc: Object.fromEntries(['h', 'q', 'f'].map(c => [c, [...M].filter(q => q[0][0] === c).map(q => q[1])])) }); if (new Blob([d]).size > 3.5e6) { LS.set('masei.keep', Object.assign(k, { bad: 'big' })); break; }
+        try { v = (await srvCall('/keep', { a: 'put', v: j.v, d })).v; } catch (e) { if (e.code === 409) continue; throw e; } }
+      LS.set('masei.keep', { v, t: Date.now(), b: now }); if (j.v !== k.v) back = keepApply(M, L); break; }
+    } catch (e) { /* no reception, or the server is busy: the next save or opening tries again */ }
+    keepBusy = false; { const e = $('#keepL'); if (e) e.textContent = keepLine(); } if (cur === regView) { const y = view.scrollTop; regView(); view.scrollTop = y; } if (keepAgain) { keepAgain = false; keepSoon(); } return back;
+  }
+  async function keepTog() { const q = REG(); if (!q) return; if (keepOn()) { try { await srvCall('/keep', { a: 'del' }); } catch (e) { return toast('אין חיבור לשרת עכשיו. לא שינינו כלום.', 4200); } LS.set('masei.reg', Object.assign(q, { keep: 0 })); LS.set('masei.keep', null); toast('העותק נמחק מהשרת. בטלפון הכול נשאר.', 4200); } else { LS.set('masei.reg', Object.assign(q, { keep: 1 })); LS.set('masei.keep', null); toast('שומרים עותק קבוע, רק בשבילכם.', 4200); keepSoon(300); } if (cur === regView) { const y = view.scrollTop; regView(); view.scrollTop = y; } else if (cur === home) { homeStay = true; home(); } }
+  function keepHome() {                              // in "mine": where what I saved is, in one line
+    if (!SRV || FRAMED) return ''; const n = state.pts.length + state.routes.filter(r => r.mine && !r.temp).length, q = REG();
+    return q && q.keep == null ? '<div class="how" style="margin:10px 0"><b>לשמור לכם את זה קבוע?</b><p>המסלולים, הנקודות, ומה שפתחתם וחיפשתם, בעותק פרטי בשרת של העמותה. רק אתם רואים, והוא עובר איתכם לטלפון חדש.</p><div class="two"><button class="cta" data-act="keeptog">כן, לשמור</button><button class="btn2" data-act="keepno">רק בטלפון</button></div></div>' : n ? `<p class="note"><span id="keepL">${keepLine()}</span>${q ? '' : ' נרשמים, וזה נשמר קבוע.'}</p>` : '';
+  }
+
   function regTouch() { const q = REG(); if (!SRV || !q || REST.on || navigator.onLine === false || Date.now() - (q.t || 0) < 25 * 864e5) return; srvCall('/reg', { uid: q.id, utok: q.tok }).then(() => LS.set('masei.reg', Object.assign(q, { t: Date.now() }))).catch(() => { /* another day */ }); }
   let stMk = [];
   function stPins(t) { stMk.forEach(m => m.remove()); stMk = !t ? [] : t.s.map((i, n) => { const x = ST.by.get(i), d = document.createElement('button'); d.className = 'stpin'; d.textContent = String(n + 1); d.addEventListener('click', ev => { ev.stopPropagation(); if (!state.nav) stGo(i); }); return mark(d, x.p, 'תחנה ' + (n + 1) + ': ' + x.n, {}); }); }
@@ -2199,6 +2325,7 @@
     pl.from = pl.from || (state.sel ? 'route' : 'home');
     cur = () => openPlace(pl, true); state.place = pl; setSpot(pl.p);
     const [E, N] = GEO.toITM(pl.p[0], pl.p[1]).map(Math.round), lat = pl.p[1].toFixed(5), lon = pl.p[0].toFixed(5), title = pl.kind === 'addr' ? pl.name + ', ' + pl.addr.town : pl.kind === 'grid' ? 'נקודת ציון' : pl.kind === 'track' && !pl.name ? 'דרך עפר' : dn(pl.name, pl.kind);
+    if (!still && !pl.form && !pl.live && !pl.sid && (pl.name || pl.kind === 'grid')) histAdd({ k: 'p', n: title, p: pl.p, d: pl.kind, a: pl.kind === 'addr' ? pl.addr : undefined });
     pl.title = title; pl.q = pl.kind === 'addr' ? addrText(pl.addr) : '';
     const kindTxt = pl.kind !== 'grid' && pl.kind !== 'point' && pl.name && KHE[pl.kind] ? ' · ' + KHE[pl.kind] : '';
     pl.share = { title: 'מסעי: ' + title, text: `📍 ${title}${kindTxt}\nנ"צ ${E}/${N} (רשת ישראל החדשה)\n\nפותחים במסעי:\n${APP_URL}#p=${lat},${lon}${pl.name ? '&n=' + linkName(pl.name) : ''}\n\nניווט ב-Waze:\nhttps://waze.com/ul?ll=${lat}%2C${lon}&navigate=yes\n\nמסעי · ניווט שטח של עמותת ידיעת דרך ישראל` };
@@ -2255,7 +2382,7 @@
   function openHer(id, still, from) {
     const h = HER && HER.by.get(id); if (!h) return;
     from = from || (still && state.her === id && state.herFrom) || (state.sel ? 'route' : 'home');
-    cur = () => openHer(id, true, from); state.place = { p: h.p, her: id, from }; state.her = id; state.herFrom = from; setSpot(h.p);
+    cur = () => openHer(id, true, from); state.place = { p: h.p, her: id, from }; state.her = id; state.herFrom = from; setSpot(h.p); if (!still && !state.nav) histAdd({ k: 'h', i: id, n: h.n, p: h.p });
     const near = state.routes.map(r => [r, distToRoute(r, h.p)]).filter(x => x[1] < 3000).sort((a, b) => a[1] - b[1]).slice(0, 4);
     const drive = !!state.nav;                       // in a drive the card is for reading only: nothing in it leads anywhere
     view.innerHTML = `<button class="back" data-act="${from}">› ${{ route: 'חזרה למסלול', results: 'חזרה לתוצאות', herlist: 'חזרה לרשימה', navbar: 'חזרה לנסיעה', around: 'חזרה ל"מה סביבנו"', trip: 'חזרה לסיכום' }[from] || 'חזרה'}</button>
@@ -2358,7 +2485,7 @@
     voiceUnlock();
   }
   async function herAloud(h) {
-    if (state.opts.herVoice === false || !voiceOn()) return; srvCount('listen');
+    if (state.opts.herVoice === false || !voiceOn()) return; srvCount('listen'); histAdd({ k: 'h', i: h.id, n: h.n, p: h.p, s: 1 });
     if (voiceIds().includes(h.id)) {
       const blob = await voiceGet(h.id);
       if (blob) try {
@@ -2664,6 +2791,8 @@
     if (/^#sos(?:&|$)/.test(H) && ($('#first') || {}).hidden) { if (document.body.classList.contains('rest')) { REST.emg = true; $('#rest').hidden = true; restView(); } else if (!state.nav && !state.rec) rescueView(); return true; }      // asked for on the car's screen, answered on the phone
     if (document.body.classList.contains('rest')) return false;          // on Shabbat and festivals a link waits, like the rest of the app
     if ($('#first') && !$('#first').hidden) return false;                // a first visit: the link opens after the terms are agreed to, not behind them
+    const du = /^#duel(?:=(\d{4}))?(?:&|$)/.exec(H); if (du) { if (!state.nav && !state.rec) { if (du[1]) duelOpen(du[1]); else duelView(); } return true; }
+    if (/^#near(?:&|$)/.test(H)) { if (!state.nav && !state.rec) nearView(); return true; }
     if (/^#reg(?:&|$)/.test(H)) { if (!state.nav && !state.rec) regOpen(home); return true; }                             // the one door for registration: the nonprofit's site and the game send here
     if (/^#(?:routes|climbs)(?:&|$)/.test(H)) { if (!state.nav && !state.rec) { if (/^#c/.test(H)) climbsView(); else { state.rtTab = /[&]t=tour/.test(H) ? 'tour' : 'all'; routesView(); } } return true; }
     const rg = /[#&]acc=([0-9a-f]{12})\.([0-9a-f]{32})(?:&|$)/.exec(H);
@@ -2908,7 +3037,7 @@
       d.removeAttribute('role');                          // it is a real button, so it keeps a button's role and only takes the label
     }
   }
-  const savePts = () => { LS.set('masei.pts', state.pts); drawPts(); return LS.arr('masei.pts').length === state.pts.length; };
+  const savePts = () => { LS.set('masei.pts', state.pts); drawPts(); keepSoon(); return LS.arr('masei.pts').length === state.pts.length; };
   const ptNear = p => state.pts.find(x => hav(x.p, p) < 12);
   const openPt = id => { const x = state.pts.find(q => q.id === id); if (x) openPlace({ name: x.name, kind: 'mine', p: x.p, sid: x.id, stay: true, from: x.rid && x.rid === state.sel ? 'route' : 'home' }); };
   // ---------- points inside a route: chosen freely on the map, or dropped with one tap while driving or recording ----------
@@ -3007,7 +3136,7 @@
   }
   function ptsView() {
     cur = ptsView;
-    view.innerHTML = backTo() + `<h2>הנקודות שלי</h2><p class="sub">שמורות במכשיר הזה. מה שהוספתם למפה של כולם מסומן בכרטיס של הנקודה.</p><ul class="list">${state.pts.map(x => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה שלי')}</b><small>${x.rid && state.routes.find(q => q.id === x.rid) ? 'במסלול ' + esc(state.routes.find(q => q.id === x.rid).name.slice(0, 26)) + ' · ' : ''}${esc((x.note || '').slice(0, 70)) || new Date(x.t).toLocaleDateString('he-IL')}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
+    view.innerHTML = backTo() + `<h2>הנקודות שלי</h2><p class="sub">${keepLine()} מה ששיתפתם מסומן בכרטיס של הנקודה.</p><ul class="list">${state.pts.map(x => `<li><button class="row" data-pt="${esc(x.id)}">${kindIcon('mine')}<span><b>${esc(x.name || 'נקודה שלי')}</b><small>${x.rid && state.routes.find(q => q.id === x.rid) ? 'במסלול ' + esc(state.routes.find(q => q.id === x.rid).name.slice(0, 26)) + ' · ' : ''}${esc((x.note || '').slice(0, 70)) || new Date(x.t).toLocaleDateString('he-IL')}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
   }
 
@@ -3043,21 +3172,21 @@
   }
   const usrRow = (u, sub) => `<li><button class="row" data-act="usr" data-id="${u.id}">${kindIcon('user')}<span><b>${esc(u.name)}</b><small>${[sub, u.note ? esc(u.note.slice(0, 50)) : '', (u.med || []).length ? plural(u.med.length, 'קובץ אחד', 'קבצים') : ''].filter(Boolean).join(' · ')}</small></span><span class="chev">‹</span></button></li>`;
   function pubHTML(x) {                              // the part of "my point" that says whether others see it
-    if (!SRV) return ''; const P = x.pub; if (!P) return '<button class="btn2" data-act="ptpub">להוסיף למפה של כולם</button>';
+    if (!SRV) return ''; const P = x.pub; if (!P) return '<p class="note"><b>שמור רק אצלכם.</b></p><button class="btn2" data-act="ptpub">לשתף עם כולם, אחרי אישור</button>';
     const n = (x.media || []).filter(m => !m.n).length, cr = P.trip && crews().find(c => c.id === P.trip), who = P.trip ? 'למשתתפי הטיול' + (cr ? ' "' + esc(cr.trip.name.slice(0, 40)) + '"' : '') : 'לכל משתמשי מסעי';
-    return `<p class="note"><b>${P.off ? 'מנהל המערכת הסיר את הנקודה מהמפה של כולם.' : pubBusy.has(x.id) ? 'שולח…' : P.wait ? 'מחכה לקליטה, ותישלח לבד.' : P.hold ? 'נשלחה, ומחכה לאישור. עד אז היא רק אצלכם.' : 'הנקודה מוצגת ' + who + '.'}</b>${P.off ? '' : (x.media || []).some(m => m.n) ? ' תמונות וסרטונים מופיעים אחרי אישור.' : ''}${n && P.id && !P.wait ? ` ${plural(n, 'קובץ אחד עוד לא נשלח', 'קבצים עוד לא נשלחו')}.` : ''}</p>
-      <div class="two">${P.off || pubBusy.has(x.id) ? '' : `<button class="btn2" data-act="ptpubgo">${P.wait ? 'לנסות עכשיו' : 'עדכון אצל כולם'}</button>`}<button class="btn2" data-act="ptunpub">הסרה מהמפה של כולם</button></div>`;
+    return `<p class="note"><b>${P.off ? 'מנהל המערכת הסיר את הנקודה מהמפה של כולם.' : pubBusy.has(x.id) ? 'שולח…' : P.wait ? 'מחכה לקליטה, ותישלח לבד.' : !P.trip && P.id && !srvData().pts.some(q => q.id === P.id) ? 'נשלחה, ומחכה לאישור. עד אז היא רק אצלכם.' : 'הנקודה מוצגת ' + who + '.'}</b>${P.off ? '' : (x.media || []).some(m => m.n) ? ' תמונות וסרטונים מופיעים אחרי אישור.' : ''}${n && P.id && !P.wait ? ` ${plural(n, 'קובץ אחד עוד לא נשלח', 'קבצים עוד לא נשלחו')}.` : ''}</p>
+      <div class="two">${P.off || pubBusy.has(x.id) ? '' : `<button class="btn2" data-act="ptpubgo">${P.wait ? 'לנסות עכשיו' : 'שליחת השינוי לאישור'}</button>`}<button class="btn2" data-act="ptunpub">הסרה מהמפה של כולם</button></div>`;
   }
   let pubTo = '';
   function pubView() {
     const pl = state.place, x = pl && state.pts.find(q => q.id === pl.sid); if (!x) return home(); cur = pubView;
     const live = crews().filter(crewLive), med = x.media || [], v = med.some(m => m.v); if (!live.some(c => c.id === pubTo)) pubTo = '';
-    view.innerHTML = `<button class="back" data-act="ptcancel">› חזרה לנקודה</button><h2>להוסיף למפה של כולם</h2>
+    view.innerHTML = `<button class="back" data-act="ptcancel">› חזרה לנקודה</button><h2>לשתף עם כולם</h2>
       <p class="lead2"><b>${esc(x.name || 'נקודה')}</b>${x.note ? '<br>' + esc(x.note) : ''}${med.length ? '<br>' + plural(med.length, 'קובץ אחד', 'קבצים') : ''}</p>
       ${live.length ? `<h3>מי יראה?</h3><div class="seg wrap" role="radiogroup" aria-label="מי יראה?">${[['', 'כל משתמשי מסעי']].concat(live.map(c => [c.id, 'רק הטיול: ' + c.trip.name.slice(0, 34)])).map(o => `<button role="radio" aria-checked="${pubTo === o[0]}" class="${pubTo === o[0] ? 'on' : ''}" data-act="pubto" data-id="${o[0]}">${esc(o[1])}</button>`).join('')}</div>` : ''}
       ${regOk() && !pubTo ? `<p class="sub">מופיע בשם <b>${esc(REG().name)}</b>.</p>` : `<label class="lbl" for="pubBy">שם או כינוי שיופיע ליד הנקודה (לא חובה)</label><input class="field" id="pubBy" maxlength="30" autocomplete="off" value="${esc(String(LS.get('masei.nick', '') || '').slice(0, 30))}">`}
-      ${regOk() || pubTo ? '<button class="cta" data-act="ptpubok">הוספה למפה</button>' : '<button class="cta" data-act="regpub">הרשמה של חצי דקה, והנקודה מופיעה מיד</button><button class="btn2" data-act="ptpubok" style="margin-top:8px">בלי הרשמה: לשלוח, ולחכות לאישור</button>'}
-      <p class="note">${regOk() || pubTo ? 'השם, ההערה והמיקום של הנקודה מופיעים מיד.' : 'בלי הרשמה אף אחד לא רואה את הנקודה עד שמנהל המערכת מאשר אותה, וזה יכול לקחת זמן.'} תמונות וסרטונים מופיעים אחרי אישור של מנהל המערכת. לא נשלחים טלפון או המיקום שלכם עכשיו.${v ? ' בקובץ של סרטון עשוי להישמר גם המקום שבו צולם.' : ''}</p>
+      <button class="cta" data-act="ptpubok">${pubTo ? 'הוספה לטיול' : 'שליחה לאישור'}</button>
+      <p class="note">${pubTo ? 'רואים אותה רק מי שיש לו את הקישור לטיול.' : 'עד שמנהל המערכת מאשר, הנקודה רק אצלכם. אחרי האישור כולם רואים את השם, ההערה והמיקום שלה.'} תמונות וסרטונים מופיעים אחרי אישור של מנהל המערכת. לא נשלחים טלפון או המיקום שלכם עכשיו.${v ? ' בקובץ של סרטון עשוי להישמר גם המקום שבו צולם.' : ''}</p>
       <p class="note">מוסיפים רק מה שצילמתם בעצמכם, בלי אנשים שלא הסכימו. אפשר לערוך ולהסיר בכל זמן, מהטלפון הזה.</p>`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
   }
@@ -3216,7 +3345,7 @@
     if (a === 'crewready') { if (!c.me) { toast('קודם מסמנים מי אתם.'); crewD = null; return crewMeView(); } c.me.ready = c.me.ready ? 0 : 1; const on = c.me.ready; crewKeep(c); buzz(); crewStay(); const k = await crewMeSend(c); if (k) try { state.crew = await crewPull(c.id); } catch (e) { /* later */ } if (cur === crewView) crewStay(); if (on) toast(k ? 'סומן. עכשיו אפשר לספר לקבוצה.' : 'סומן בטלפון. יישלח לבד כשתהיה קליטה.'); return; }
     if (a === 'crewtell') return sendText('מוכן לטיול', crewReadyText(c)); if (a === 'crewshare') return crewSend(c); if (a === 'crewmap') return crewMap();
     if (a === 'crewroute') { const r = crewRoute(id); return r ? openRoute(r.id) : openLink('#' + id); }
-    if (a === 'crewpt') { pubTo = c.id; home(); toast('נוגעים במפה במקום של הנקודה, או בוחרים נקודה שלכם. שומרים, מוסיפים תמונה, ואז "להוסיף למפה של כולם" ובוחרים את הטיול.', 9000); return; }
+    if (a === 'crewpt') { pubTo = c.id; home(); toast('נוגעים במפה במקום של הנקודה, או בוחרים נקודה שלכם. שומרים, מוסיפים תמונה, ואז "לשתף עם כולם" ובוחרים את הטיול.', 9000); return; }
     if (a === 'crewdrop' || a === 'crewdel') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי ' + (a === 'crewdel' ? 'למחוק אצל כולם' : 'להסיר'); return; } if (a === 'crewdel') try { await srvCall('/trip', { id: c.id, key: c.key, del: 1 }); } catch (e) { if (e.code !== 404) return toast('אין חיבור לשרת. מנסים שוב.'); } LS.set('masei.crew', crews().filter(x => x.id !== c.id)); state.crew = null; crewD = null; home(); toast(a === 'crewdel' ? 'הטיול נמחק.' : 'הטיול הוסר מהטלפון.'); }
   }
   const crewHome = () => { const a = crews().filter(crewLive).sort((p, q) => p.trip.date < q.trip.date ? -1 : 1); return !SRV || !a.length ? '' : `<ul class="list crewh">${a.slice(0, 3).map(c => `<li><button class="row" data-act="crew" data-id="${c.id}"><i class="ki${c.me && c.me.ready ? ' on' : ''}"><svg viewBox="0 0 24 24">${c.me && c.me.ready ? G.check : G.line}</svg></i><span><b>${esc(c.trip.name)}</b><small>${crewWhen(c.trip)} · ${c.me && c.me.ready ? 'אתם מוכנים' : 'מתכוננים בבית'}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`; };
@@ -4730,6 +4859,7 @@
     const selR = () => state.routes.find(r => r.id === state.sel);
     if (t.dataset.pk) { const c = state.crew; if (!okCrew(c)) return; c.pk = Object.assign({}, c.pk || {}); if (c.pk[t.dataset.pk]) delete c.pk[t.dataset.pk]; else c.pk[t.dataset.pk] = 1; crewKeep(c); return crewStay(); }
     if (t.dataset.act && /^(goboard|go1|gopost|op(view|board|save|off)|crewpost|trippost|post(back|send|save|copy))$/.test(t.dataset.act)) return goAct(t.dataset.act, t);
+    if (t.dataset.act && /^duel./.test(t.dataset.act)) return duelAct(t.dataset.act, t);
     if (t.dataset.act && /^crew/.test(t.dataset.act)) return crewAct(t.dataset.act, t);
     if (t.classList.contains('check')) return t.classList.toggle('on');
     if (t.dataset.route) { setSpot(null); return openRoute(t.dataset.route); }
@@ -4830,7 +4960,7 @@
       case 'ptpubok': case 'ptpubgo': { const pl = state.place, x = pl && state.pts.find(q => q.id === pl.sid); if (!x) break;
         if (t.dataset.act === 'ptpubok') { const e = $('#pubBy'), by = (e ? e.value : (REG() || { name: '' }).name).trim().slice(0, 30); LS.set('masei.nick', by); x.pub = Object.assign({ by }, pubTo ? { trip: pubTo } : {}); }
         const tr = x.pub.trip; pl.form = false; openPlace(pl, true);
-        ptPush(x).then(k => { toast(k ? (tr ? 'נוסף לטיול.' : x.pub && x.pub.hold ? 'נשלח, ומחכה לאישור.' : 'נוסף למפה של כולם. תודה, זה עוזר למי שיבוא אחריכם.') : k === null ? 'השרת לא קיבל את הנקודה.' : 'אין קליטה עכשיו. הנקודה תישלח לבד כשתהיה.', 5600); if (k && tr) crewPull(tr).then(c => { if (state.crew && state.crew.id === tr) state.crew = c; }, () => {}); }); break; }
+        ptPush(x).then(k => { toast(k ? (tr ? 'נוסף לטיול.' : x.pub && x.pub.hold ? 'נשלח, ומחכה לאישור.' : 'נשלח לאישור. עד אז זה רק אצלכם. תודה.') : k === null ? 'השרת לא קיבל את הנקודה.' : 'אין קליטה עכשיו. הנקודה תישלח לבד כשתהיה.', 5600); if (k && tr) crewPull(tr).then(c => { if (state.crew && state.crew.id === tr) state.crew = c; }, () => {}); }); break; }
       case 'ptunpub': { const pl = state.place, x = pl && state.pts.find(q => q.id === pl.sid); if (!x) break; t.disabled = true; ptUnpub(x).then(k => { toast(k ? 'הנקודה הוסרה מהמפה של כולם. אצלכם היא נשארה.' : 'אין חיבור לשרת. מנסים שוב כשיש קליטה.', 5200); if (k) srvPull(true); ptRedraw(x); }); break; }
       case 'usr': openUsr(t.dataset.id); break;
       case 'howsend': sendText('מסעי: ניווט שטח 4X4', HOWTXT); break;
@@ -4875,6 +5005,16 @@
       case 'tellhome': tellHome(); break;
       case 'who': whoSet(t.dataset.v); break;
       case 'masa': masaSend(); break;
+      case 'mtab': mtabSet(t.dataset.v); break;
+      case 'tellus': sendTo('מסעי, גרסה ' + APP_V + '. מה עבד: \nמה לא: \nמה הייתי מוסיף: '); break;
+      case 'hist': histGo(t.dataset.v); break;
+      case 'histq': { const x = LS.arr('masei.recent').filter(q => typeof q.name === 'string' && okP(q.p))[+t.dataset.v]; if (x) go(x); break; }
+      case 'histdel': LS.set('masei.hist', []); LS.set('masei.recent', []); keepSoon(500); homeStay = true; home(); toast('ההיסטוריה נוקתה.'); break;
+      case 'keeptog': keepTog(); break;
+      case 'keepno': { const q = REG(); if (q) LS.set('masei.reg', Object.assign(q, { keep: 0 })); homeStay = true; home(); break; }
+      case 'duel': duelView(); break;
+      case 'nearduel': { const n = nearOn(), b = btOn(), v = t.dataset.v; duelOpen(duelCode([v, v.length === 6 ? (b || {}).id || '' : (n || {}).id || ''])); break; }
+      case 'bthail': btAct(t.dataset.v, t.dataset.k); break; case 'btyes': btAct(t.dataset.v, 'yes'); break; case 'btno': btAct(t.dataset.v, 'no'); break; case 'bthide': btAct(t.dataset.v, 'hide'); break;
       case 'near': nearView(); nearTick(true); break;
       case 'nearon': nearStart(); break;
       case 'nearoff': nearStop(); nearView(); break;
@@ -4904,7 +5044,7 @@
       case 'recdrop': { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי למחוק את ההקלטה'; break; } const q = state.rec; if (!q) break; q.pts = []; recStop(); break; }
       case 'trailkeep': { const g = state.trail; if (!g) break; state.trail = null; const q = makeRoute('rec' + Date.now(), 'הדרך שנסעתי ' + new Date().toLocaleDateString('he-IL', { timeZone: TZ }), g.pts), k = addMine(q, g.pts, true); refreshData(); openRoute(q.id); toast(k ? 'נשמר במסלולים שלי.' : 'במכשיר אין מקום לשמור אותו.'); break; }
       case 'tripdel': { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי למחוק'; break; } const g = state.trip; if (!g) break; LS.set('masei.trips', tripList().filter(x => x.id !== g.id)); state.trip = null; tripList().length ? tripLogView() : home(); toast('הנסיעה נמחקה מהיומן.', 2400); break; }
-      case 'recentdel': LS.set('masei.recent', []); searchView([], ''); break;
+      case 'recentdel': LS.set('masei.recent', []); keepSoon(500); searchView([], ''); break;
       case 'ptmove': { const x = state.place && state.pts.find(q => q.id === state.place.sid); if (!x) break; state.pick = { pt: x.id }; pickBar(); break; }
       case 'backup': backupView(); break;
       case 'bkout': backupOut(); break;
@@ -4982,7 +5122,7 @@
       case 'regsend': regSend(); break;
       case 'regdel': regDel(t.dataset.v === '1'); break;
       case 'regmove': { const q = REG(); if (q) (navigator.clipboard ? navigator.clipboard.writeText(APP_URL + '#acc=' + q.id + '.' + q.tok) : Promise.reject()).then(() => toast('הקישור הועתק. שולחים אותו רק לעצמכם.', 4200), () => toast('ההעתקה חסומה כאן.')); break; }
-      case 'reginok': if (regIn) { LS.set('masei.reg', Object.assign(regIn, { t: Date.now() })); LS.set('masei.nick', regIn.name); toast('הטלפון מחובר. שלום, ' + regIn.name + '.'); regIn = null; } home(); break;
+      case 'reginok': if (regIn) { LS.set('masei.reg', Object.assign(regIn, { t: Date.now() })); LS.set('masei.nick', regIn.name); toast('הטלפון מחובר. שלום, ' + regIn.name + '.'); regIn = null; keepSync().then(n => { if (n) toast(`חזרו אליכם ${n} מסלולים ונקודות.`, 5200); }); } home(); break;
       case 'regpub': regOpen(() => pubView()); break;
       case 'read': readView(); break;
       case 'passopen': passOpen(); break;
@@ -5036,6 +5176,7 @@
   const onActSafe = e => { try { onAct(e); } catch (x) { failed('tap', x); } };
   view.addEventListener('click', onActSafe); ['#navFabs', '#navTop', '#navCard'].forEach(q => $(q).addEventListener('click', onActSafe));
   view.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.rf; if (!k) return; state.rtF = Object.assign(RF(), { [k]: e.target.value }); state.rtScroll = view.scrollTop; routesView(); const s = view.querySelector(`[data-rf=${k}]`); if (s) s.focus(); });
+  view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('rmore')) LS.set('masei.rmore', e.target.open ? 1 : 0); }, true);      // whoever opened "more about the route" finds it open next time
   view.addEventListener('change', e => { if (e.target.id === 'bkFile' && e.target.files[0]) backupIn(e.target.files[0]); });
   // On the low home board the wheel, or the keyboard moving on, opens the whole of it.
   { view.addEventListener('wheel', e => { if (sheet.classList.contains('low') && e.deltaY > 8) snap('full', 1); }, { passive: true });

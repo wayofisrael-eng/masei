@@ -3,7 +3,7 @@ import sys, json, asyncio, os, datetime
 from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright
 URL = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__)); bad = []; T0 = datetime.datetime.now(ZoneInfo('Asia/Jerusalem')).date()
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 def ok(n, c, x=''):
     if not c: bad.append(n)
     print(('PASS ' if c else 'FAIL ') + n + ((' | ' + str(x)[:500]) if not c else ''), flush=True)

@@ -4,7 +4,7 @@ usage: python3 -I tools/near_test.py URL web/app/heritage.json web/app/routes.js
 import sys, re, json, math, asyncio
 from playwright.async_api import async_playwright
 URL = sys.argv[1]; H = json.load(open(sys.argv[2], encoding='utf-8'))['places']
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 bad = []
 def ok(n, c, x=''):
     if not c: bad.append(n)

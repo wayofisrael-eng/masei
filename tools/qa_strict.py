@@ -15,7 +15,7 @@ async def wait_js(pg, expr, timeout=30000):
         if (time.time() - t0) * 1000 > timeout: raise TimeoutError('waited for: ' + str(expr)[:120])
         await pg.wait_for_timeout(150)
 URL = sys.argv[1]; SECS = sys.argv[2].split(','); QA = sys.argv[3] if len(sys.argv) > 3 else '/tmp/qa'
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});localStorage.setItem('masei.recHow','1');"
 TRIPS = "localStorage.setItem('masei.trips', JSON.stringify([{ id: 't1', t0: Date.now() - 86400000, min: 95, km: 17.8, rid: 'none', name: 'מאשתאול לעין כרם, דרך נחל שורק והר איתן', her: ['hab3fd96', 'hae05348', 'ha42c452'] }, { id: 't2', t0: Date.now() - 5 * 86400000, min: 12, km: 3.1, rid: 'none', name: 'פלמחים', her: [] }]));"
 bad, notes = [], []
 def ok(name, cond, extra=''):

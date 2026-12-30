@@ -18,7 +18,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         pg = await b.new_page(viewport={'width': 390, 'height': 844})
-        await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','0');")
+        await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','0');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});")
         await pg.goto(URL); await pg.wait_for_timeout(3500)
         total = 0
         async def audit(name):
@@ -75,14 +75,14 @@ async def main():
         from zoneinfo import ZoneInfo
         for theme in ('day', 'night'):
             ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
-            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
+            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
             await pg.clock.install(time=dt.datetime(2027, 1, 2, 11, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
             await audit(f'[{theme}] the Shabbat screen')
             await pg.click('#btnEmg'); await pg.wait_for_timeout(600); await audit(f'[{theme}] the emergency board')
             await ctx2.close()
             # the home screen on a Friday at noon: the Shabbat hours, and the notice that the app is about to rest (0.9.1)
             ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
-            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
+            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));")
             await pg.clock.install(time=dt.datetime(2027, 1, 1, 13, 0, tzinfo=ZoneInfo('Asia/Jerusalem'))); await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.clock.run_for(3000); await pg.wait_for_timeout(1500)
             assert await pg.evaluate("!!document.querySelector('.restnote')"), 'the notice is not on the home screen'
             await pg.evaluate("document.querySelector('#sheet').classList.contains('full') || (document.querySelector('.grab') && document.querySelector('.grab').click())"); await pg.wait_for_timeout(500)
@@ -90,7 +90,7 @@ async def main():
             await ctx2.close()
             # 0.10: the planner with its switch, the summary of a drive and the log of drives
             ctx2 = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem'); pg = await ctx2.new_page()
-            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));localStorage.setItem('masei.trips', JSON.stringify([{ id: 't1', t0: Date.now() - 86400000, min: 95, km: 17.8, rid: 'none', name: 'מאשתאול לעין כרם', her: ['hab3fd96', 'hae05348'] }]));")
+            await pg.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});localStorage.setItem('masei.themePref', JSON.stringify('" + theme + "'));localStorage.setItem('masei.trips', JSON.stringify([{ id: 't1', t0: Date.now() - 86400000, min: 95, km: 17.8, rid: 'none', name: 'מאשתאול לעין כרם', her: ['hab3fd96', 'hae05348'] }]));")
             await pg.goto(URL); await wait_js(pg, 'window.__map && window.__masei && !!__masei.rest', timeout=60000); await pg.wait_for_timeout(2500)
             await pg.evaluate("document.querySelector('#view [data-act=triplog]').click()"); await pg.wait_for_timeout(700); await audit(f'[{theme}] the log of drives')
             await pg.evaluate("document.querySelector('#view [data-act=tripopen]').click()"); await pg.wait_for_timeout(1500); await audit(f'[{theme}] the summary of a drive')

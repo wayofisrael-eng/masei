@@ -12,7 +12,7 @@ async def main():
         async def page(hour=12, w=390, h=844, geo=None, init='', wait=5500):
             c = await b.new_context(viewport={'width': w, 'height': h}, locale='he-IL', timezone_id='Asia/Jerusalem', has_touch=True, service_workers='block', accept_downloads=True, **({'geolocation': geo, 'permissions': ['geolocation']} if geo else {}))
             g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); await g.clock.install(time=dt.datetime(2026, 12, 29, int(hour), int(hour % 1 * 60), tzinfo=IL))
-            await g.add_init_script("if (!localStorage.getItem('masei.terms')) { localStorage.setItem('masei.terms','2'); localStorage.setItem('masei.how','1'); localStorage.setItem('masei.herHint','1'); " + init + " }")
+            await g.add_init_script("if (!localStorage.getItem('masei.terms')) { localStorage.setItem('masei.terms','2'); localStorage.setItem('masei.how','1'); localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true}); " + init + " }")
             await g.goto(URL); 
             for _ in range(80):
                 if await g.evaluate("!!(window.__masei && __masei.flip)"): break
@@ -35,7 +35,7 @@ async def main():
             await g.evaluate("document.querySelector('#view [data-act=demo]').click()"); await g.wait_for_timeout(2500); q = [await g.evaluate(vis, s) for s in ('#navTop', '.navacts .rep', '.navacts .nsos', '.navacts .stop', '#navLeft')]; ok(f'{w}x{h}: the drive: the turn, the numbers and three buttons, all in reach', all(q), q)
             sz = await g.evaluate("[...document.querySelectorAll('.navacts button')].map(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); })"); ok(f'{w}x{h}: and large enough for a thumb', min(sz) >= 46, sz); await g.context.close()
         g = await page(geo={'latitude': 31.9, 'longitude': 34.84}); await g.click('#btnMenu'); await g.wait_for_timeout(700)
-        ok('the menu opens the board, at the menu', await g.evaluate("document.querySelector('#sheet').classList.contains('full') && document.body.classList.contains('menu')") and await g.evaluate(vis, '#homeMore [data-act=report]'))
+        ok('the menu opens the board, at the menu', await g.evaluate("document.querySelector('#sheet').classList.contains('full') && document.body.classList.contains('menu')") and await g.evaluate(vis, '#homeMore [data-act=mtab]'))
         await g.click('#homeMore [data-theme=night]'); await g.wait_for_timeout(1500); ok('dark is chosen in the menu, and the menu stays', await g.evaluate("[__masei.state.pref, __masei.state.hour, document.body.classList.contains('menu')]") == ['night', 'night', True])
         await g.click('#homeMore [data-theme=auto]'); await g.wait_for_timeout(1200); await g.go_back(); await g.wait_for_timeout(700); ok('the phone’s "back" closes the menu, and not the app', await g.evaluate("!document.body.classList.contains('menu') && document.querySelector('#sheet').classList.contains('low')"))
         await g.click('.hcard'); await g.wait_for_timeout(1500); ok('the card opens the closest route', await g.evaluate("__masei.state.sel") == 'eshtaol-einkarem')

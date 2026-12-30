@@ -9,7 +9,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); errs = []
         async def drive(rid, w=390, h=844, theme='day', opts='', frac=0.0):
             c = await b.new_context(viewport={'width': w, 'height': h}, locale='he-IL', timezone_id='Asia/Jerusalem', has_touch=True, service_workers='block', geolocation={'longitude': 34.9, 'latitude': 31.5}, permissions=['geolocation'])
-            g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); await g.add_init_script("localStorage.setItem('masei.terms','2'); localStorage.setItem('masei.how','1'); localStorage.setItem('masei.herHint','1'); localStorage.setItem('masei.theme','\"%s\"');%s" % (theme, opts))
+            g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); await g.add_init_script("localStorage.setItem('masei.terms','2'); localStorage.setItem('masei.how','1'); localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true}); localStorage.setItem('masei.theme','\"%s\"');%s" % (theme, opts))
             await g.goto(URL + '#t=' + rid)
             for _ in range(80):
                 if await g.evaluate("!!(window.__masei && window.__map && document.querySelector('#view [data-act=go]'))"): break

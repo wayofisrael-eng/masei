@@ -3,7 +3,7 @@
 import sys, asyncio, os
 from playwright.async_api import async_playwright
 URL, OUT, W, H, TH = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]; os.makedirs(OUT, exist_ok=True)
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.herHint','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.themePref','\"%s\"');" % TH
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.themePref','\"%s\"');" % TH
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])

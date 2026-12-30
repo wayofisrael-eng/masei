@@ -14,11 +14,11 @@ async def main():
             q = rt.request; path = '/' + q.url.split('amazonaws.com/')[1].split('?')[0]; H = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}
             if q.method == 'OPTIONS': return await rt.fulfill(status=204, headers=H)
             if path == '/data': return await rt.fulfill(json={'times': {}, 'notes': [], 'pts': [], 'go': [], 'reps': [], 'calls': [], 'hid': [], 'rates': {}, 'passes': PS}, headers=H)
-            if q.method == 'POST' and path != '/count': sent.append((path, json.loads(q.post_data or '{}')))
+            if q.method == 'POST' and path not in ('/count', '/keep'): sent.append((path, json.loads(q.post_data or '{}')))
             return await rt.fulfill(json={'ok': 1, 'id': 'ab' * 6, 'tok': 'cd' * 16} if path == '/reg' else {'ok': 1}, headers=H)
         cat = json.load(open('web/app/catalog.json')); T = [x for x in cat['items'] if x['t'] == 'tour']; t = T[0]; PS = {'r:' + t['id']: [2, 3, '2026-11', 1, [[1, 2], [0, 1]]]}
         await cx.route(re.compile('amazonaws.com/'), srv)
-        await pg.add_init_script("if(!localStorage.getItem('masei.terms')){localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1')}localStorage.setItem('masei.srv.test',JSON.stringify('https://2aej9317wf.execute-api.il-central-1.amazonaws.com'));")
+        await pg.add_init_script("if(!localStorage.getItem('masei.terms')){localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true})}localStorage.setItem('masei.srv.test',JSON.stringify('https://2aej9317wf.execute-api.il-central-1.amazonaws.com'));")
         await pg.goto(URL + '#routes&t=tour'); await pg.wait_for_timeout(9000); tx = lambda: pg.inner_text('#view')
         v = await tx(); ok('the list opens from a link, at our own drives', 'מסלולים שבנינו' in v and await pg.locator('#view [data-cat-id^="to-"]').count() == len(T), await pg.locator('#view [data-cat-id^="to-"]').count()); await pg.screenshot(path='/tmp/rt/a1.png')
         await pg.goto('about:blank'); await pg.goto(URL + '#ln=' + t['id']); await pg.wait_for_timeout(3500); v = await tx()

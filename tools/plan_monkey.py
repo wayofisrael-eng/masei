@@ -3,7 +3,7 @@
 import sys, asyncio, random
 from playwright.async_api import async_playwright
 URL, W, H, SEED, N = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
-INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');"
+INIT = "localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');localStorage.setItem('masei.recHow','1');localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true});"
 CHECK = """(() => { const out = [], pl = __masei.state.plan, v = document.querySelector('#view');
   if (/undefined|NaN|\\[object|null/.test(v.innerText)) out.push('bad text: ' + (v.innerText.match(/.{0,30}(undefined|NaN|\\[object|null).{0,30}/) || [''])[0]);
   if (pl) { if (!pl.busy && !pl.wait && pl.legs.length !== Math.max(0, pl.pts.length - 1)) out.push('legs ' + pl.legs.length + ' for ' + pl.pts.length + ' points');

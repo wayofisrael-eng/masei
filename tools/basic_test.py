@@ -12,7 +12,7 @@ async def main():
         async def page(geo=None, init=''):
             c = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', timezone_id='Asia/Jerusalem', has_touch=True, service_workers='block', geolocation=geo, permissions=['geolocation', 'clipboard-read', 'clipboard-write'] if geo else [])
             g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); g.on('console', lambda m: errs.append(m.text[:200]) if 'MASEIERR' in m.text else None); g.on('dialog', lambda d: errs.append('DIALOG'))
-            await g.add_init_script("if (!localStorage.getItem('masei.terms')) { localStorage.setItem('masei.terms','2'); localStorage.setItem('masei.how','1'); localStorage.setItem('masei.recHow','1'); localStorage.setItem('masei.herHint','1'); " + init + " } window.__sent = []; navigator.share = d => { __sent.push(d); return Promise.resolve(); };")
+            await g.add_init_script("if (!localStorage.getItem('masei.terms')) { localStorage.setItem('masei.terms','2'); localStorage.setItem('masei.how','1'); localStorage.setItem('masei.recHow','1'); localStorage.setItem('masei.herHint','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true}); " + init + " } window.__sent = []; navigator.share = d => { __sent.push(d); return Promise.resolve(); };")
             await up(g); return g
         async def up(g):
             await g.goto(URL)

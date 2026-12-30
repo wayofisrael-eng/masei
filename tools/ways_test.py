@@ -8,7 +8,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']); errs = []
         async def page(lon, lat):
             c = await b.new_context(viewport={'width': 390, 'height': 844}, locale='he-IL', has_touch=True, service_workers='block', permissions=['geolocation'], geolocation={'longitude': lon, 'latitude': lat, 'accuracy': 8}); g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e)))
-            await g.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1')"); return c, g
+            await g.add_init_script("localStorage.setItem('masei.terms','2');localStorage.setItem('masei.how','1');new MutationObserver(()=>{document.querySelectorAll('.mpane[hidden]').forEach(e=>{e.hidden=false});document.querySelectorAll('details.mmore:not([open])').forEach(e=>{e.open=true})}).observe(document,{subtree:true,childList:true})"); return c, g
         V = "document.querySelector('#view').innerText"
         async def until(g, js, s=60):
             for _ in range(s * 4):
