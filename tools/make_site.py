@@ -55,6 +55,7 @@ for g in (man.get('graph') or {}).get('bands', []):                 # the road n
     assert os.path.getsize(os.path.join(out, g['url'])) == g['bytes']
 shutil.copyfile(os.path.join(src, 'houses.json'), os.path.join(out, 'houses.json'))          # the house numbers: not part of the shell, fetched when a number is first searched for
 shutil.copytree(os.path.join(src, 'welcome'), os.path.join(out, 'welcome'), dirs_exist_ok=True)      # the introduction page: not kept on phones, always from the network
+shutil.copytree(os.path.join(src, 'rs'), os.path.join(out, 'rs'), dirs_exist_ok=True)      # photos of rescues: from the network, when the screen is opened
 shutil.copyfile(os.path.join(src, 'admin.js'), os.path.join(out, 'admin.js'))                 # the approval page: not part of the app and not kept on phones
 open(os.path.join(out, 'admin.html'), 'w', encoding='utf-8').write(open(os.path.join(src, 'admin.html'), encoding='utf-8').read().replace('SERVER', 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'))
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
