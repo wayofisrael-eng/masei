@@ -1,43 +1,100 @@
 package il.co.wayofisrael.masei;
 
-import android.app.Activity;
+import android.Manifest;
+import android.content.ClipData;
 import android.content.Intent;
-import android.content.pm.ResolveInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Base64;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
 import android.widget.Toast;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
-import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-/**
- * Opens Masei, and nothing more: no wrapper and no screen of its own. First the Masei that was already saved from Chrome (full screen, with
- * everything that is kept in it), then Chrome, then any browser. One that refuses to open gives way to the next.
- */
-public class MainActivity extends Activity {
+/** Masei on the phone, full screen. What is saved here (maps, routes) is what the car's screen has too. */
+public class MainActivity extends ComponentActivity {
+    private Page page; private ValueCallback<Uri[]> files; private PermissionRequest mic;
+    private final ActivityResultLauncher<String[]> askPlace = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { if (page != null) page.permission(Gps.allowed(this)); });
+    private final ActivityResultLauncher<String> askMic = registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> { if (mic == null) return; if (ok) mic.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else mic.deny(); mic = null; });
+    private final ActivityResultLauncher<Intent> pick = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
+        if (files == null) return; Uri[] got = null; Intent d = r.getData();
+        if (r.getResultCode() == RESULT_OK && d != null) { ClipData c = d.getClipData(); if (c != null) { got = new Uri[c.getItemCount()]; for (int i = 0; i < got.length; i++) got[i] = c.getItemAt(i).getUri(); } else if (d.getData() != null) got = new Uri[]{d.getData()}; }
+        files.onReceiveValue(got); files = null; });
+
     @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
-        String to = Place.APP;
-        try { String got = read(getIntent()); if (got != null) to = got; } catch (RuntimeException e) { /* what came from another app could not be read: Masei opens as usual */ }
-        if (!open(Uri.parse(to))) Toast.makeText(getApplicationContext(), "לא נמצא דפדפן שפותח את מסעי. מתקינים Chrome ומנסים שוב.", Toast.LENGTH_LONG).show();
-        finish();
+        super.onCreate(state); String to = address(getIntent());
+        if (!Page.works()) { browser(to); return; }
+        FrameLayout box = new FrameLayout(this); box.setBackgroundColor(getColor(R.color.navy)); setContentView(box);
+        ViewCompat.setOnApplyWindowInsetsListener(box, (v, in) -> { Insets b = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime()); v.setPadding(b.left, b.top, b.right, b.bottom); return WindowInsetsCompat.CONSUMED; });
+        page = new Page(this, false, this::got); box.addView(page.view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); page.view.setWebChromeClient(chrome); page.open(to);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) { @Override public void handleOnBackPressed() { if (page.view.canGoBack()) page.view.goBack(); else moveTaskToBack(true); } });
     }
 
-    private static String read(Intent in) {
-        if (in == null) return null;
-        if (!Intent.ACTION_SEND.equals(in.getAction())) return in.getData() == null ? null : Place.read(in.getDataString());
-        CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
-        if (t == null) return null;
-        String s = t.toString().trim(), got = Place.read(s);
-        return got != null || s.isEmpty() || s.length() >= 80 || s.contains("://") ? got : Place.search(s);
+    private final WebChromeClient chrome = new WebChromeClient() {
+        @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            if (files != null) files.onReceiveValue(null); files = cb;
+            try { Intent i = p.createIntent(); if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); if (i.getType() == null || i.getType().startsWith(".")) i.setType("*/*"); pick.launch(i); return true; } catch (RuntimeException e) { files = null; return false; }
+        }
+        @Override public void onPermissionRequest(PermissionRequest r) {
+            boolean own = Page.ORIGIN.equals(String.valueOf(r.getOrigin()).replaceAll("/$", "")) && r.getResources().length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r.getResources()[0]); if (!own) { r.deny(); return; }
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) r.grant(r.getResources()); else { if (mic != null) mic.deny(); mic = r; askMic.launch(Manifest.permission.RECORD_AUDIO); }
+        }
+    };
+
+    private void got(JSONObject m) {
+        switch (m.optString("t")) {
+            case "ask": askPlace.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}); break;
+            case "awake": if (m.optBoolean("on")) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); break;
+            case "share": share(m); break;
+            case "gone": page = null; recreate(); break;
+            default: break;
+        }
     }
 
-    private boolean open(Uri to) {
-        List<String> order = new ArrayList<>();
-        for (ResolveInfo r : getPackageManager().queryIntentActivities(view(to), 0)) if (r.activityInfo.packageName.startsWith("org.chromium.webapk.")) order.add(r.activityInfo.packageName);
-        order.add("com.android.chrome"); order.add(null);
-        for (String p : order) try { startActivity(view(to).setPackage(p)); return true; } catch (RuntimeException e) { /* the next one */ }
-        return false;
+    private void share(JSONObject m) {
+        try {
+            File dir = new File(getCacheDir(), "share"); File[] old = dir.listFiles(); if (old != null) for (File f : old) if (System.currentTimeMillis() - f.lastModified() > 3600000) f.delete(); dir.mkdirs();
+            ArrayList<Uri> out = new ArrayList<>(); String type = "text/plain"; JSONArray a = m.optJSONArray("files");
+            for (int i = 0; a != null && i < a.length() && i < 10; i++) { JSONObject o = a.getJSONObject(i); String name = o.optString("name").replaceAll("[^\\p{L}\\p{N}._ -]", "_"); while (name.startsWith(".")) name = name.substring(1); if (name.isEmpty()) name = "masei"; File f = new File(dir, name.length() > 80 ? name.substring(name.length() - 80) : name); try (FileOutputStream w = new FileOutputStream(f)) { w.write(Base64.decode(o.optString("b"), Base64.DEFAULT)); } out.add(FileProvider.getUriForFile(this, getPackageName() + ".files", f)); type = i == 0 ? o.optString("type", "*/*") : "*/*"; }
+            Intent i = new Intent(out.size() > 1 ? Intent.ACTION_SEND_MULTIPLE : Intent.ACTION_SEND).setType(type.isEmpty() ? "*/*" : type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); String text = m.optString("text"), title = m.optString("title");
+            if (!text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text); if (!title.isEmpty()) i.putExtra(Intent.EXTRA_SUBJECT, title);
+            if (out.size() == 1) i.putExtra(Intent.EXTRA_STREAM, out.get(0)); else if (out.size() > 1) i.putParcelableArrayListExtra(Intent.EXTRA_STREAM, out);
+            if (!out.isEmpty()) { ClipData c = ClipData.newRawUri("", out.get(0)); for (int k = 1; k < out.size(); k++) c.addItem(new ClipData.Item(out.get(k))); i.setClipData(c); }
+            startActivity(Intent.createChooser(i, null));
+        } catch (Exception e) { Toast.makeText(this, "השיתוף לא הצליח.", Toast.LENGTH_LONG).show(); }
     }
 
-    private static Intent view(Uri to) { return new Intent(Intent.ACTION_VIEW, to).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+    private static String address(Intent in) {
+        try {
+            if (in == null) return Page.SITE;
+            if (Intent.ACTION_SEND.equals(in.getAction())) { CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_TEXT); if (t == null) return Page.SITE; String s = t.toString().trim(), got = Place.read(s); if (got == null && !s.isEmpty() && s.length() < 80 && !s.contains("://")) got = Place.search(s); return here(got); }
+            return in.getData() == null ? Page.SITE : here(Place.read(in.getDataString()));
+        } catch (RuntimeException e) { return Page.SITE; }
+    }
+    private static String here(String u) { return u == null ? Page.SITE : u.startsWith(Place.APP) ? Page.SITE + u.substring(Place.APP.length()) : Page.SITE; }
+
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String to = address(i); if (page != null && !to.equals(Page.SITE)) page.open(to); }
+    // Off the screen nothing asks for the position: a phone in the pocket is not followed.
+    @Override protected void onStop() { super.onStop(); if (page != null) page.pause(); }
+    @Override protected void onStart() { super.onStart(); if (page != null) page.resume(); }
+    @Override protected void onDestroy() { super.onDestroy(); if (page != null) page.close(); page = null; }
+    private void browser(String to) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(to)).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (RuntimeException e) { Toast.makeText(this, "צריך לעדכן בחנות את Android System WebView.", Toast.LENGTH_LONG).show(); } finish(); }
 }

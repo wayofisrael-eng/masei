@@ -1,4 +1,4 @@
-# Builds the Android app: a thin shell that opens Masei in the phone's browser and takes places from other apps.
+# Builds the Android app: Masei on the phone in full screen, and its map on the car's screen (Android Auto).
 # The signing key is made here once and kept only in the nonprofit's private bucket. It is never printed and never in the repository.
 name: android
 on:
@@ -35,14 +35,12 @@ jobs:
       - name: Build and test
         run: |
           export MASEI_KS=/tmp/masei.p12 MASEI_KP="$(cat /tmp/kp)" MASEI_CODE=$GITHUB_RUN_NUMBER MASEI_NAME="1.$GITHUB_RUN_NUMBER"
-          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME_17_X64}"; cd android; g() { /tmp/gradle-8.11.1/bin/gradle --no-daemon -q app:testReleaseUnitTest app:assembleRelease app:bundleRelease stub:assembleDebug >/tmp/out 2>&1; }      # a library that did not come down is asked for again
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME_17_X64}"; cd android; g() { /tmp/gradle-8.11.1/bin/gradle --no-daemon -q app:testReleaseUnitTest app:assembleRelease app:bundleRelease >/tmp/out 2>&1; }      # a library that did not come down is asked for again
           if ! { g || { sleep 40; g; } || { sleep 90; g; }; }; then echo "::error title=build::$(grep -v "^$\|^WARNING" /tmp/out | head -25 | tr '\n' ' ' | cut -c1-1500)"; exit 1; fi
-          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/yediat-derech.apk; cp app/build/outputs/bundle/release/app-release.aab /tmp/apk/yediat-derech.aab; mkdir -p /tmp/stub; cp stub/build/outputs/apk/debug/stub-debug.apk /tmp/stub/
+          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/yediat-derech.apk; cp app/build/outputs/bundle/release/app-release.aab /tmp/apk/yediat-derech.aab
           BT=$(ls -d $ANDROID_HOME/build-tools/3* | sort -V | tail -1); $BT/apksigner verify --print-certs /tmp/apk/yediat-derech.apk | head -3; $BT/aapt2 dump badging /tmp/apk/yediat-derech.apk | head -4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with: {name: yediat-derech, path: /tmp/apk, retention-days: 30}
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with: {name: stub, path: /tmp/stub, retention-days: 1}
       - if: always()
         run: rm -f /tmp/kp /tmp/masei.p12
   phone:                                             # nothing goes to a person before it opened on a phone, even an emulated one
@@ -56,8 +54,6 @@ jobs:
         run: git init -q . && git fetch -q --depth 1 https://github.com/$GITHUB_REPOSITORY $GITHUB_SHA && git checkout -q FETCH_HEAD
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: {name: yediat-derech, path: out}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: {name: stub, path: stub}
       - name: Open it on an emulated phone
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -67,7 +63,7 @@ jobs:
           nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 >/tmp/emu 2>&1 &
           for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done
           [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo "::error title=emulator::$(tail -5 /tmp/emu | tr '\n' ' ')"; exit 1; }
-          sleep 20; bash android/phone_test.sh out/yediat-derech.apk stub/stub-debug.apk ${{ matrix.api }}
+          sleep 20; bash android/live_test.sh out/yediat-derech.apk ${{ matrix.api }}
   keep:                                              # the finished app on its own branch, approved by Idan on 29.12.2026. This job holds no key and no access to AWS.
     needs: phone
     runs-on: ubuntu-latest

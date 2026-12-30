@@ -9,6 +9,10 @@ import java.util.regex.Pattern;
 /** Reads a place out of what other apps hand over (geo: links, map links, shared text), and writes the address that opens it in Masei. */
 final class Place {
     static final String APP = "https://wayofisrael-eng.github.io/masei/";
+    /** Latitude and longitude out of an address that {@link #read} wrote, or null. */
+    static double[] at(String url) { Matcher m = url == null ? null : Pattern.compile("#p=(-?[\\d.]+),(-?[\\d.]+)").matcher(url); return m != null && m.find() ? new double[]{Double.parseDouble(m.group(1)), Double.parseDouble(m.group(2))} : null; }
+    /** The words after a mark (#q= to search, &n= the name), or an empty text. */
+    static String words(String url, String key) { Matcher m = url == null ? null : Pattern.compile("[#&]" + key + "=([^&]*)").matcher(url); return m != null && m.find() ? decode(m.group(1)) : ""; }
     private static final String NUM = "(-?\\d{1,2}(?:\\.\\d+)?)\\s*,\\s*(-?\\d{1,3}(?:\\.\\d+)?)";
     private static final Pattern PAIR = Pattern.compile(NUM), LONG = Pattern.compile("(?<![\\d.])(\\d{2}\\.\\d{3,})\\s*,\\s*(\\d{2}\\.\\d{3,})");
     private static final Pattern LABEL = Pattern.compile("\\(([^)]*)\\)");
