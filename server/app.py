@@ -14,7 +14,7 @@ REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKE
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
-DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000}
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -104,6 +104,15 @@ def user(b):
     if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): return None
     u = T.get_item(Key={'pk': 'USR', 'sk': i}).get('Item')
     return u if u and not u.get('off') and same(b.get('utok'), u['h']) else None
+def contact(b, old):                                   # a phone or a mail, only from one who asked to hear from the nonprofit; {} when he did not, or no longer does
+    if 'news' not in b: return {k: old[k] for k in ('tel', 'mail', 'news') if old and k in old}
+    if b['news'] is not True: return {}
+    tel, mail = re.sub(r'[\s-]', '', str(b.get('tel') or '')), str(b.get('mail') or '').strip().lower()
+    tel = re.sub(r'^\+?972', '0', tel)
+    if tel and not re.fullmatch(r'05\d{8}', tel): raise Bad('tel')
+    if mail and (len(mail) > 80 or not re.fullmatch(r'[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}', mail)): raise Bad('mail')
+    if not tel and not mail: raise Bad('contact')
+    return {**({'tel': tel} if tel else {}), **({'mail': mail} if mail else {}), 'news': (old or {}).get('news') or now().strftime('%Y-%m-%d')}
 def post_reg(b):
     old = None
     if b.get('uid') is not None:
@@ -114,16 +123,18 @@ def post_reg(b):
                 if x.get('u') != old['sk']: continue
                 if b.get('all'): drop(x)
                 else: x.pop('u', None); x['by'] = ''; T.put_item(Item=x)
+            for x in query('NEAR'):
+                if x['u'] == old['sk']: T.delete_item(Key={'pk': 'NEAR', 'sk': x['sk']})
             unrate(old['sk']); T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
         if b.get('name') is None:                      # a sign of life, or a move to another phone
             old['seen'] = now().strftime('%Y-%m'); old['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=old)
-            return out(200, {'ok': 1, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'm': old['m']})
+            return out(200, {'ok': 1, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'm': old['m'], 'news': 1 if old.get('news') else 0})
     name, veh, area = words(b.get('name'), 30), str(b.get('veh') or ''), b.get('area') or ''
     if len(name) < 2 or veh not in ('', *VEH) or area not in AREAS: raise Bad('reg')
     if not old and b.get('ok') is not True: raise Bad('consent')
-    m = now().strftime('%Y-%m')
-    if old: tok = None; it = dict(old, name=name, veh=veh, area=area, seen=m)
-    else: cap('reg'); tok = secrets.token_hex(16); it = {'pk': 'USR', 'sk': rid(12), 'h': h(tok), 'name': name, 'veh': veh, 'area': area, 'm': m, 'seen': m, 'n': 0}
+    m = now().strftime('%Y-%m'); ct = contact(b, old)
+    if old: tok = None; it = {**{k: v for k, v in old.items() if k not in ('tel', 'mail', 'news')}, 'name': name, 'veh': veh, 'area': area, 'seen': m, **ct}
+    else: cap('reg'); tok = secrets.token_hex(16); it = {'pk': 'USR', 'sk': rid(12), 'h': h(tok), 'name': name, 'veh': veh, 'area': area, 'm': m, 'seen': m, 'n': 0, **ct}
     it['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=it)
     return out(200, {'ok': 1, 'id': it['sk'], **({'tok': tok} if tok else {})})
 def did(u):                                            # one more thing that he gave the others
@@ -201,11 +212,48 @@ def post_rate(b):
     except ClientError as e:
         if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
     T.update_item(Key={'pk': 'RATE', 'sk': sk}, UpdateExpression='SET #v.#w = :n', ExpressionAttributeNames={'#v': 'v', '#w': w}, ExpressionAttributeValues={':n': v}); return out(200, {'ok': 1})
+# ---- who already drove here: the car, the month, the reception and what stood in the way. Facts of one drive, by registered users; shown to all without a name
+def passkey(b):
+    if b.get('r') is not None:
+        if not isinstance(b['r'], str) or not re.fullmatch(r'[a-z0-9][a-z0-9-]{1,40}', b['r']): raise Bad('r')
+        return 'r:' + b['r']
+    p = b.get('p'); place(p); return 'p:%.3f,%.3f' % (p[1], p[0])
+def post_pass(b):
+    u = user(b)
+    if not u: return out(401, {'error': 'reg'})
+    sk = passkey(b); w = rater('pass:' + sk, u['sk'])
+    if b.get('del'):
+        x = T.get_item(Key={'pk': 'PASS', 'sk': sk}).get('Item')
+        if x and w in x['v']: T.update_item(Key={'pk': 'PASS', 'sk': sk}, UpdateExpression='REMOVE #v.#w', ExpressionAttributeNames={'#v': 'v', '#w': w})
+        return out(200, {'ok': 1})
+    lv, m, c, o, name = b.get('lv'), b.get('m'), b.get('c'), b.get('o', []), words(b.get('name'), 80); t = now().strftime('%Y-%m')
+    if type(lv) is not int or not 1 <= lv <= 5 or type(c) is not int or not 0 <= c <= 3: raise Bad('v')
+    if not isinstance(m, str) or not re.fullmatch(r'20(1[5-9]|[2-9]\d)-(0[1-9]|1[0-2])', m) or m > t: raise Bad('m')
+    if not isinstance(o, list) or len(o) > 9 or not all(type(k) is int and 0 <= k <= 9 for k in o): raise Bad('o')
+    if not name: raise Bad('empty')
+    cap('pass')
+    try: T.put_item(Item={'pk': 'PASS', 'sk': sk, 'name': name, 'v': {}}, ConditionExpression='attribute_not_exists(pk)')
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'ConditionalCheckFailedException': raise
+    T.update_item(Key={'pk': 'PASS', 'sk': sk}, UpdateExpression='SET #v.#w = :n', ExpressionAttributeNames={'#v': 'v', '#w': w}, ExpressionAttributeValues={':n': {'lv': lv, 'm': m, 'c': c, 'o': sorted(set(o))}}); return out(200, {'ok': 1})
+def passes():                                          # per place: how many, the simplest car, the last month, the reception that most of them met, and what stood in the way (how many said so)
+    r = {}
+    for x in query('PASS'):
+        V = list(x['v'].values())
+        if not V: continue
+        C = [int(v['c']) for v in V if int(v['c']) < 3]; O = {}
+        for v in V:
+            for k in v['o']: O[int(k)] = O.get(int(k), 0) + 1
+        r[x['sk']] = [len(V), min(int(v['lv']) for v in V), max(v['m'] for v in V), max(sorted(set(C)), key=C.count) if C else 3, sorted(([k, n] for k, n in O.items()), key=lambda q: (-q[1], q[0]))]
+    return r
 def rater(sk, i): return hmac.new(secret(), f'rate:{sk}:{i}'.encode(), hashlib.sha256).hexdigest()[:12]
 def unrate(i):                                         # a user who leaves, or was taken off: his marks go with him
     for x in query('RATE'):
         w = rater(x['sk'], i)
         if w in x['v']: T.update_item(Key={'pk': 'RATE', 'sk': x['sk']}, UpdateExpression='REMOVE #v.#w', ExpressionAttributeNames={'#v': 'v', '#w': w})
+    for x in query('PASS'):
+        w = rater('pass:' + x['sk'], i)
+        if w in x['v']: T.update_item(Key={'pk': 'PASS', 'sk': x['sk']}, UpdateExpression='REMOVE #v.#w', ExpressionAttributeNames={'#v': 'v', '#w': w})
 def rates(): return {x['sk']: [round(sum(int(n) for n in x['v'].values()) / len(x['v']), 1), len(x['v'])] for x in query('RATE') if len(x['v']) >= 3}
 # ---- what is on the road now: the kind, the place and the hour. It goes off by itself. Rangers are not reported here.
 # The phone chooses the report's number and holds its key, so sending the same one again changes nothing, and only its sender can change its kind, move it or take it off.
@@ -396,6 +444,79 @@ def read_live(ev):
     i = (ev.get('queryStringParameters') or {}).get('id')
     x = T.get_item(Key={'pk': 'LIVE', 'sk': i}).get('Item') if isinstance(i, str) and re.fullmatch(r'[0-9a-f]{12}', i) else None
     return out(200, {'p': x['p'], 't': int(x['t'])}) if x and x['ttl'] > time.time() else out(404, {'error': 'gone'})
+# ---- who is near me on the trail (0.28): two registered drivers who both turned it on, each for his own drive, see that the other is there and can invite him to a coffee, to go on together, or just say hello. Ready words only.
+# Before both agreed: the place is given in squares of about 300 metres, and without a name. After both agreed: the exact place and the name, for two hours. Whoever stopped sending is off the others' screens in ten minutes, and nothing of the way is kept.
+NEAR_KM, NEAR_OFF, NEAR_TTL, NEAR_OK = 12, 600, 3 * 3600, 2 * 3600
+def kmof(a, b): return (((float(a[0]) - float(b[0])) * 95.5) ** 2 + ((float(a[1]) - float(b[1])) * 110.9) ** 2) ** .5
+def square(p): return [Decimal('%.4f' % (round(float(c) / .003) * .003)) for c in p]
+def near_set(i, m, k, v):                              # one entry in one of the small maps of a row, so that two phones at once do not write over each other
+    try: T.update_item(Key={'pk': 'NEAR', 'sk': i}, UpdateExpression='SET #m.#k = :v' if v is not None else 'REMOVE #m.#k', ConditionExpression='attribute_exists(pk)', ExpressionAttributeNames={'#m': m, '#k': k}, **({'ExpressionAttributeValues': {':v': v}} if v is not None else {})); return True
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'ConditionalCheckFailedException': return False
+        raise
+def post_near(b):
+    u = user(b); t = int(time.time())
+    if not u: return out(401, {'error': 'reg'})
+    i, me = b.get('id'), None
+    if i is not None:
+        if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): raise Bad('id')
+        me = T.get_item(Key={'pk': 'NEAR', 'sk': i}, ConsistentRead=True).get('Item')
+        if me and (me['u'] != u['sk'] or not same(b.get('tok'), me['h'])): return out(403, {'error': 'key'})
+        if b.get('del'):
+            if me: T.delete_item(Key={'pk': 'NEAR', 'sk': i})
+            return out(200, {'ok': 1})
+        if not me or me['ttl'] <= t: return out(404, {'error': 'gone'})
+    if u.get('noff'): return out(403, {'error': 'off'})      # three different drivers reported him
+    A = [x for x in query('NEAR') if x['ttl'] > t]; mine = set(u.get('nb') or [])
+    if b.get('to') is not None:                        # an invitation, an answer, or "do not show him to me"
+        o = next((x for x in A if x['sk'] == b['to']), None) if me else None
+        if not o or o['u'] in mine or u['sk'] in (T.get_item(Key={'pk': 'USR', 'sk': o['u']}).get('Item') or {}).get('nb', []): return out(404, {'error': 'gone'})
+        if b.get('block'):
+            nb = [x for x in (u.get('nb') or []) if x != o['u']][-199:] + [o['u']]; T.update_item(Key={'pk': 'USR', 'sk': u['sk']}, UpdateExpression='SET nb = :v', ExpressionAttributeValues={':v': nb})
+            if b.get('rep'):
+                x = T.get_item(Key={'pk': 'USR', 'sk': o['u']}).get('Item'); w = hmac.new(secret(), f"near:{o['u']}:{u['sk']}".encode(), hashlib.sha256).hexdigest()[:12]
+                if x and w not in (x.get('nfl') or []):
+                    fl = (x.get('nfl') or []) + [w]; T.update_item(Key={'pk': 'USR', 'sk': x['sk']}, UpdateExpression='SET nfl = :f' + (', noff = :o' if len(fl) >= 3 else ''), ExpressionAttributeValues={':f': fl[-20:], **({':o': 1} if len(fl) >= 3 else {})})
+                    if len(fl) >= 3: T.delete_item(Key={'pk': 'NEAR', 'sk': o['sk']}); notify()
+            for a, z in ((me['sk'], o['sk']), (o['sk'], me['sk'])):
+                for m in ('inv', 'ok'): near_set(a, m, z, None)
+            return out(200, {'ok': 1})
+        if t - int(o['t']) > NEAR_OFF or kmof(me['p'], o['p']) > NEAR_KM: return out(404, {'error': 'gone'})
+        if 'a' in b:                                   # an answer only to an invitation that is there
+            v = me['inv'].get(o['sk'])
+            if b['a'] not in (0, 1) or not v: raise Bad('a')
+            near_set(me['sk'], 'inv', o['sk'], None)
+            if b['a']: near_set(me['sk'], 'ok', o['sk'], {'t': t, 'k': v['k']}); near_set(o['sk'], 'ok', me['sk'], {'t': t, 'k': v['k']})
+            else: near_set(o['sk'], 'no', me['sk'], t)
+            return out(200, {'ok': 1})
+        if type(b.get('k')) is not int or not 0 <= b['k'] <= 3: raise Bad('k')
+        if me['sk'] in o['inv'] or o['sk'] in me['no'] or len(o['inv']) >= 12: return out(200, {'ok': 1, 'again': 1})      # one invitation to one car, and "no thanks" is the end of it
+        cap('hail'); near_set(o['sk'], 'inv', me['sk'], {'k': b['k'], 't': t}); near_set(me['sk'], 'sent', o['sk'], {'k': b['k'], 't': t}); return out(200, {'ok': 1})
+    p = place(b.get('p')); veh = str(b.get('veh') or '')
+    if veh not in ('', *VEH): raise Bad('veh')
+    cap('near')
+    if not me:
+        if b.get('ok') is not True: raise Bad('consent')
+        cap('nears')
+        for x in A:
+            if x['u'] == u['sk']: T.delete_item(Key={'pk': 'NEAR', 'sk': x['sk']})      # one car to one person
+        tok = secrets.token_hex(16); me = {'pk': 'NEAR', 'sk': rid(12), 'h': h(tok), 'u': u['sk'], 'n': u['name'], 'veh': veh, 'p': p, 't': t, 'ttl': t + NEAR_TTL, 'inv': {}, 'ok': {}, 'no': {}, 'sent': {}}; T.put_item(Item=me)
+    else:
+        tok = None
+        if kmof(me['p'], p) > 3 and kmof(me['p'], p) / max(1, t - int(me['t'])) * 3600 > 220: T.delete_item(Key={'pk': 'NEAR', 'sk': me['sk']}); return out(404, {'error': 'jump'})      # a car does not leap from place to place: that is someone looking around from home
+        T.update_item(Key={'pk': 'NEAR', 'sk': me['sk']}, UpdateExpression='SET p = :p, #t = :t', ExpressionAttributeNames={'#t': 't'}, ExpressionAttributeValues={':p': p, ':t': t})
+    L = []
+    for x in A:
+        if x['u'] == u['sk'] or x['u'] in mine or t - int(x['t']) > NEAR_OFF or kmof(p, x['p']) > NEAR_KM: continue
+        o = T.get_item(Key={'pk': 'USR', 'sk': x['u']}).get('Item')
+        if not o or o.get('off') or o.get('noff') or u['sk'] in (o.get('nb') or []): continue
+        ok = me['ok'].get(x['sk']); ok = ok if ok and t - int(ok['t']) < NEAR_OK else None; q = x['p'] if ok else square(x['p']); e = {'id': x['sk'], 'v': x['veh'], 'p': q, 't': int(x['t'])}
+        if ok: e.update(n=x['n'], ok=int(ok['k']))
+        elif x['sk'] in me['inv']: e['inv'] = int(me['inv'][x['sk']]['k'])
+        elif x['sk'] in me['no']: e['no'] = 1
+        elif x['sk'] in me['sent']: e['sent'] = int(me['sent'][x['sk']]['k'])
+        L.append(e)
+    return out(200, {'ok': 1, 'id': me['sk'], 'end': int(me['ttl']), 'l': sorted(L, key=lambda e: kmof(p, e['p']))[:20], **({'tok': tok} if tok else {})})
 # ---- a heart from home to the car, and back (0.26): two numbers under a random mark that is in the family's own link. No place, no name, no words; gone after twelve hours.
 def heart_id(i):
     if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): raise Bad('id')
@@ -413,7 +534,7 @@ def read_heart(ev):
 def hidden(): return [x['sk'] for x in query('HID')]      # volunteers who asked not to appear: off the screens of everyone within minutes, before the next version
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'hid': hidden(), 'rates': rates(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'hid': hidden(), 'rates': rates(), 'passes': passes(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
 
 # ---- the warnings of the Israel Meteorological Service, as they stand in its public RSS files: read here at most once in ten minutes for everyone, and passed on with the source and the hour, unchanged
 IMS, W_AREA, W_TYPE = 'https://ims.gov.il', ('country', 'north', 'center', 'south'), ('flood', 'storm', 'general', 'visibility', 'fire')
@@ -475,7 +596,7 @@ def admin_media(b):
     T.put_item(Item=it); return out(200, {'ok': 1})
 def users():                                           # how many registered, by month, vehicle and area; and the last ones, by name
     U = query('USR'); by = lambda k: dict(sorted(__import__('collections').Counter(str(x.get(k) or '-') for x in U).items()))
-    return {'all': len(U), 'gave': sum(1 for x in U if x.get('n')), 'm': by('m'), 'seen': by('seen'), 'veh': by('veh'), 'area': by('area'), 'last': [{'id': x['sk'], 'name': x['name'], 'm': x['m'], 'n': x.get('n', 0), 'off': 1 if x.get('off') else 0} for x in sorted(U, key=lambda x: (x['m'], x.get('n', 0)), reverse=True)[:60]]}
+    return {'all': len(U), 'gave': sum(1 for x in U if x.get('n')), 'news': [{'name': x['name'], 'tel': x.get('tel', ''), 'mail': x.get('mail', ''), 'veh': x.get('veh', ''), 'area': x.get('area', ''), 'on': x['news']} for x in sorted(U, key=lambda x: str(x.get('news', '')), reverse=True) if x.get('news') and not x.get('off')], 'm': by('m'), 'seen': by('seen'), 'veh': by('veh'), 'area': by('area'), 'last': [{'id': x['sk'], 'name': x['name'], 'm': x['m'], 'n': x.get('n', 0), 'off': 1 if x.get('off') else 0} for x in sorted(U, key=lambda x: (x['m'], x.get('n', 0)), reverse=True)[:60]]}
 def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
@@ -485,6 +606,7 @@ def admin(ev, method, b):
         x = T.get_item(Key={'pk': 'USR', 'sk': text(b['user'], 12)}).get('Item')
         if not x or b.get('do') not in ('off', 'on'): return out(404, {'error': 'gone'})
         x.pop('off', None)
+        if b['do'] == 'on': x.pop('noff', None); x.pop('nfl', None)
         if b['do'] == 'off':
             x['off'] = 1; unrate(x['sk'])
             for q in query('PT'):
@@ -542,7 +664,7 @@ def handler(ev, ctx):
         if path == '/call' and method == 'POST': return post_call(ev, b)
         if path == '/live': return post_live(b) if method == 'POST' else read_live(ev)
         if path == '/heart': return post_heart(b) if method == 'POST' else read_heart(ev)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate}.get(path)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/near': post_near}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})

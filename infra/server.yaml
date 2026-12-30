@@ -148,13 +148,19 @@ Resources:
   RRate:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /rate', Target: !Sub 'integrations/${Integration}'}
+  RPass:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /pass', Target: !Sub 'integrations/${Integration}'}
+  RNear:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /near', Target: !Sub 'integrations/${Integration}'}
   Stage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
       ApiId: !Ref Api
       StageName: $default
       AutoDeploy: true
-      DefaultRouteSettings: {ThrottlingRateLimit: 5, ThrottlingBurstLimit: 20}
+      DefaultRouteSettings: {ThrottlingRateLimit: 15, ThrottlingBurstLimit: 40}
   Allow:
     Type: AWS::Lambda::Permission
     Properties:
