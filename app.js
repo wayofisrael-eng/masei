@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.26';
+  const APP_V = '0.27';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -762,9 +762,8 @@
   const masaRoom = r => { const o = LS.obj('masei.room'); if (o.rid === r.id && /^[0-9a-f]{12}$/.test(o.id) && Date.now() - (+o.t || 0) < 12 * 36e5) return o.id; const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), x => x.toString(16).padStart(2, '0')).join(''); LS.set('masei.room', { rid: r.id, id, t: Date.now() }); return id; };      // one random mark for the car and the home of this drive: hearts pass between them
   const masaUrl = (r, live) => MASA_URL + '#r=' + masaPack(r) + '&h=' + masaRoom(r) + (live ? '&v=' + live + '&b=1' : '');
   const liveOn = () => { const l = LS.get('masei.live', null); return l && typeof l === 'object' && /^[0-9a-f]{12}$/.test(l.id) && Date.now() - (+l.t || 0) < 6 * 3600e3 ? l : null; };
-  const FAMILY = !/^(wayofisrael-eng\.github\.io|masei\.wayofisrael\.co\.il)$/.test(location.hostname);      // who is in the car, the children's journey and the place for home: built and tested, and not shown to the public until Idan says so
   function whoHTML(r) {
-    if (!FAMILY || FRAMED || r.cat === 'trail') return '';
+    if (FRAMED || r.cat === 'trail') return '';
     const w = who(), l = liveOn(), b = (a, t) => `<button class="btn2" data-act="${a}">${t}</button>`;
     return `<h3 id="whoH">מי ברכב?</h3><div class="opts who" role="group" aria-labelledby="whoH">${WHO.map(x => `<button class="opt${w.includes(x[0]) ? ' on' : ''}" aria-pressed="${w.includes(x[0])}" data-act="who" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
       ${w.length ? `<div class="whoact">${w.includes('k') ? b('masa', 'המסע שלנו: לשלוח לילדים את המשחק') : ''}${w.includes('p') ? b('rlink', 'לשלוח את המסלול למי שמנווט') : ''}${w.includes('g') && SRV && !r.temp && r.cat !== 'road' && r.cat !== 'scenic' ? b('crewwith', 'קישור אחד לכל הרכבים') : ''}${w.includes('a') ? b('tellhome', 'להודיע בבית לאן, ועד מתי') : ''}${SRV ? b('live', l ? 'הבית רואה איפה אתם. לשינוי' : 'שהבית יראה איפה אנחנו') : ''}</div>` : ''}`;
