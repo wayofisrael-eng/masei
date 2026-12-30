@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config;
 @RunWith(RobolectricTestRunner.class) @Config(sdk = 34)
 public class CarScreensTest {
     private TestCarContext car; private CarDrive drive;
-    @Before public void up() { car = TestCarContext.createCarContext(ApplicationProvider.getApplicationContext()); Shadows.shadowOf((android.app.Application) ApplicationProvider.getApplicationContext()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION); drive = new CarDrive(); drive.map = new CarMap(car); }
+    @Before public void up() { car = TestCarContext.createCarContext(ApplicationProvider.getApplicationContext()); Shadows.shadowOf((android.app.Application) ApplicationProvider.getApplicationContext()).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION); car.updateHandshakeInfo(new androidx.car.app.HandshakeInfo("host", 7)); drive = new CarDrive(); drive.map = new CarMap(car); }
     private void got(String json) throws Exception { drive.map.got(new JSONObject(json)); }
     private Template show(androidx.car.app.Screen s) { ScreenController c = new ScreenController(s); c.moveToState(Lifecycle.State.RESUMED); return s.onGetTemplate(); }
 
