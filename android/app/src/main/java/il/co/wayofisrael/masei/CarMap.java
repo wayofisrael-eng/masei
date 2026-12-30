@@ -74,13 +74,15 @@ final class CarMap implements SurfaceCallback {
     private SurfaceKeep keep;
     @Override public void onSurfaceAvailable(@NonNull SurfaceContainer c) { if (c.getSurface() == null || c.getWidth() <= 0 || c.getHeight() <= 0) return; SurfaceKeep k = new SurfaceKeep(); k.s = c.getSurface(); k.w = c.getWidth(); k.h = c.getHeight(); k.dpi = Math.max(120, c.getDpi()); attach(k); }
     private void attach(SurfaceKeep k) {
+        if (display != null && shown != null && page != null) { boolean same = keep != null && keep.w == k.w && keep.h == k.h && keep.dpi == k.dpi; keep = k; if (!same) display.resize(k.w, k.h, k.dpi); display.setSurface(k.s); size(); if (ready) ask("c", "again"); return; }      // the same display, on the new surface: nothing is taken apart
         drop(); keep = k;
         display = context.getSystemService(DisplayManager.class).createVirtualDisplay("Masei", k.w, k.h, k.dpi, k.s, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION); if (display == null) return;
         Display d = display.getDisplay(); shown = new Presentation(context, d); FrameLayout f = new FrameLayout(shown.getContext()); start(shown.getContext()); if (page == null) return; page.in(shown.getContext()); f.addView(page.view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)); shown.setContentView(f);
-        try { shown.show(); } catch (RuntimeException e) { drop(); return; } size(); page.view.invalidate(); if (ready) { ask("c", "again"); page.view.postDelayed(() -> ask("c", "again"), 1500); }
+        try { shown.show(); } catch (RuntimeException e) { drop(); return; } size();
     }
-    @Override public void onSurfaceDestroyed(@NonNull SurfaceContainer c) { drop(); }
-    private void drop() {                                    // the page lives on without a screen: the voice of the drive goes on while another app is in front
+    /** Another app is in front: the page lives on without a surface, and the voice of the drive goes on. */
+    @Override public void onSurfaceDestroyed(@NonNull SurfaceContainer c) { if (display != null) display.setSurface(null); }
+    private void drop() {
         keep = null; if (page != null && page.view.getParent() instanceof ViewGroup) ((ViewGroup) page.view.getParent()).removeView(page.view); if (page != null) page.in(context);
         if (shown != null) try { shown.dismiss(); } catch (RuntimeException e) { /* gone already */ } shown = null; if (display != null) display.release(); display = null;
     }
