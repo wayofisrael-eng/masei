@@ -14,7 +14,7 @@ for m in re.finditer(r'<node[^>]*>',s):
     if re.search(r'text="[^"]*(קראתי|מאשר|מסכים|ממשיכים|מתחילים)[^"]*"',n) and 'Button' in n:
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n)[1]))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
-); say notice agree "tap ${B:-none}; $(grep -o 'text="[^"]\+"' "$O/u.xml" | head -12 | tr '\n' ' ' | cut -c1-500)"; [ -n "$B" ] && adb shell input tap $B; sleep 12; adb exec-out screencap -p > "$O/phone2.png"
+); say notice agree "tap ${B:-none}; $(grep -o 'text="[^"]\+"' "$O/u.xml" | head -12 | tr '\n' ' ' | cut -c1-500)"; adb shell input tap ${B:-$((W/2)) $((H*73/100))}; sleep 12; adb exec-out screencap -p > "$O/phone2.png"
 adb shell am start -W -a android.intent.action.VIEW -d "geo:30.8437,34.7739?q=30.8437,34.7739" -n $P/.MainActivity >/dev/null; sleep 10; adb exec-out screencap -p > "$O/phone3.png"
 adb shell am start -W -n $P/.CarProbe >/dev/null; sleep 110; adb pull /sdcard/Android/data/$P/files/. "$O/" >/dev/null 2>&1
 adb logcat -d -s MaseiProbe:I > "$O/probe.txt"; adb logcat -d | grep -E "AndroidRuntime|chromium.*(Uncaught|Error)" | tail -30 > "$O/errors.txt"
