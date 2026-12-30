@@ -360,7 +360,7 @@ def times():
 CALLS = ('open', 'taken', 'done')
 def call_key(): return hmac.new(secret(), b'liri:calls:1', hashlib.sha256).hexdigest()
 def bare(v, n): return re.sub(r'[\d\-+() ]{7,}', ' ', words(v, n)).strip()           # no telephone numbers
-ALONE = re.compile(r'לבד|לבדו|לבדה|לבדם|אישה|נהגת|נערה|נערות|ילד|תינוק|נטוש|בלי השגחה')      # a public screen does not say who sits there alone, or that a car stands with nobody in it
+ALONE = re.compile(r'לבדה|אישה|נהגת|נערה|נערות|ילד|תינוק|נטוש|בלי השגחה')      # a public screen does not say that a woman or children are there, or that a car stands with nobody in it ("the driver is alone" may be said: Idan, 30.12)
 def post_call(ev, b):
     m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
     if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
