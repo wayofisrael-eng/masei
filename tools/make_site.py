@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'rescues.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
