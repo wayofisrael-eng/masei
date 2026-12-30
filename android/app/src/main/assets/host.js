@@ -11,8 +11,9 @@
     if (m.k === 'perm') { perm = m.v; permL.forEach(q => { q.state = perm; if (q.onchange) q.onchange(); }); return; }
     if (m.k === 'voice') { voice = m.ok; vl.forEach(f => f()); return; }
     if (m.k === 'spoke') { SS.speaking = false; const u = cur; cur = null; if (u && u.onend) u.onend(); return; }
+    if (m.k === 'bt') { if (window.MaseiHost.onBt) window.MaseiHost.onBt(m); return; }
     if (doIt) doIt(m); else wait.push(m); };
-  window.MaseiHost = { car: __CAR__, android: true, post, on(f) { doIt = f; wait.splice(0).forEach(f); } };
+  window.MaseiHost = { car: __CAR__, android: true, bt: __BT__, onBt: null, post, on(f) { doIt = f; wait.splice(0).forEach(f); } };
   // the position
   const idle = () => { if (!watch.size) post({ t: 'gps', on: false }); };
   const add = (ok, no, once) => { const id = ++seq; watch.set(id, { ok, no, once }); post({ t: 'gps', on: true }); return id; };

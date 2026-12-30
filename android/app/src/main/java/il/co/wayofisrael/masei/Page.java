@@ -49,7 +49,7 @@ public final class Page {
         });
         Set<String> only = Collections.singleton(ORIGIN);
         WebViewCompat.addWebMessageListener(view, "MaseiPort", only, (v, m, from, main, reply) -> { if (!main) return; port = reply; try { got(new JSONObject(String.valueOf(m.getData()))); } catch (JSONException e) { /* not a message of ours */ } });
-        WebViewCompat.addDocumentStartJavaScript(view, asset("host.js").replace("__CAR__", String.valueOf(car)).replace("__PERM__", Gps.allowed(app) ? "granted" : "prompt"), only);
+        WebViewCompat.addDocumentStartJavaScript(view, asset("host.js").replace("__CAR__", String.valueOf(car)).replace("__BT__", String.valueOf(!car && Near.has(app))).replace("__PERM__", Gps.allowed(app) ? "granted" : "prompt"), only);
     }
 
     private String asset(String name) { try (InputStream in = app.getAssets().open(name); java.util.Scanner s = new java.util.Scanner(in, StandardCharsets.UTF_8.name()).useDelimiter("\\A")) { return s.next(); } catch (java.io.IOException e) { throw new IllegalStateException(e); } }

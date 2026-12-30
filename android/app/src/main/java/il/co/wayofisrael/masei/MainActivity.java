@@ -31,8 +31,9 @@ import org.json.JSONObject;
 
 /** Masei on the phone, full screen. What is saved here (maps, routes) is what the car's screen has too. */
 public class MainActivity extends ComponentActivity {
-    private Page page; private ValueCallback<Uri[]> files; private PermissionRequest mic;
+    private Page page; private Near near; private JSONObject word; private ValueCallback<Uri[]> files; private PermissionRequest mic;
     private final ActivityResultLauncher<String[]> askPlace = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { if (page != null) page.permission(Gps.allowed(this)); });
+    private final ActivityResultLauncher<String[]> askNear = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), r -> { JSONObject w = word; word = null; if (w != null) say(w); });
     private final ActivityResultLauncher<String> askMic = registerForActivityResult(new ActivityResultContracts.RequestPermission(), ok -> { if (mic == null) return; if (ok) mic.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else mic.deny(); mic = null; });
     private final ActivityResultLauncher<Intent> pick = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
         if (files == null) return; Uri[] got = null; Intent d = r.getData();
@@ -64,10 +65,22 @@ public class MainActivity extends ComponentActivity {
             case "ask": askPlace.launch(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}); break;
             case "awake": if (m.optBoolean("on")) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); break;
             case "share": share(m); break;
-            case "gone": page = null; recreate(); break;
+            case "bt": bluetooth(m); break;
+            case "gone": if (near != null) near.stop(); page = null; recreate(); break;
             default: break;
         }
     }
+
+    /** "Who drives near you" with no reception. The permission is asked for only here, after the user turned it on. */
+    private void bluetooth(JSONObject m) {
+        if (!m.optBoolean("on")) { word = null; if (near != null) near.stop(); return; }
+        if (Near.allowed(this)) say(m); else { boolean asked = word != null; word = m; if (!asked) askNear.launch(Near.needs()); }
+    }
+    private void say(JSONObject m) {
+        if (near == null) near = new Near(this, (w, n, r) -> tell("d", w, "n", n, "r", r), s -> tell("s", s));
+        near.say(m.optString("d"), m.optString("n"));
+    }
+    private void tell(Object... kv) { try { JSONObject o = new JSONObject().put("k", "bt"); for (int i = 0; i + 1 < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]); if (page != null) page.send(o); } catch (org.json.JSONException e) { /* cannot be */ } }
 
     private void share(JSONObject m) {
         try {
@@ -93,9 +106,9 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); String to = address(i); if (page != null && !to.equals(Page.SITE)) page.open(to); }
     // Off the screen nothing asks for the position: a phone in the pocket is not followed.
-    @Override protected void onStop() { super.onStop(); if (page != null) page.pause(); }
-    @Override protected void onStart() { super.onStart(); if (page != null) page.resume(); }
-    @Override protected void onDestroy() { super.onDestroy(); if (page != null) page.close(); page = null; }
+    @Override protected void onStop() { super.onStop(); if (page != null) page.pause(); if (near != null) near.pause(); }
+    @Override protected void onStart() { super.onStart(); if (page != null) page.resume(); if (near != null) near.resume(); }
+    @Override protected void onDestroy() { super.onDestroy(); if (near != null) near.stop(); if (page != null) page.close(); page = null; }
     /** An old web view cannot hold Masei: a real browser opens it. Never this app again, which also answers to the address. */
     private void browser(String to) {
         Intent v = new Intent(Intent.ACTION_VIEW, Uri.parse(to)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); ArrayList<String> by = new ArrayList<>(); by.add("com.android.chrome");

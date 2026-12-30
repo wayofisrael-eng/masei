@@ -24,7 +24,7 @@ Resources:
       BucketName: !Sub masei-media-${AWS::AccountId}
       PublicAccessBlockConfiguration: {BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true}
       LifecycleConfiguration:
-        Rules: [{Id: not-approved, Status: Enabled, Prefix: new/, ExpirationInDays: 60}]
+        Rules: [{Id: not-approved, Status: Enabled, Prefix: new/, ExpirationInDays: 60}, {Id: kept, Status: Enabled, Prefix: keep/, ExpirationInDays: 800}]
       CorsConfiguration:
         CorsRules: [{AllowedOrigins: ['https://wayofisrael-eng.github.io', 'https://masei.wayofisrael.co.il'], AllowedMethods: [POST, GET], AllowedHeaders: ['*'], MaxAge: 3600}]
   Topic:
@@ -151,6 +151,9 @@ Resources:
   RPass:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /pass', Target: !Sub 'integrations/${Integration}'}
+  RKeep:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /keep', Target: !Sub 'integrations/${Integration}'}
   RNear:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /near', Target: !Sub 'integrations/${Integration}'}
