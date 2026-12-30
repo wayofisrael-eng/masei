@@ -360,6 +360,7 @@ def times():
 CALLS = ('open', 'taken', 'done')
 def call_key(): return hmac.new(secret(), b'liri:calls:1', hashlib.sha256).hexdigest()
 def bare(v, n): return re.sub(r'[\d\-+() ]{7,}', ' ', words(v, n)).strip()           # no telephone numbers
+ALONE = re.compile(r'לבד|לבדו|לבדה|לבדם|אישה|נהגת|נערה|נערות|ילד|תינוק|נטוש|בלי השגחה')      # a public screen does not say who sits there alone, or that a car stands with nobody in it
 def post_call(ev, b):
     m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
     if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
@@ -372,14 +373,15 @@ def post_call(ev, b):
         if type(at) is not int or not t - 7 * 86400 < at < t + 600: raise Bad('at')
         it['at'] = at
     for k, ln in (('area', 60), ('car', 60), ('what', 160), ('need', 120)):
-        if k in b: it[k] = bare(b[k], ln)
+        if k in b: v = bare(b[k], ln); it[k] = '' if k != 'area' and ALONE.search(v) else v
     if b.get('p') is not None: it['p'] = [(x * 50).quantize(Decimal(1)) / 50 for x in place(b['p'])]
     if not it.get('area') or not it.get('p'): raise Bad('area')
     it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); T.put_item(Item=it); return out(200, {'ok': 1})
 def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at'])} for x in query('CALL') if x['ttl'] > t]
+def hidden(): return [x['sk'] for x in query('HID')]      # volunteers who asked not to appear: off the screens of everyone within minutes, before the next version
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'rates': rates(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'hid': hidden(), 'rates': rates(), 'pts': [pub(x) for x in query('PT') if not x.get('trip') and not x.get('off') and not x.get('wait')][-3000:]}, 'public, max-age=300')
 
 # ---- the warnings of the Israel Meteorological Service, as they stand in its public RSS files: read here at most once in ten minutes for everyone, and passed on with the source and the hour, unchanged
 IMS, W_AREA, W_TYPE = 'https://ims.gov.il', ('country', 'north', 'center', 'south'), ('flood', 'storm', 'general', 'visibility', 'fire')
@@ -446,7 +448,7 @@ def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'calls': calls(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 1 if x.get('wait') else 0} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
+        return out(200, {'calls': calls(), 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 1 if x.get('wait') else 0} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
     if b.get('user'):                                  # a user who spoils the map: his words come off, and he adds no more
         x = T.get_item(Key={'pk': 'USR', 'sk': text(b['user'], 12)}).get('Item')
         if not x or b.get('do') not in ('off', 'on'): return out(404, {'error': 'gone'})
@@ -457,6 +459,10 @@ def admin(ev, method, b):
                 if q.get('u') == x['sk']: q['off'] = 1; T.put_item(Item=q)
         T.put_item(Item=x); return out(200, {'ok': 1})
     if b.get('callkey'): return out(200, {'key': call_key()})
+    if b.get('hid'):
+        k = {'pk': 'HID', 'sk': text(b['hid'], 40)}
+        if not k['sk'] or b.get('do') not in ('off', 'on'): raise Bad('hid')
+        T.put_item(Item=k) if b['do'] == 'off' else T.delete_item(Key=k); return out(200, {'ok': 1})
     if b.get('call'): T.delete_item(Key={'pk': 'CALL', 'sk': str(b['call'])[:7]}); return out(200, {'ok': 1})
     if b.get('rep') and b.get('do') == 'ok':
         x = T.get_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}).get('Item')
