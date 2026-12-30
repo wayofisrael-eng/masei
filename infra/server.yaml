@@ -71,7 +71,7 @@ Resources:
       Name: masei-api
       ProtocolType: HTTP
       CorsConfiguration:
-        AllowOrigins: ['https://wayofisrael-eng.github.io', 'https://masei.wayofisrael.co.il']
+        AllowOrigins: ['https://wayofisrael-eng.github.io', 'https://masei.wayofisrael.co.il', 'https://matmon.wayofisrael.co.il']
         AllowMethods: [GET, POST]
         AllowHeaders: [content-type, authorization]
         MaxAge: 86400
@@ -88,6 +88,18 @@ Resources:
   RCall:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /call', Target: !Sub 'integrations/${Integration}'}
+  RLiveGet:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /live', Target: !Sub 'integrations/${Integration}'}
+  RLivePost:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /live', Target: !Sub 'integrations/${Integration}'}
+  RHeartGet:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /heart', Target: !Sub 'integrations/${Integration}'}
+  RHeartPost:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /heart', Target: !Sub 'integrations/${Integration}'}
   RFix:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /fix', Target: !Sub 'integrations/${Integration}'}

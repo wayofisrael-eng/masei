@@ -14,7 +14,7 @@ REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKE
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
-DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000}
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -375,9 +375,41 @@ def post_call(ev, b):
     for k, ln in (('area', 60), ('car', 60), ('what', 160), ('need', 120)):
         if k in b: v = bare(b[k], ln); it[k] = '' if k != 'area' and ALONE.search(v) else v
     if b.get('p') is not None: it['p'] = [(x * 50).quantize(Decimal(1)) / 50 for x in place(b['p'])]
+    if 'pri' in b: it['pri'] = 1 if b['pri'] in (1, True) else 0      # a call that comes first; why it does is told by Liri, and only to an approved volunteer
     if not it.get('area') or not it.get('p'): raise Bad('area')
     it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); T.put_item(Item=it); return out(200, {'ok': 1})
-def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at'])} for x in query('CALL') if x['ttl'] > t]
+def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at']), 'pri': int(x.get('pri', 0))} for x in query('CALL') if x['ttl'] > t]
+# ---- the driver shares where he is with those at home (0.26): only when he chose to, for one drive. One place is kept, the last one, rounded to about a hundred metres; no way that was driven,
+# no name, no car. Whoever has the link sees it. It goes when he stops, and by itself six hours after the last word from him.
+def post_live(b):
+    i, tok = b.get('id'), b.get('tok'); old = None
+    if i is not None:
+        if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): raise Bad('id')
+        old = T.get_item(Key={'pk': 'LIVE', 'sk': i}).get('Item')
+        if not old or old['ttl'] <= time.time(): return out(404, {'error': 'gone'})
+        if not same(tok, old['h']): return out(403, {'error': 'key'})
+        if b.get('del'): T.delete_item(Key={'pk': 'LIVE', 'sk': i}); return out(200, {'ok': 1})
+    p = place(b.get('p')); cap('live'); t = int(time.time())
+    if not old: i, tok = rid(12), secrets.token_hex(16)
+    T.put_item(Item={'pk': 'LIVE', 'sk': i, 'h': h(tok), 'p': [Decimal('%.3f' % c) for c in p], 't': t, 'ttl': t + 6 * 3600}); return out(200, {'ok': 1, 'id': i} | ({} if old else {'tok': tok}))
+def read_live(ev):
+    i = (ev.get('queryStringParameters') or {}).get('id')
+    x = T.get_item(Key={'pk': 'LIVE', 'sk': i}).get('Item') if isinstance(i, str) and re.fullmatch(r'[0-9a-f]{12}', i) else None
+    return out(200, {'p': x['p'], 't': int(x['t'])}) if x and x['ttl'] > time.time() else out(404, {'error': 'gone'})
+# ---- a heart from home to the car, and back (0.26): two numbers under a random mark that is in the family's own link. No place, no name, no words; gone after twelve hours.
+def heart_id(i):
+    if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): raise Bad('id')
+    return {'pk': 'HEART', 'sk': i}
+def post_heart(b):
+    k, w = heart_id(b.get('id')), b.get('w')
+    if w not in ('h', 'c'): raise Bad('w')
+    x = T.get_item(Key=k).get('Item') or {}
+    if x.get('ttl', 0) > time.time() and int(x.get(w, 0)) >= 100: return out(200, {'ok': 1})      # a hundred is love enough for one drive
+    cap('heart'); fresh = x.get('ttl', 0) > time.time(); y = {**k, 'h': int(x.get('h', 0)) if fresh else 0, 'c': int(x.get('c', 0)) if fresh else 0, 'ttl': int(time.time()) + 12 * 3600}; y[w] += 1
+    T.put_item(Item=y); return out(200, {'ok': 1})
+def read_heart(ev):
+    x = T.get_item(Key=heart_id((ev.get('queryStringParameters') or {}).get('id'))).get('Item') or {}; ok = x.get('ttl', 0) > time.time()
+    return out(200, {'h': int(x.get('h', 0)) if ok else 0, 'c': int(x.get('c', 0)) if ok else 0})
 def hidden(): return [x['sk'] for x in query('HID')]      # volunteers who asked not to appear: off the screens of everyone within minutes, before the next version
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
@@ -508,6 +540,8 @@ def handler(ev, ctx):
         if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
         if path == '/call' and method == 'POST': return post_call(ev, b)
+        if path == '/live': return post_live(b) if method == 'POST' else read_live(ev)
+        if path == '/heart': return post_heart(b) if method == 'POST' else read_heart(ev)
         f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
