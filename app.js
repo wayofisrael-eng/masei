@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.40';
+  const APP_V = '0.41';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -2363,7 +2363,7 @@
   function pushTouch() { const x = pushSt(); if (!x || !regOk() || !pushCan() || REST.on || navigator.onLine === false || Notification.permission !== 'granted') return; navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => { if (!s || s.endpoint !== x.e || Date.now() - x.t > 20 * 864e5) return pushGo(x.w); }).catch(() => { /* another day */ }); }
 
   // ---------- the same registration on another phone, by a Google account (0.39). No script of Google is loaded: the page of Google opens, and comes back with a signed note that our server checks.
-  const GID = '', gCan = () => !!(GID && SRV && !FRAMED && !CAR), gBtn = t => gCan() ? `<button class="btn2" data-act="gsign" style="margin-top:8px">${t}</button>` : '';
+  const GID = '131005623518-nspatnsq886dl0vm9b01qqdm2hrvkb7r.apps.googleusercontent.com', gCan = () => !!(GID && SRV && !FRAMED && !CAR), gBtn = t => gCan() ? `<button class="btn2" data-act="gsign" style="margin-top:8px">${t}</button>` : '';
   function gSign() { regRead(); const n = hex(16); LS.set('masei.gsign', { n, t: Date.now(), name: regD && regD.name || '' }); location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GID, redirect_uri: APP_URL, response_type: 'id_token', scope: 'openid', nonce: n, state: n, prompt: 'select_account' }); }
   function gBack(H) {
     const p = new URLSearchParams(H.slice(1)), w = LS.get('masei.gsign', null); LS.set('masei.gsign', null); history.replaceState(null, '', location.pathname); if (!w || p.get('state') !== w.n || Date.now() - w.t > 9e5 || !p.get('id_token')) { toast(p.get('error') === 'access_denied' ? 'הכניסה עם גוגל בוטלה.' : 'הכניסה עם גוגל לא הושלמה. מנסים שוב.', 4600); return home(); }
