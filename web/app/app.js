@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.48';
+  const APP_V = '0.49';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -1637,11 +1637,11 @@
       try { await srvCall(q[0].path, q[0].body); } catch (e) { if (!(e.code >= 400 && e.code < 500 && e.code !== 429 && e.code !== 408)) break; }
       LS.set('masei.out', LS.arr('masei.out').filter(x => !(x && x.t === q[0].t && x.path === q[0].path))); } } finally { outBusy = false; }
   }
-  function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], hid: Array.isArray(d.hid) ? d.hid : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {}, passes: d.passes && typeof d.passes === 'object' ? d.passes : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], hid: [], rates: {}, passes: {} }; }
+  function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], hid: Array.isArray(d.hid) ? d.hid : [], pace: d.pace && typeof d.pace === 'object' ? d.pace : {}, rates: d.rates && typeof d.rates === 'object' ? d.rates : {}, passes: d.passes && typeof d.passes === 'object' ? d.passes : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], hid: [], rates: {}, passes: {} }; }
   async function srvPull(now) {
     if (!SRV || srvBusy || REST.on || navigator.onLine === false) return; srvFlush(); repFlush(); liveFlush(); cntFlush(); if (Date.now() - keepSt().t > 6 * 36e5) keepSoon(9000); if (!now) { pubFlush(); crewFlush(); }
     if (!now && Date.now() - srvData().t < (document.visibilityState === 'hidden' ? 900e3 : 100e3)) return; srvBusy = true;
-    try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], hid: Array.isArray(j.hid) ? j.hid : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {}, passes: j.passes && typeof j.passes === 'object' ? j.passes : {} }); refreshData(); usrDraw(); callDraw(); passDraw(); try { newsTick(); } catch (e) { console.warn('news', e); } if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
+    try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], hid: Array.isArray(j.hid) ? j.hid : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {}, passes: j.passes && typeof j.passes === 'object' ? j.passes : {}, pace: j.pace && typeof j.pace === 'object' ? j.pace : {} }); refreshData(); usrDraw(); callDraw(); passDraw(); try { newsTick(); } catch (e) { console.warn('news', e); } if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
   }
   // Anonymous counting: which thing was used, never who, where or how long. Each thing at most once a day from this phone ('d'), or once a week ('w'), a month ('m') or ever ('1').
   // A drive often starts with no reception, so what could not leave waits here by its name alone, and goes out later.
@@ -1741,6 +1741,35 @@
   // ---------- a route from where the phone is to a place: dirt roads to the asphalt, and the road from there ----------
   // Worked out on the device from the road network of the open map, by a rough driving time and not by distance.
   // On the asphalt the app has no traffic, closures or lanes: there it hands the destination to Waze.
+  // ---- the hour of arrival learns (0.49): what was expected against what it took, in town, on roads and on dirt. Kept on the phone; from all the drives together only sums reach the server, and come back as one number for each
+  const paceLS = () => { const p = LS.obj('masei.pace'); return { k: p.k && typeof p.k === 'object' ? p.k : {}, log: Array.isArray(p.log) ? p.log : [] }; };
+  const rushNow = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: TZ })), h = d.getHours() + d.getMinutes() / 60; return d.getDay() < 5 && (h >= 7 && h < 9.5 || h >= 15.5 && h < 19); };
+  function paceF(k, rush) {                          // one number: 1 is as the map says. A few drives move it a little, many drives decide
+    const K = paceLS().k, all = +((srvData().pace || {})[k]) || 1, mix = (q, b) => { const p = q && +q[0] || 0, a = q && +q[1] || 0; return (a + b * 1800) / (p + 1800); }; let f = mix(K[k], Math.max(.7, Math.min(1.5, all)));
+    if (rush) f = mix(K[k + 'h'], f); return Math.max(.65, Math.min(1.8, f));
+  }
+  function paceOn(r, c, lead, lead0, T, tail) {      // c: ROUTER.clock. Sets the line's own times: raw as the map says, tp as learnt
+    const h = rushNow(), F = { d: paceF('d', h), t: paceF('t', h), r: paceF('r', h) }, raw = [[0, 0, 'r']], tp = [[0, 0]]; let t = lead, l = 0; if (lead || lead0) { raw.push([lead0, lead, 'x']); tp.push([lead0, lead]); }
+    for (const q of c.prof.slice(1)) { t += (q[1] - l) * (F[q[2]] || 1); l = q[1]; raw.push([q[0] + lead0, q[1] + lead, q[2]]); tp.push([q[0] + lead0, t]); }
+    if (tail) { t += tail; raw.push([T, l + lead + tail, 'x']); tp.push([T, t]); } r.raw = raw; r.tp = tp; return t;
+  }
+  async function paceLine(r) {                       // a route that came with no times of its own
+    if (r.tp || !SNAP_OK || !r.flat || r.flat.length < 2) return; const la = r.flat.map(q => q[1]), miss = ROUTER.need(Math.min(...la), Math.max(...la)).filter(i => !ROUTER.has(i)); if (miss.length) await Promise.all(miss.map(graphBand)).catch(() => 0);
+    if (r.tp) return; const c = ROUTER.clockLine(r.flat, r.cum, r.gapSeg); if (c) paceOn(r, c, 0, 0, 0, 0);
+  }
+  const rawKind = (P, s) => { for (let i = 1; i < P.length; i++) if (P[i][0] >= s) return P[i][2]; return 'x'; };
+  function paceStep(n, ok) {                         // every 400 metres that were driven on the way: what they should have taken, and what they took
+    const r = n.r, t = state.fixT || Date.now(); if (!ok || !r.raw || state.acc > 60) { n.pl = null; return; } if (!n.pl || n.pl.r !== r || n.s < n.pl.s - 60) { n.pl = { r, s: n.s, t }; return; }
+    if (n.s - n.pl.s < 400) return; const p = tpAt(r.raw, n.s) - tpAt(r.raw, n.pl.s), q = tpAt(r.tp, n.s) - tpAt(r.tp, n.pl.s), a = (t - n.pl.t) / 1000, k = rawKind(r.raw, (n.s + n.pl.s) / 2); n.pl = { r, s: n.s, t };
+    if (k === 'x' || p < 5 || a > p * 3 + 180 || a < p * .33) return;      // a stop for coffee, or a jump of the position, teaches nothing
+    const L = n.lr = n.lr || {}, kk = rushNow() ? k + 'h' : k, z = L[kk] = L[kk] || [0, 0]; z[0] += p; z[1] += a; n.lq = [(n.lq ? n.lq[0] : 0) + q, (n.lq ? n.lq[1] : 0) + a];
+  }
+  function paceEnd(n) {                              // the drive is over: it is added, and older drives weigh a little less
+    if (n.lrDone || !n.lr) return; n.lrDone = 1; const P = paceLS(); for (const k of Object.keys(n.lr)) { const o = P.k[k] || [0, 0], w = .97; P.k[k] = [Math.round((+o[0] || 0) * w + n.lr[k][0]), Math.round((+o[1] || 0) * w + n.lr[k][1])]; }
+    if (n.lq && n.lq[0] > 240) P.log = P.log.concat([[Math.round(n.lq[0]), Math.round(n.lq[1])]]).slice(-30); LS.set('masei.pace', P);
+  }
+  const paceSum = (n, k) => { let p = 0, a = 0; for (const j of [k, k + 'h']) { const z = n.lr && n.lr[j]; if (z) { p += z[0]; a += z[1]; } } return [Math.min(86400, Math.round(p)), Math.min(86400, Math.round(a))]; };
+  function paceHTML() { const L = paceLS().log.filter(x => x[0] > 0 && x[1] > 0).slice(-10); if (!L.length) return ''; const e = Math.round(L.reduce((a, x) => a + Math.abs(x[1] / x[0] - 1), 0) / L.length * 100); return `<p class="note"><b>הזמנים לומדים מכם.</b> ב${L.length === 1 ? 'נסיעה האחרונה' : '-' + L.length + ' הנסיעות האחרונות'} ההערכה הייתה רחוקה ב-${e}% ממה שלקח. כל נסיעה מתקנת את הבאות.</p>`; }
   let toBusy = false;
   const freshAny = () => Date.now() - (state.fixT || 0) < 300000;
   function dropTemp() { const had = state.routes.some(x => x.temp); if (had) { state.routes = state.routes.filter(x => !x.temp); refreshData(); } return had; }
@@ -1767,9 +1796,9 @@
     legs.push({ pts: w.pts, m: w.m, road: true }); for (const x of w.parts) parts.push(x);
     if (!tail && b.d > 25) { legs.push({ pts: [b.p, to], m: b.d, road: false }); parts.push([b.d, b.cls, 0]); }
     let s = 0, dirt = 0, exitAt = null, entryAt = null, tailAt = null; for (const [m, cls] of parts) { if (cls === 0 && m > 0) { if (entryAt == null) entryAt = s; dirt += m; exitAt = s + m; } s += m; }
-    const ckw = ROUTER.clock(w), lead = (a.d > 25 ? a.d / 3 : 0) + (state.nav ? 0 : 60), lead0 = a.d > 25 ? a.d : 0; let eta = lead + ckw.t + (!tail && b.d > 25 ? b.d / 3 : 0);      // by the class of each road and what a town costs, and a minute to set out
+    const ckw = ROUTER.clock(w), lead = (a.d > 25 ? a.d / 3 : 0) + (state.nav ? 0 : 60), lead0 = a.d > 25 ? a.d : 0; const lastW = !tail && b.d > 25 ? b.d / 3 : 0, times = {}; let eta = paceOn(times, ckw, lead, lead0, Math.round(s), lastW);      // by the class of each road and what a town costs, and a minute to set out
     if (tail) { const o = tail.r, T = o.cum[o.cum.length - 1], pts = [pointAt(o, tail.s).p].concat(o.flat.slice(tail.i + 1)); legs.push({ pts, m: T - tail.s, road: true }); const sp = o.split; if (sp && sp.exitAt != null && sp.exitAt > tail.s) { exitAt = s + sp.exitAt - tail.s; if (entryAt == null) entryAt = s + Math.max(0, (sp.entryAt || 0) - tail.s); } if (sp) dirt += sp.dirt * (T - tail.s) / T; eta += (o.eta || 0) * (T - tail.s) / T; tailAt = [s - tail.s, tail.s, o]; s += T - tail.s; }
-    const [r, dense] = routeFromLegs('to' + Date.now().toString(36), ('אל: ' + dest.name).slice(0, 60), [from, dest.p], legs); delete r.wp; delete r.lg; r.dest = dest; r.eta = Math.round(eta); if (!tail) r.tp = [[0, 0]].concat(ckw.prof.map(q => [q[0] + lead0, q[1] + lead]), [[Math.round(s), Math.round(eta)]]); r.wk = w; r.wopt = opt || null; r.blk = blk; { const o0 = a.d > 25 ? a.d : 0, sh = q => [q[0], q[1] + o0, q[2]]; r.fk = (w.forks || []).map(sh); r.jn = (w.outs || []).map(sh); if (tailAt) for (const k of ['fk', 'jn']) r[k] = r[k].concat((tailAt[2][k] || []).filter(q => q[1] > tailAt[1] + 5).map(q => [q[0], q[1] + tailAt[0], q[2]])); } if (r.turns) r.turns = findTurns(r);
+    const [r, dense] = routeFromLegs('to' + Date.now().toString(36), ('אל: ' + dest.name).slice(0, 60), [from, dest.p], legs); delete r.wp; delete r.lg; r.dest = dest; r.eta = Math.round(eta); if (!tail) { r.raw = times.raw; r.tp = times.tp; } r.wk = w; r.wopt = opt || null; r.blk = blk; { const o0 = a.d > 25 ? a.d : 0, sh = q => [q[0], q[1] + o0, q[2]]; r.fk = (w.forks || []).map(sh); r.jn = (w.outs || []).map(sh); if (tailAt) for (const k of ['fk', 'jn']) r[k] = r[k].concat((tailAt[2][k] || []).filter(q => q[1] > tailAt[1] + 5).map(q => [q[0], q[1] + tailAt[0], q[2]])); } if (r.turns) r.turns = findTurns(r);
     r.split = { dirt: Math.round(dirt), road: Math.round(s - dirt), exitAt: exitAt == null ? null : Math.round(exitAt), entryAt: entryAt == null ? null : Math.round(entryAt) }; return [r, dense];
   }
   async function routeTo(pl) {
@@ -2902,8 +2931,8 @@
   }
   // ---------- how it went, told to us (0.34). By itself: numbers without a place. The line of a drive: only by his own touch, without its first and last 300 metres
   function rideNum(n, tr) {
-    if (!SRV || state.opts.count === false || tr.km < 1 || !n.q) return; const i = v => Math.max(0, Math.round(v || 0)), q = n.q, L = LS.arr('masei.rideq');
-    LS.set('masei.rideq', L.concat([{ v: APP_V, os: IOS ? 'i' : /Android/i.test(navigator.userAgent) ? 'a' : 'c', k: (n.first || n.r).dest ? 'to' : 'tr', q: { km: Math.min(2000, i(tr.km)), min: Math.min(2880, i(tr.min)), off: i(q.off), re: i(q.re), wild: i(q.wild), gap: i(q.gap), told: i(q.told), miss: i(q.miss), bk: Math.min(100, i(q.bk)), end: n.fin ? 1 : 0, wl: Math.min(100, i(tr.cov * 100)) } }]).slice(-30)); rideFlush();
+    paceEnd(n); if (!SRV || state.opts.count === false || tr.km < 1 || !n.q) return; const [pt, at] = paceSum(n, 't'), [pr, ar] = paceSum(n, 'r'), [pd, ad] = paceSum(n, 'd'), i = v => Math.max(0, Math.round(v || 0)), q = n.q, L = LS.arr('masei.rideq');
+    LS.set('masei.rideq', L.concat([{ v: APP_V, os: IOS ? 'i' : /Android/i.test(navigator.userAgent) ? 'a' : 'c', k: (n.first || n.r).dest ? 'to' : 'tr', q: { km: Math.min(2000, i(tr.km)), min: Math.min(2880, i(tr.min)), off: i(q.off), re: i(q.re), wild: i(q.wild), gap: i(q.gap), told: i(q.told), miss: i(q.miss), bk: Math.min(100, i(q.bk)), end: n.fin ? 1 : 0, wl: Math.min(100, i(tr.cov * 100)), pt, at, pr, ar, pd, ad } }]).slice(-30)); rideFlush();
   }
   let rideBusy = false;
   async function rideFlush() {
@@ -2936,7 +2965,7 @@
   const know2 = (a, t, x) => `<li><button class="row" data-act="${a}"><span><b>${t}</b><small>${x}</small></span><span class="chev">‹</span></button></li>`;
   function tripLogView() {
     cur = tripLogView; const ts = tripList();
-    view.innerHTML = backTo() + `<h2>יומן המסע</h2><p class="sub">הנסיעות שלכם עם מסעי. שמורות במכשיר הזה בלבד.</p>
+    view.innerHTML = backTo() + `<h2>יומן המסע</h2><p class="sub">הנסיעות שלכם עם מסעי. שמורות במכשיר הזה בלבד.</p>${paceHTML()}
       ${ts.length ? `<ul class="list">${ts.map(t => `<li><button class="row" data-act="tripopen" data-id="${esc(t.id)}"><span class="dot"></span><span><b>${esc(t.name)}</b><small>${new Date(+t.t0).toLocaleDateString('he-IL', { timeZone: TZ, day: 'numeric', month: 'numeric', year: 'numeric' })} · ${fmtKm(t.km)} ק"מ${(t.her || []).length ? ' · ' + plural(t.her.length, 'מקום אחד מהמקרא', 'מקומות מהמקרא') : ''}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>` : '<p class="note">עוד אין נסיעות ביומן. נסיעה עם ניווט לאורך מסלול נרשמת כאן כשהיא מסתיימת.</p>'}`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
   }
@@ -5145,7 +5174,7 @@
     if (r.dest && spl && spl.dirt > 1500 && spl.exitAt != null && !n.exitSaid && !off && n.s >= spl.exitAt - 15 && total - spl.exitAt > 1000) {      // the last dirt road is behind: from here it is asphalt to the end
       n.exitSaid = true; say('הגעתם לכביש. מכאן אפשר להמשיך ב-Waze.'); const w = $('#navWaze'); if (w) w.hidden = false;
     }
-    rideDraw(n); etaDraw(n); doneDraw(n); if (!off) wayAhead(n); mkLive(n); if (cur === stepsView) stepsTick(n);
+    paceStep(n, !off && !gap); rideDraw(n); etaDraw(n); doneDraw(n); if (!off) wayAhead(n); mkLive(n); if (cur === stepsView) stepsTick(n);
     if (off && (r.dest || n.main)) reroute(n); else if (off) joinOffer(n); else { n.offN = 0; n.noBack = false; if (state.strip && state.strip.t === 'wild') stripSet(null); if (!n.main) { if (n.offer && n.offer.kind === 'join') { n.offer = null; setLeg(null); if (state.strip && state.strip.t === 'join') stripSet(null); } bypass(n); } }
     if (off !== !!n.wasOff) {                          // said when it helps: on the way to a place the new way speaks for itself, and nothing is said again and again (0.34)
       n.wasOff = off; const now = Date.now(); if (off && state.strip && state.strip.t === 'byp' && !n.main) { n.offer = null; stripSet(null); } if (off) { const t = r.turns.filter(t => t.s < n.s + 40 && n.s - t.s < 180 && Math.abs(t.d) > 25).pop(); qz(n, 'off', t ? '' : 'off'); if (t) qz(n, 'miss', 'miss'); }
@@ -5198,7 +5227,7 @@
       <div id="altBox"${n.r.prof.some(p => p[1] != null) ? '' : ' hidden'}><div class="num" id="navAlt">–</div><small>מ' גובה</small></div></div>
       <div class="navacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="nsos" data-act="rescue">${I.sos}<span>חילוץ</span></button><button class="stop" data-act="stop" aria-label="עצור: סיום הנסיעה">${XI}</button></div>
       ${n.gps && n.r.dest && !FRAMED ? `<a id="navWaze" class="btn2 navwaze" target="_blank" rel="noopener" href="${esc(wazeTo(n.r.dest.p, n.r.dest.q))}"${n.exitSaid ? '' : ' hidden'}>הגעתם לכביש: ממשיכים ב-Waze</a>` : ''}${rideHTML()}${n.gps && n.r.dest && !n.main && !FRAMED ? '<button class="btn2" data-act="altsnav" style="margin-top:12px">דרכים נוספות</button>' : ''}${n.gps ? '<div class="two" style="margin-top:12px"><button class="btn2" data-act="goback">חזרה באותה דרך</button><button class="btn2" data-act="here">איפה אני: נ"צ ושיתוף</button></div>' + (SRV && !CAR && !misAlone() ? '<button class="btn2" data-act="duel" style="margin-top:8px">למי שלא נוהג: משחק ומשימות</button>' : '') : ''}`;
-    snap('peek'); rideDraw(n); stripDraw(); navFabs(); etaDraw(n); wayLoad(n);
+    snap('peek'); rideDraw(n); stripDraw(); navFabs(); etaDraw(n); wayLoad(n); if (n.gps && !n.r.tp) paceLine(n.r).then(() => { if (state.nav === n) etaDraw(n); }).catch(() => 0);
   }
   function mkLive(n) {                               // which marking the vehicle is following right now, by the map
     const now = Date.now(), e = $('#navMk'); if (!e || now - (n.mkT || 0) < 2500) return; n.mkT = now; const at = n.gps ? state.pos : n.p; if (n.free || !at || map.getZoom() < 13.5) return;
@@ -5212,7 +5241,8 @@
   // The hour of arrival is an estimate, and is called one: by the class of the roads, or 15 km/h on a dirt route; as the drive goes on, more and more by its own pace.
   const tpAt = (P, s) => { let a = 0, b = P.length - 1; if (s >= P[b][0]) return P[b][1]; while (b - a > 1) { const m = (a + b) >> 1; if (P[m][0] <= s) a = m; else b = m; } const d = P[b][0] - P[a][0]; return P[a][1] + (d > 0 ? (P[b][1] - P[a][1]) * (s - P[a][0]) / d : 0); };      // the slow streets are counted where they are, and not spread over the whole way
   function etaMin(n) {
-    const r = n.r, total = r.cum[r.cum.length - 1], left = Math.max(0, total - n.s), base = r.tp && r.eta ? r.eta - tpAt(r.tp, n.s) : r.eta ? r.eta * left / total : left / (r.movH ? total / (r.movH * 3600) : 15 / 3.6);
+    const r = n.r, total = r.cum[r.cum.length - 1], left = Math.max(0, total - n.s), base = r.tp ? Math.max(0, r.tp[r.tp.length - 1][1] - tpAt(r.tp, n.s)) : r.eta ? r.eta * left / total : left / (r.movH ? total / (r.movH * 3600) : 15 / 3.6);
+    if (r.tp) { const q = n.lq || [0, 0]; return base * Math.max(.6, Math.min(2, (q[1] + 600) / (q[0] + 600))) / 60; }      // how this drive goes until now bends what is left of it
     const ms = n.mv ? n.mv.ms : 0, done = n.s - n.s0; if (ms < 120000 || done < 800) return base / 60;
     const w = Math.min(0.7, done / 8000); return (base * (1 - w) + left / (done / (ms / 1000)) * w) / 60;
   }
