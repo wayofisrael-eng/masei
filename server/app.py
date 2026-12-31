@@ -301,9 +301,13 @@ def post_reg(b):
             for x in query('RIDES'):
                 if x.get('u') == old['sk']: T.delete_item(Key={'pk': 'RIDES', 'sk': x['sk']})
             unrate(old['sk']); S3.delete_object(Bucket=BUCKET, Key=f"keep/{old['sk']}.json"); T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
+        if b.get('goff'):                              # the account of Google is taken off; the registration and all that he saved stay
+            for x in query('GID'):
+                if x.get('u') == old['sk']: T.delete_item(Key={'pk': 'GID', 'sk': x['sk']})
+            return out(200, {'ok': 1, 'g': 0})
         if b.get('name') is None:                      # a sign of life, or a move to another phone
             old['seen'] = now().strftime('%Y-%m'); old['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=old)
-            return out(200, {'ok': 1, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'm': old['m'], 'news': 1 if old.get('news') else 0, 'kv': int(old.get('kv', 0))})
+            return out(200, {'ok': 1, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'm': old['m'], 'news': 1 if old.get('news') else 0, 'kv': int(old.get('kv', 0)), 'g': 1 if any(x.get('u') == old['sk'] for x in query('GID')) else 0})
     name, veh, area = words(b.get('name'), 30), str(b.get('veh') or ''), b.get('area') or ''
     if len(name) < 2 or veh not in ('', *VEH) or area not in AREAS: raise Bad('reg')
     if not old and b.get('ok') is not True: raise Bad('consent')
