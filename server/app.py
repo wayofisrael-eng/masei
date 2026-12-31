@@ -13,8 +13,8 @@ SNS, TOPIC, SITE = boto3.client('sns'), os.environ['TOPIC'], os.environ['SITE']
 REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKET']
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
-KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link')
-DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000, 'ride': 2000, 'rides': 60}
+KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link', 'grp', 'join', 'free')
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000, 'ride': 2000, 'rides': 60, 'grpn': 200, 'grp': 150000}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -589,6 +589,137 @@ def post_near(b):
         elif x['sk'] in me['sent']: e['sent'] = int(me['sent'][x['sk']]['k'])
         L.append(e)
     return out(200, {'ok': 1, 'id': me['sk'], 'end': int(me['ttl']), 'l': sorted(L, key=lambda e: kmof(p, e['p']))[:20], **({'tok': tok} if tok else {})})
+# ---- one drive, one leader (0.35): the leader makes a group for the drive he leads, and sends each one a link of his own kind: to the other vehicles, to whoever navigates beside him, to the children, and home.
+# He sees who opened and who joined. The vehicles of the group see each other's exact place and a few ready words, only between "setting out" and "we finished". Home and the children see about where the leader is (a hundred metres), and nothing of the others.
+# Only the last place and the last word of each are kept. When the leader finishes, every place is wiped at once; the group itself goes a day after that, or two weeks after it was made.
+GRP_ROLE, GRP_ST, GRP_MAX = ('car', 'nav', 'kid', 'home'), 9, 40
+def grp_id(v, n):
+    if not isinstance(v, str) or not re.fullmatch(r'[0-9a-f]{%d}' % n, v): raise Bad('id')
+    return v
+def grp_up(i, sets, rm=(), cond='attribute_exists(pk)'):      # several entries of the row in one write: {'m.<id>.p': value}; every part of a path is a name of its own, so nothing a user sent becomes an expression
+    N, V, S, R = {}, {}, [], []
+    def path(k):
+        out_ = []
+        for q in k.split('.'): a = '#n%d' % len(N) if q not in N.values() else next(x for x, y in N.items() if y == q); N[a] = q; out_.append(a)
+        return '.'.join(out_)
+    for j, (k, v) in enumerate(sets.items()): S.append(f'{path(k)} = :v{j}'); V[f':v{j}'] = v
+    for k in rm: R.append(path(k))
+    e = ('SET ' + ', '.join(S) if S else '') + (' REMOVE ' + ', '.join(R) if R else '')
+    try: return T.update_item(Key={'pk': 'GRP', 'sk': i}, UpdateExpression=e.strip(), ConditionExpression=cond, ExpressionAttributeNames=N, **({'ExpressionAttributeValues': V} if V else {}), ReturnValues='ALL_NEW')['Attributes']
+    except ClientError as x:
+        if x.response['Error']['Code'] in ('ConditionalCheckFailedException', 'ValidationException'): return None
+        raise
+def grp_view(g, me, lead):                             # what each one is given, by who he is
+    t = int(time.time()); role = 'lead' if lead else me['r']; r = {'ok': 1, 'on': int(g['on']), 'n': g['n'], 'by': g['by'], 'role': role, 'v': int(g.get('ver', 1)), 'call': g.get('call', '') if role in ('lead', 'car', 'nav') else '', 'cars': int(g.get('cars', 0))}
+    L = g['m'].get('L') or {}
+    if role in ('kid', 'home'):
+        if g['on'] == 1 and L.get('p') and t - int(L['pt']) < 6 * 3600: r.update(p=[Decimal('%.3f' % c) for c in L['p']], t=int(L['pt']))
+        if L.get('st') is not None and g['on'] == 1: r['st'] = int(L['st']); r['stt'] = int(L['stt'])
+        r['t1'] = int(g.get('t1', 0)); r['t2'] = int(g.get('t2', 0)); return r
+    r['m'] = []
+    for k, x in g['m'].items():
+        if x['r'] not in ('car', 'nav', 'lead') and not lead: continue
+        e = {'id': k, 'r': x['r'], 'n': x['n'], 'v': x.get('v', ''), 's': int(x['s']), 'rd': int(x.get('rd', 0))}
+        if x.get('p') and g['on'] == 1 and t - int(x['pt']) < 6 * 3600: e.update(p=x['p'], pt=int(x['pt']))
+        if x.get('st') is not None: e.update(st=int(x['st']), stt=int(x['stt']))
+        if x.get('x') and t - int(x['xt']) < 6 * 3600: e.update(x=x['x'], xt=int(x['xt']))
+        if x.get('i') and lead: e['i'] = x['i']
+        r['m'].append(e)
+    r['sw'] = g.get('sw', '')
+    if lead: r['inv'] = [{'i': k, 'r': x['r'], 'n': x['n'], 'o': int(x.get('o', 0)), 'k': int(x.get('k', 0)), 'l': int(x.get('l', 0)), 't': int(x['t'])} for k, x in g['inv'].items()]
+    return r
+def post_grp(b):
+    t = int(time.time())
+    if b.get('new'):
+        by, n = words(b.get('by'), 30), words(b.get('n'), 60)
+        if len(by) < 2: raise Bad('name')
+        cap('grpn'); i, key = rid(12), secrets.token_hex(16); veh = str(b.get('veh') or '')
+        if veh not in ('', *VEH): raise Bad('veh')
+        g = {'pk': 'GRP', 'sk': i, 'h': h(key), 'n': n or 'נסיעה בלי מסלול', 'by': by, 'on': 0, 'cars': 0, 'ver': 1, 'inv': {}, 'm': {'L': {'r': 'lead', 'n': by, 'v': veh, 's': t, 't': t}}, 't': t, 'ttl': t + 14 * 86400}
+        T.put_item(Item=g); grp_way(i, b, g['ttl']); return out(200, grp_view(g, None, True) | {'id': i, 'key': key})
+    i = grp_id(b.get('id'), 12); g = T.get_item(Key={'pk': 'GRP', 'sk': i}, ConsistentRead=True).get('Item')
+    if not g or g['ttl'] <= t: return out(404, {'error': 'gone'})
+    if b.get('way'):                                   # the way itself, for whoever holds a link or is in the group already
+        if not (b.get('i') in g['inv'] or same(b.get('key'), g['h']) or (b.get('m') in g['m'] and same(b.get('tok'), g['m'][b['m']].get('h')))): return out(403, {'error': 'key'})
+        w = T.get_item(Key={'pk': 'GRPW', 'sk': i}).get('Item') or {}; return out(200, {'l': w.get('l', ''), 'pk': w.get('w', ''), 'n': g['n'], 'by': g['by'], 'km': w.get('km', 0), 'v': int(g.get('ver', 1))})
+    if b.get('key') is not None:
+        if not same(b['key'], g['h']): return out(403, {'error': 'key'})
+        return grp_lead(i, g, b, t)
+    if b.get('i') is not None and b.get('m') is None:  # a link was opened, or its holder joins
+        k = grp_id(b['i'], 8); v = g['inv'].get(k)
+        if not v: return out(410, {'error': 'link'})
+        if not b.get('join'):
+            cap('grp'); g2 = grp_up(i, {f'inv.{k}.o': int(v.get('o', 0)) or t, f'inv.{k}.l': t, f'inv.{k}.k': min(999, int(v.get('k', 0)) + 1)}) or g
+            return out(200, {'ok': 1, 'role': v['r'], 'n': g['n'], 'by': g['by'], 'to': v['n'], 'on': int(g['on']), 'in': sum(1 for x in g['m'].values() if x['r'] in ('car', 'lead')), 'cars': int(g.get('cars', 0))})
+        if len(g['m']) >= GRP_MAX: raise Bad('many')
+        n = words(b.get('n'), 30); veh = str(b.get('veh') or ''); role = v['r']
+        if role in ('car', 'nav') and len(n) < 2: raise Bad('name')
+        if role == 'kid': n = ''                       # a child is not asked for a name
+        if veh not in ('', *VEH): raise Bad('veh')
+        cap('grp'); m, tok = rid(8), secrets.token_hex(16); g = grp_up(i, {f'm.{m}': {'r': role, 'n': n, 'v': veh, 'i': k, 'h': h(tok), 't': t, 's': t}})
+        return out(200, grp_view(g, g['m'][m], False) | {'m': m, 'tok': tok}) if g else out(404, {'error': 'gone'})
+    m = grp_id(b.get('m'), 8); me = g['m'].get(m)
+    if not me: return out(410, {'error': 'out'})
+    if not same(b.get('tok'), me.get('h')): return out(403, {'error': 'key'})
+    if b.get('out'): grp_up(i, {}, [f'm.{m}']); return out(200, {'ok': 1})
+    return grp_tick(i, g, m, me, b, t, False)
+def grp_way(i, b, ttl):                                # the route: its link in the app, and the thinned line for the page of home and the children. Kept apart, so that the row that changes every few seconds stays small
+    l, w, km = str(b.get('l') or ''), str(b.get('pk') or ''), b.get('km') or 0
+    if l and not re.fullmatch(r'(t=[\w.:-]{1,64}|r=[A-Za-z0-9_-]{8,2600}|ln=(ln|osm|to)-[\w-]{1,40}(&d=[01])?)', l): raise Bad('l')
+    if w and not re.fullmatch(r'[\w-]{8,4000}', w): raise Bad('w')
+    if type(km) not in (int, float) or not 0 <= km < 2000: raise Bad('km')
+    T.put_item(Item={'pk': 'GRPW', 'sk': i, 'l': l, 'w': w, 'km': Decimal('%.1f' % km), 'ttl': ttl})
+def grp_tick(i, g, m, me, b, t, lead):
+    cap('grp'); S = {}
+    if t - int(me['s']) >= 15 or b.get('p') is not None: S[f'm.{m}.s'] = t
+    if b.get('p') is not None and g['on'] == 1 and me['r'] in ('lead', 'car'): S[f'm.{m}.p'] = [Decimal('%.5f' % c) for c in place(b['p'])]; S[f'm.{m}.pt'] = t
+    if b.get('st') is not None and me['r'] in ('lead', 'car', 'nav'):
+        if type(b['st']) is not int or not 0 <= b['st'] < GRP_ST: raise Bad('st')
+        S[f'm.{m}.st'] = b['st']; S[f'm.{m}.stt'] = t
+    if b.get('x') is not None and me['r'] in ('lead', 'car', 'nav'): S[f'm.{m}.x'] = words(b['x'], 80); S[f'm.{m}.xt'] = t
+    if b.get('rd') is not None: S[f'm.{m}.rd'] = 1 if b['rd'] in (1, True) else 0
+    if S: g = grp_up(i, S, cond='attribute_exists(pk)') or T.get_item(Key={'pk': 'GRP', 'sk': i}, ConsistentRead=True).get('Item')
+    if not g: return out(404, {'error': 'gone'})
+    if m not in g['m']: return out(410, {'error': 'out'})
+    return out(200, grp_view(g, g['m'][m], lead))
+def grp_lead(i, g, b, t):
+    do, S, R, extra = b.get('do'), {}, [], {}
+    if not do: return grp_tick(i, g, 'L', g['m']['L'], b, t, True)
+    cap('grp')
+    if do == 'del': T.delete_item(Key={'pk': 'GRP', 'sk': i}); T.delete_item(Key={'pk': 'GRPW', 'sk': i}); return out(200, {'ok': 1})
+    if do == 'inv':                                    # a new link, of one kind. A name only beside it, for the leader himself
+        r = b.get('r')
+        if r not in GRP_ROLE: raise Bad('r')
+        if len(g['inv']) >= 16: raise Bad('many')
+        k = rid(8); S[f'inv.{k}'] = {'r': r, 'n': words(b.get('n'), 30), 't': t}; extra['i'] = k
+    elif do == 'drop':                                 # a link that stops working, with whoever came by it; or one who joined
+        if b.get('i') is not None:
+            k = grp_id(b['i'], 8)
+            if k in g['inv']: R.append(f'inv.{k}'); R += [f'm.{m}' for m, x in g['m'].items() if x.get('i') == k]
+        else:
+            m = grp_id(b.get('m'), 8)
+            if m in g['m']: R.append(f'm.{m}')
+            if g.get('sw') == m: S['sw'] = ''
+    elif do == 'sweep':
+        m = b.get('m') or ''
+        if m and (grp_id(m, 8) not in g['m'] or g['m'][m]['r'] != 'car'): raise Bad('m')
+        S['sw'] = m
+    elif do == 'set':
+        if 'cars' in b:
+            if type(b['cars']) is not int or not 0 <= b['cars'] <= 30: raise Bad('cars')
+            S['cars'] = b['cars']
+        if 'call' in b:
+            c = str(b['call'] or '')
+            if c and not re.fullmatch(r'https://(call\.whatsapp\.com/(voice|video)|chat\.whatsapp\.com)/[\w-]{8,60}', c): raise Bad('call')
+            S['call'] = c
+        if 'n' in b: S['n'] = words(b['n'], 60) or 'נסיעה בלי מסלול'; S['ver'] = int(g.get('ver', 1)) + 1; grp_way(i, b, int(g['ttl']))
+    elif do == 'go': S.update({'on': 1, 't1': t, 'ttl': t + 86400}); R.append('t2')
+    elif do == 'end':
+        S.update({'on': 2, 't2': t, 'ttl': t + 86400})
+        for m, x in g['m'].items(): R += [f'm.{m}.{f}' for f in ('p', 'pt', 'st', 'stt', 'x', 'xt') if f in x]
+    else: raise Bad('do')
+    if S or R: g = grp_up(i, S, R)
+    return out(200, grp_view(g, None, True) | extra) if g else out(404, {'error': 'gone'})
 # ---- a heart from home to the car, and back (0.26): two numbers under a random mark that is in the family's own link. No place, no name, no words; gone after twelve hours.
 def heart_id(i):
     if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): raise Bad('id')
@@ -757,7 +888,7 @@ def handler(ev, ctx):
         method, path = ev['requestContext']['http']['method'], ev.get('rawPath', '')
         raw = ev.get('body') or ''
         if ev.get('isBase64Encoded'): raw = base64.b64decode(raw).decode('utf-8')
-        if len(raw) > (4500000 if path == '/keep' else 20000 if path == '/trip' else 6000): raise Bad('long')
+        if len(raw) > (4500000 if path == '/keep' else 20000 if path == '/trip' else 9000 if path == '/grp' else 6000): raise Bad('long')
         b = json.loads(raw) if raw else {}
         if not isinstance(b, dict): raise Bad('body')
         if path == '/data' and method == 'GET': return get_data()
@@ -769,7 +900,7 @@ def handler(ev, ctx):
         if path == '/call' and method == 'POST': return post_call(ev, b)
         if path == '/live': return post_live(b) if method == 'POST' else read_live(ev)
         if path == '/heart': return post_heart(b) if method == 'POST' else read_heart(ev)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/keep': post_keep}.get(path)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/grp': post_grp, '/keep': post_keep}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
