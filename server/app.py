@@ -479,12 +479,43 @@ ALONE = re.compile(r'לבדה|אישה|נהגת|נערה|נערות|ילד|תי�
 def post_call(ev, b):
     m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
     if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
-    return put_call(b, 'liri')
+    try: return put_call(liri_call(b), 'liri')
+    except Bad as e: print('CALL refused', str(e), {k: type(v).__name__ for k, v in list(b.items())[:12] if re.fullmatch(r'[a-z_]{1,12}', k)}); raise      # which field and of what kind, never what was in it
+TEST_CALL = 99999                                      # the test call of Liri's dashboard: said to be one on the screen, and gone the moment it is taken off
+def num(v):
+    if isinstance(v, str) and re.fullmatch(r' *-?\d{1,14}(\.\d{1,12})? *', v): v = float(v)
+    return v if type(v) in (int, float) else None
+def liri_call(b):                                      # the same facts in the forms they may come in: numbers as text, a time in milliseconds or as a date, a place the other way round. What is kept and what is thrown away does not change here
+    b = dict(b); n = num(b.get('n')); b['n'] = int(n) if n is not None and n == int(n) else b.get('n'); t = int(time.time()); test = b['n'] == TEST_CALL
+    a = b.get('at')
+    if a is not None:
+        x = num(a)
+        if x is None and isinstance(a, str):
+            try: d = datetime.datetime.fromisoformat(a.strip().replace('Z', '+00:00')); x = (d if d.tzinfo else d.replace(tzinfo=datetime.timezone.utc)).timestamp()
+            except ValueError: pass
+        if x is not None and x > 1e11: x /= 1000
+        if x is None or test and not t - 7 * 86400 < x < t + 600: b.pop('at')
+        else: b['at'] = int(x)
+    p = b.get('p')
+    if isinstance(p, dict): p = [p.get('lng', p.get('lon')), p.get('lat')]
+    if isinstance(p, str): p = p.split(',')
+    if isinstance(p, list) and len(p) == 2:
+        p = [num(v) for v in p]
+        if None not in p and 29 < p[0] < 33.6 and 34 < p[1] < 36: p.reverse()
+    b['p'] = p
+    for k in ('area', 'car', 'what', 'need'):
+        if k in b and not isinstance(b[k], str): b[k] = ' '.join(x for x in b[k] if isinstance(x, str)) if isinstance(b[k], list) else ''
+    if test and b.get('st') != 'done':
+        try: place(p)
+        except Bad: b['p'] = [34.84, 31.94]
+        b['area'] = 'קריאת בדיקה, לא לצאת'
+    return b
 def put_call(b, src):                                  # from Liri, or by hand from the management page: the same rules for both
     n, st, at = b.get('n'), b.get('st'), b.get('at')
     if type(n) is not int or not 0 < n < 1000000 or st not in CALLS: raise Bad('call')
     t = int(time.time()); old = T.get_item(Key={'pk': 'CALL', 'sk': str(n)}).get('Item'); cap('call')
     if st == 'done' and not old: return out(200, {'ok': 1, 'gone': 1})
+    if n == TEST_CALL and st == 'done': T.delete_item(Key={'pk': 'CALL', 'sk': str(n)}); return out(200, {'ok': 1, 'gone': 1})
     it = dict(old or {'pk': 'CALL', 'sk': str(n), 'at': t}, st=st)
     if at is not None:
         if type(at) is not int or not t - 7 * 86400 < at < t + 600: raise Bad('at')
@@ -495,7 +526,7 @@ def put_call(b, src):                                  # from Liri, or by hand f
     if 'pri' in b: it['pri'] = 1 if b['pri'] in (1, True) else 0      # a call that comes first; why it does is told by Liri, and only to an approved volunteer
     if not it.get('area') or not it.get('p'): raise Bad('area')
     it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); it['src'] = src; T.put_item(Item=it)
-    if not old or old['st'] != st:                     # the list of the year: the number, the area and the days. No car, no words, nothing about the caller
+    if n != TEST_CALL and (not old or old['st'] != st):   # the list of the year: the number, the area and the days. No car, no words, nothing about the caller
         T.update_item(Key={'pk': 'CALLOG', 'sk': str(n)}, UpdateExpression='SET area = :a, st = :s, #a = if_not_exists(#a, :o), #t = :l, #k = :n', ExpressionAttributeNames={'#a': 'at', '#t': 'ttl', '#k': 't_' + st}, ExpressionAttributeValues={':a': it['area'], ':s': st, ':o': int(it['at']), ':l': t + 400 * 86400, ':n': t})
     return out(200, {'ok': 1})
 def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at']), 'pri': int(x.get('pri', 0))} for x in query('CALL') if x['ttl'] > t]
