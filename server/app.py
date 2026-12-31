@@ -271,6 +271,10 @@ def post_push(b):
         if at: T.update_item(Key=k, UpdateExpression='SET bk = :a', ExpressionAttributeValues={':a': at})
         else: T.update_item(Key=k, UpdateExpression='REMOVE bk')
         return out(200, {'ok': 1})
+    if a == 'try':                                     # an example, for his own phone only
+        if not old: return out(404, {'error': 'gone'})
+        if resting(time.time()): return out(409, {'error': 'rest'})
+        cap('push'); return out(200, {'ok': 1}) if tell([old], 'try', 'ההתראות עובדות', 'זאת התראה לדוגמה ממסעי. מעכשיו רק מה שביקשתם.', './#news') else out(429, {'error': 'busy'})
     if a != 'on' or not isinstance(b.get('w'), dict): raise Bad('a')
     w = {q: 1 for q in ('call', 'me', 'back') if b['w'].get(q)}
     if not w: T.delete_item(Key=k); return out(200, {'ok': 1})
