@@ -595,3 +595,11 @@ body.touring #status,body.touring #loading{display:none}
 .how3{margin:8px 0 2px;padding-inline-start:22px;font-size:16px;line-height:1.55}.how3 li{margin:0 0 6px}.how3 li::marker{font-weight:700;color:var(--gold-ink)}body.night .how3 li::marker{color:var(--gold)}
 .tk{list-style:none;margin:6px 0 10px;padding:0;display:grid;gap:8px}.tk li{background:var(--chip);border-radius:14px 4px 14px 14px;padding:8px 12px 6px;margin-inline-end:28px;overflow-wrap:anywhere}.tk li.tkme{border-radius:4px 14px 14px 14px;margin-inline:28px 0;border:1px solid var(--line)}.tk li.tkg{border-inline-start:4px solid #B3261E}.tk p{margin:1px 0 0;font-size:15.5px;line-height:1.5}.tk small{color:var(--soft);font-size:12.5px}.tk .lnk{font-size:13px;min-height:32px;padding:4px 0}.tkw{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.tkw .opt{min-height:44px;color:var(--ink)}#tkSay .cta{display:block;margin-top:10px;text-align:center}
 .tk li.tkv{border-inline-start:4px solid var(--gold)}.jst{list-style:none;display:flex;gap:6px;margin:6px 0 12px;padding:0}.jst li{flex:1;text-align:center;font-size:13px;line-height:1.3;padding:9px 4px;border-radius:10px;background:var(--chip);color:var(--soft)}.jst li.on{background:color-mix(in srgb,var(--ok) 26%,var(--panel));color:var(--ink);font-weight:600}
+
+.inv{background:var(--chip);border-radius:20px;padding:14px 14px 12px;margin:10px 0}
+.inv>small{color:var(--soft)}.invt{display:block;font-size:26px;line-height:1.15;margin:0 0 8px}
+.invn{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin:4px 0 8px}
+.invn b{display:block;font-size:20px}.invn small{font-size:12px;opacity:.8}
+.invl{list-style:none;margin:6px 0 0;padding:0}.invl li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid rgba(160,175,230,.18);font-size:15px;line-height:1.45}
+.invl svg{width:20px;height:20px;flex:none}.invv{display:block;width:100%;text-align:start;background:none;border:0;border-top:1px solid rgba(160,175,230,.18);color:inherit;font:inherit;padding:10px 0 2px;margin-top:6px;cursor:pointer}
+.invv>*{display:block}.invv small{opacity:.75;font-size:12.5px}.invv b{margin:3px 0;font-size:15px}.invv span{font-size:16px;line-height:1.5}

@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.46';
+  const APP_V = '0.47';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -1788,7 +1788,7 @@
       const got = await Promise.all(miss.map(graphBand));
       if (got.some(x => !x)) return toast('כדי לחשב מסלול לשם צריך את רשת הדרכים של האזורים שבדרך. היא יורדת לבד כשיש קליטה, ונשמרת מראש עם "מפות בלי קליטה".', 8500);
       await new Promise(res => setTimeout(res, 30));          // let the line "מחשבים מסלול" show before the work starts
-      const got2 = await wayTo(from, to, { name: String(pl.title || pl.name || 'היעד').slice(0, 80), p: to, q: pl.q || '' }, null, true); if (!got2) return;
+      const got2 = pl.got && Date.now() - pl.got.t < 300000 && hav(pl.got.from, from) < 60 ? [pl.got.r, pl.got.dense] : await wayTo(from, to, { name: String(pl.title || pl.name || 'היעד').slice(0, 80), p: to, q: pl.q || '' }, null, true); if (!got2) return;
       const [r, dense] = got2; if (state.nav || state.rec || state.plan) return; dropTemp(); r.temp = true;
       addMine(r, dense, false); setSpot(null); openRoute(r.id);
       toast(r.blk ? 'שימו לב: בדרך הזאת דווחה חסימה, ולא נמצאה במפה דרך אחרת. הפרטים ב"דיווחים מהדרך".' : 'המסלול חושב מהדרכים שבמפה הפתוחה. המפה אינה אישור שדרך פתוחה, מותרת או עבירה.', 6500);
@@ -2590,6 +2590,39 @@
     const all = LS.obj('masei.rate'), k = rateKey(pl.p); if (all[k] === v) { delete all[k]; v = 0; } else all[k] = v; LS.set('masei.rate', all); const b = $('#rateBox'); if (b && state.place === pl) b.innerHTML = rateHTML(pl); buzz();
     srvSend('/rate', { p: pl.p.map(x => +(+x).toFixed(5)), name: String(pl.name).slice(0, 60), v }).then(ok => toast(ok === null ? 'השרת לא קיבל את הדירוג.' : v ? (ok ? 'תודה. הדירוג נשמר.' : 'הדירוג נשמר בטלפון, ויישלח כשתהיה קליטה.') : 'הדירוג הוסר.', 3200));
   }
+  // ---------- whoever opens a link to a point sees first where they are going, how long it takes from where they are, and what is on the way (0.47) ----------
+  const invClock = s => new Date(Date.now() + s * 1000).toLocaleTimeString('he-IL', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  const invTown = p => { if (!IDX) return ''; const x = nearest(['city', 'town', 'village'], p, 12).filter(q => /[א-ת]/.test(q.name || '')).map(q => [q, q.d / (q.kind === 'village' ? 1 : 1.6)]).sort((a, b) => a[1] - b[1])[0]; return x && x[0].d < 12 ? (x[0].d < 2.5 ? '' : 'אזור ') + x[0].name : ''; };
+  // said over the way itself: Miqra according to the Masorah, as in heritage.json. One a day
+  const ROADV = [["ה' יִשְׁמָר־צֵאתְךָ וּבוֹאֶךָ מֵעַתָּה וְעַד־עוֹלָם","תהלים קכא, ח"],["וְהִנֵּה אָנֹכִי עִמָּךְ וּשְׁמַרְתִּיךָ בְּכֹל אֲשֶׁר־תֵּלֵךְ וַהֲשִׁבֹתִיךָ אֶל־הָאֲדָמָה הַזֹּאת כִּי לֹא אֶעֱזָבְךָ עַד אֲשֶׁר אִם־עָשִׂיתִי אֵת אֲשֶׁר־דִּבַּרְתִּי לָךְ","בראשית כח, טו"],["כִּי־בְשִׂמְחָה תֵצֵאוּ וּבְשָׁלוֹם תּוּבָלוּן הֶהָרִים וְהַגְּבָעוֹת יִפְצְחוּ לִפְנֵיכֶם רִנָּה וְכָל־עֲצֵי הַשָּׂדֶה יִמְחֲאוּ־כָף","ישעיהו נה, יב"],["אָז תֵּלֵךְ לָבֶטַח דַּרְכֶּךָ וְרַגְלְךָ לֹא תִגּוֹף","משלי ג, כג"],["בָּרוּךְ אַתָּה בְּבֹאֶךָ וּבָרוּךְ אַתָּה בְּצֵאתֶךָ","דברים כח, ו"],["כִּי מַלְאָכָיו יְצַוֶּה־לָּךְ לִשְׁמָרְךָ בְּכָל־דְּרָכֶיךָ","תהלים צא, יא"],["הִנֵּה אָנֹכִי שֹׁלֵחַ מַלְאָךְ לְפָנֶיךָ לִשְׁמָרְךָ בַּדָּרֶךְ וְלַהֲבִיאֲךָ אֶל־הַמָּקוֹם אֲשֶׁר הֲכִנֹתִי","שמות כג, כ"]];
+  function invHTML(pl) {
+    const t = invTown(pl.p), g = pl.got && Date.now() - pl.got.t < 600000 ? pl.got.r : null, sp = g && g.split, ln = [];
+    if (g) {
+      const via = (g.along || []).filter(x => !/^(fuel|parking)$/.test(x[1])).slice(0, 3).map(x => `${esc(x[2])} <small>(${fmtKm(x[0])} ק"מ)</small>`); if (via.length) ln.push(['view', '<b>על הדרך:</b> ' + via.join(' · ')]);
+      const hs = HER && state.opts.her !== false ? HER.list.filter(h => h.c > 0 && h.t !== 'r').map(h => [h, distToRoute(g, h.p)]).filter(x => x[1] < 3000).sort((a, b) => a[1] - b[1]).slice(0, 2) : []; if (hs.length) ln.push(['her', '<b>מהתנ"ך, ליד הדרך:</b> ' + hs.map(x => `<button class="lnk" data-her="${esc(x[0].id)}">${esc(x[0].n)}</button>`).join(' · ')]);
+      const w = wxOf(g), d = w && w.days.find(x => x && x.d === new Date().toLocaleDateString('en-CA', { timeZone: TZ })); if (d) ln.push(['water', `<b>היום:</b> ${Math.round(d.lo)}° עד ${Math.round(d.hi)}°, ${+d.mm >= 0.2 ? `גשם עד ${+(+d.mm).toFixed(1)} מ"מ` : 'בלי גשם'}`]);
+      const rs = RS ? rsAll().filter(x => distToRoute(g, x.p) < 4000) : []; if (rs.length) ln.push(['car', `<b>כבר היינו כאן:</b> ${rs.length === 1 ? 'חילוץ אחד' : rs.length + ' חילוצים'} ליד הדרך הזאת. <button class="lnk" data-act="rescues">מה קרה שם</button>`]);
+    }
+    const il = ilParts(new Date()), v = ROADV[Math.floor(Date.UTC(il.y, il.m - 1, il.d) / 864e5) % ROADV.length], ic = k => k === 'car' ? gIcon('car') : kindIcon(k);
+    return [`<div class="inv"><small>${t ? 'נוסעים ל' : 'לאן נוסעים'}</small>${t ? `<b class="invt">${esc(t)}</b>` : ''}
+      ${g ? `<div class="invn"><span><b>${altTime(g.eta)}</b><small>בערך, בלי פקקים</small></span><span><b>${fmtKm(g.km)} ק"מ</b><small>${sp.dirt < 300 ? 'הכול בכביש' : fmtKm(sp.dirt / 1000) + ' ק"מ בעפר'}</small></span><span><b>${invClock(g.eta)}</b><small>אם יוצאים עכשיו</small></span></div>`
+        : pl.inv === 2 ? '<p class="sub" role="status">מחשבים כמה זמן זה מכאן…</p>' : pl.inv === 4 ? '<p class="sub">אתם כבר כאן.</p>' : pl.inv === 3 ? '<p class="sub">לא הצלחתי לחשב את הדרך מכאן. אפשר לנווט עם Waze.</p>' : '<button class="btn2" data-act="invgo">כמה זמן זה מכאן?</button>'}</div>`,
+      `${ln.length ? `<h3>מה בדרך</h3><ul class="invl">${ln.map(x => `<li>${ic(x[0])}<span>${x[1]}</span></li>`).join('')}</ul>` : ''}<blockquote class="pasuk"><p>${esc(v[0])}</p><cite>${esc(v[1])}</cite></blockquote>`];
+  }
+  const invPaint = pl => { const b = $('#invBox'); if (b && state.place === pl) { const h = invHTML(pl); b.innerHTML = h[0]; const m = $('#invMore'); if (m) m.innerHTML = h[1]; } };
+  async function invGo(pl) {                         // worked out on the phone, from where it is now
+    if (pl.inv === 2 || !SNAP_OK) return;
+    if (!(inMap(state.pos) && freshAny())) return startWatch(() => { if (state.place === pl) { if (inMap(state.pos)) invGo(pl); else { pl.inv = 3; invPaint(pl); } } }, true);
+    const from = [+state.pos[0].toFixed(6), +state.pos[1].toFixed(6)]; if (hav(from, pl.p) < 150) { pl.inv = 4; return invPaint(pl); }
+    pl.inv = 2; invPaint(pl); await Promise.all([ensureIdx(), RS ? 0 : ensureRs()].map(x => Promise.resolve(x).catch(() => 0)));
+    const g = await wayTo(from, pl.p, { name: String(pl.title || 'היעד').slice(0, 80), p: pl.p, q: '' }, null, false).catch(() => null);
+    if (!g) { pl.inv = 3; return invPaint(pl); } g[0].temp = true; try { study(g[0]); } catch (e) { /* the numbers are enough */ } pl.got = { r: g[0], dense: g[1], t: Date.now(), from }; pl.inv = 1; invPaint(pl);
+    if (LS.get('masei.wx.ok', 0) && navigator.onLine !== false && !REST.on) wxFetch(g[0]).then(() => invPaint(pl)).catch(() => 0);
+  }
+  function invStart(pl) {
+    const w = () => invPaint(pl); if (!IDX) ensureIdx().then(w); if (!HER) ensureHer().then(w); if (!SNAP_OK || FRAMED) return;
+    if (inMap(state.pos) && freshAny()) return void invGo(pl); if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(q => { if (q.state === 'granted' && state.place === pl) invGo(pl); }).catch(() => 0);
+  }
   function openPlace(pl, still) {
     pl.from = pl.from || (state.sel ? 'route' : 'home');
     cur = () => openPlace(pl, true); state.place = pl; setSpot(pl.p);
@@ -2599,14 +2632,14 @@
     const kindTxt = pl.kind !== 'grid' && pl.kind !== 'point' && pl.name && KHE[pl.kind] ? ' · ' + KHE[pl.kind] : '';
     pl.share = { title: 'מסעי: ' + title, text: `📍 ${title}${kindTxt}\nנ"צ ${E}/${N} (רשת ישראל החדשה)\n\nפותחים במסעי:\n${APP_URL}#p=${lat},${lon}${pl.name ? '&n=' + linkName(pl.name) : ''}\n\nניווט ב-Waze:\nhttps://waze.com/ul?ll=${lat}%2C${lon}&navigate=yes\n\nמסעי · ניווט שטח של עמותת ידיעת דרך ישראל` };
     const A = pl.kind === 'addr' ? pl.addr : null, hm = getHome(), isHome = !!hm && hav(hm.p, pl.p) < 30;
-    const chips = [pl.kind === 'grid' ? 'לפי מה שהקלדתם' : pl.name && pl.kind !== 'fuel' ? KHE[pl.kind] : '', A ? (!A.num ? 'אמצע הרחוב' : A.ex === 1 ? 'מספר הבית לפי המפה הפתוחה' : A.ex === 2 ? `ליד מספר ${esc(A.near)}: המספר שביקשתם לא במפה` : A.nh ? 'אמצע הרחוב: מספרי הבתים נטענים כשיש קליטה' : 'אמצע הרחוב: מספר הבית לא במפה') : '', isHome ? 'הבית' : '', ICON[pl.kind] && pl.x ? `גובה ${Math.round(pl.x)} מ'` : '', { lake: 1, reserve: 1, military: 1, forest: 1 }[pl.kind] && pl.x >= 1 ? `כ-${Math.round(pl.x)} קמ"ר על המפה` : ''].filter(Boolean);
+    const chips = [pl.kind === 'grid' ? 'לפי מה שהקלדתם' : pl.name && pl.kind !== 'fuel' && !(pl.inv && pl.kind === 'point') ? KHE[pl.kind] : '', A ? (!A.num ? 'אמצע הרחוב' : A.ex === 1 ? 'מספר הבית לפי המפה הפתוחה' : A.ex === 2 ? `ליד מספר ${esc(A.near)}: המספר שביקשתם לא במפה` : A.nh ? 'אמצע הרחוב: מספרי הבתים נטענים כשיש קליטה' : 'אמצע הרחוב: מספר הבית לא במפה') : '', isHome ? 'הבית' : '', ICON[pl.kind] && pl.x ? `גובה ${Math.round(pl.x)} מ'` : '', { lake: 1, reserve: 1, military: 1, forest: 1 }[pl.kind] && pl.x >= 1 ? `כ-${Math.round(pl.x)} קמ"ר על המפה` : ''].filter(Boolean);
     const near = state.routes.filter(r => r.km >= 0.2).map(r => [r, distToRoute(r, pl.p)]).filter(x => x[1] < 2500).sort((a, b) => a[1] - b[1]).slice(0, 4);
     const tip = TIP[pl.kind] || ((pl.kind === 'wadi' || pl.kind === 'river') && winter() ? 'חורף: לפני שנכנסים לנחל בודקים תחזית והתרעות שיטפונות.' : '');
     view.innerHTML = `<button class="back" data-act="${pl.from}">› ${pl.from === 'route' ? 'חזרה למסלול' : pl.from === 'results' ? 'חזרה לתוצאות' : /^(climbs|spots|mis|news)$/.test(pl.from) ? 'חזרה לרשימה' : 'חזרה'}</button><h2>${esc(pl.form ? 'שמירת נקודה' : title)}</h2>
       <div class="chips">${chips.map(c => `<span class="chip">${c}</span>`).join('')}<span id="zoneBox"></span></div>
-      ${pl.u ? usrHTML(pl.u) : ''}${pl.kind === 'track' && SNAP_OK ? ROADBTN : ''}
+      ${pl.inv ? `<div id="invBox">${invHTML(pl)[0]}</div>` : ''}${pl.u ? usrHTML(pl.u) : ''}${pl.kind === 'track' && SNAP_OK ? ROADBTN : ''}
       ${pl.form ? '' : FRAMED ? `<a class="cta" target="_blank" rel="noopener" href="${esc(wazeTo(pl.p, pl.q))}">${A ? 'ניווט לכתובת ב-Waze' : 'ניווט לכאן ב-Waze'}</a>` : `<div class="two go2"><button class="cta" data-act="routeto">מסלול במסעי</button><a class="cta alt" target="_blank" rel="noopener" href="${esc(wazeTo(pl.p, pl.q))}">ניווט ב-Waze</a></div><p class="sub" style="margin:6px 2px 0">${A ? 'בעיר ובכביש עדיף Waze: הוא מכיר פקקים' + (A.ex !== 1 ? ', ומוצא את הדלת' : '') + '.' : 'מסעי מכירה גם דרכי עפר. בכביש, Waze מכיר פקקים.'}</p>`}
-      <div id="spotBox">${spotHTML({ pl })}</div>${misCard(pl)}<div id="passBox">${passHTML({ pl })}</div><div id="rateBox">${rateHTML(pl)}</div>
+      ${pl.inv ? `<div id="invMore">${invHTML(pl)[1]}</div>` : ''}<div id="spotBox">${spotHTML({ pl })}</div>${misCard(pl)}<div id="passBox">${passHTML({ pl })}</div><div id="rateBox">${rateHTML(pl)}</div>
       ${FRAMED || pl.form || !pl.name || !GOOK[pl.kind] ? '' : `<a class="goog" target="_blank" rel="noopener" href="https://www.google.com/maps/search/${encodeURIComponent(title)}/@${lat},${lon},15z?hl=iw"><span class="gtag" aria-hidden="true">Google</span><span><b>דירוג וביקורות ב-Google Maps</b><small>נפתח באתר של גוגל. המידע שם של גוגל, לא של מסעי</small></span><span class="chev">‹</span></a>`}
       <div id="gradeBox"></div><div id="watBox">${pl.form ? '' : waterHTML(pl)}</div><div id="storyBox">${pl.form ? '' : storyHTML(pl)}</div>${pl.form ? '' : svHTML(pl)}<div id="infoBox">${pl.form ? '' : infoHTML(pl)}</div><div id="coordBox">${pl.form ? '' : coordAt(pl)}</div>
       <div class="grid"><small>נקודת ציון · רשת ישראל החדשה</small><div class="num" dir="ltr">${E} / ${N}</div><small dir="ltr">${lat}, ${lon}</small></div>
@@ -3136,7 +3169,7 @@
     const m = /[#&]p=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(H); if (!m) return false;
     const lat = +m[1], lon = +m[2]; if (!(lat > 29 && lat < 33.6 && lon > 34 && lon < 36)) return false;
     let name = ''; try { const n = /[#&]n=([^&]*)/.exec(H); if (n) name = decodeURIComponent(n[1]).replace(/_/g, ' ').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60); } catch (e) { /* a broken name is dropped */ }
-    openPlace({ name, kind: /^(מעלה|ציר) /.test(name) ? 'track' : 'point', p: [lon, lat], from: 'home' }); if (!LN) ensureLn().then(passDraw); return true;      // a climb opens with who drove it, and in which car
+    const pl = { name, kind: /^(מעלה|ציר) /.test(name) ? 'track' : 'point', p: [lon, lat], from: 'home', inv: 1 }; openPlace(pl); invStart(pl); if (!LN) ensureLn().then(passDraw); return true;      // a climb opens with who drove it, and in which car
   }
   let hashDone = '';                                 // a link that was already opened is not opened again when the map finishes loading
   window.addEventListener('hashchange', () => { hashWas = hashDone = location.hash; openLink(); hashDone = location.hash; });
@@ -5849,7 +5882,7 @@
       case 'stories': storiesView(); break;
       case 'rescues': rescuesView(''); break;
       case 'tkw': tkDo({ a: 'say', k: t.dataset.v }); break; case 'tksend': tkSend(); break; case 'tkdel': tkDo({ a: 'del', i: t.dataset.v }, 'נמחק.'); break; case 'tkrep': tkDo({ a: 'rep', i: t.dataset.v }, 'תודה. ההודעה הוסתרה, ומנהל יבדוק אותה.'); break; case 'tkreg': { const n = callN; regOpen(() => callOpen(n)); break; }
-      case 'job': jobView(); break; case 'jobst': jobMark(t.dataset.v, t); break; case 'jobend': LS.set('masei.job', null); toast('הפרטים נמחקו מהטלפון.'); home(); break; case 'jobtold': setTimeout(() => { jobSet({ told: 1 }); if (cur === jobView) jobView(true); }, 1500); break; case 'jobgo': { const J = jobGet(), p = J && (J.p || J.ap); if (p) openLink(`#p=${p[1]},${p[0]}&n=${encodeURIComponent('הרכב, קריאה ' + J.n)}`); break; }
+      case 'job': jobView(); break; case 'invgo': if (state.place) invGo(state.place); break; case 'jobst': jobMark(t.dataset.v, t); break; case 'jobend': LS.set('masei.job', null); toast('הפרטים נמחקו מהטלפון.'); home(); break; case 'jobtold': setTimeout(() => { jobSet({ told: 1 }); if (cur === jobView) jobView(true); }, 1500); break; case 'jobgo': { const J = jobGet(), p = J && (J.p || J.ap); if (p) openLink(`#p=${p[1]},${p[0]}&n=${encodeURIComponent('הרכב, קריאה ' + J.n)}`); break; }
       case 'callgo': stripSet(null); callOpen(t.dataset.v); break;
       case 'rswho': rescuesView(t.dataset.v); break;
       case 'rsmap': { const A = rsAll(), P = A.map(x => x.p); map.fitBounds([[Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1]))], [Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]], { padding: wide() ? 60 : { top: 90, left: 40, right: 40, bottom: innerHeight * 0.5 }, duration: 900 }); snap('half'); rsPins(A.concat(callsNow().a.filter(c => c.st !== 'done'))); break; }
