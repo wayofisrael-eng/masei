@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.47';
+  const APP_V = '0.48';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -1761,15 +1761,15 @@
     const a = ROUTER.snap(from, 5000), b = ROUTER.snap(to, 600);          // far from any road: a straight line to the nearest one, drawn as such
     if (!a) return no('עד חמישה קילומטר מכאן אין במפה דרך שרכב נוסע בה. אפשר לתכנן מסלול בנגיעות, ב"תכנון מסלול".', 7500);
     if (!b) return no('ליד היעד הזה אין במפה דרך שרכב נוסע בה. אפשר לבחור נקודה קרובה על דרך.', 7000);
-    const stop = stopsNow(from, to), n0 = state.nav; let w = ROUTER.route(a, b, { time: true, maxPops: 6e6, mul: opt && opt.mul, stop, face: n0 && n0.gps && hav(from, state.pos || from) < 60 ? n0.hd : null }), blk = 0; if (!w && stop.size) { w = ROUTER.route(a, b, { time: true, maxPops: 6e6, mul: opt && opt.mul }); blk = 1; } if (!w) return no('לא נמצאה במפה דרך רצופה מכאן לשם. אפשר לנווט לשם ב-Waze.', 7000);
+    const ck = ROUTER.clockMul(), om = opt && opt.mul, mul = om ? (c, g, k) => ck(c, g, k) * om(c, g, k) : ck, stop = stopsNow(from, to), n0 = state.nav; let w = ROUTER.route(a, b, { time: true, maxPops: 6e6, mul, stop, face: n0 && n0.gps && hav(from, state.pos || from) < 60 ? n0.hd : null }), blk = 0; if (!w && stop.size) { w = ROUTER.route(a, b, { time: true, maxPops: 6e6, mul }); blk = 1; } if (!w) return no('לא נמצאה במפה דרך רצופה מכאן לשם. אפשר לנווט לשם ב-Waze.', 7000);
     const legs = [], parts = [];
     if (a.d > 25) { legs.push({ pts: [from, a.p], m: a.d, road: false }); parts.push([a.d, 0, 0]); }
     legs.push({ pts: w.pts, m: w.m, road: true }); for (const x of w.parts) parts.push(x);
     if (!tail && b.d > 25) { legs.push({ pts: [b.p, to], m: b.d, road: false }); parts.push([b.d, b.cls, 0]); }
     let s = 0, dirt = 0, exitAt = null, entryAt = null, tailAt = null; for (const [m, cls] of parts) { if (cls === 0 && m > 0) { if (entryAt == null) entryAt = s; dirt += m; exitAt = s + m; } s += m; }
-    let eta = w.cost / (100 / 3.6) * 1.25 + (a.d > 25 ? a.d / 3 : 0) + (!tail && b.d > 25 ? b.d / 3 : 0);      // by the class of each road, and a quarter more for lights, bends and slowing down
+    const ckw = ROUTER.clock(w), lead = (a.d > 25 ? a.d / 3 : 0) + (state.nav ? 0 : 60), lead0 = a.d > 25 ? a.d : 0; let eta = lead + ckw.t + (!tail && b.d > 25 ? b.d / 3 : 0);      // by the class of each road and what a town costs, and a minute to set out
     if (tail) { const o = tail.r, T = o.cum[o.cum.length - 1], pts = [pointAt(o, tail.s).p].concat(o.flat.slice(tail.i + 1)); legs.push({ pts, m: T - tail.s, road: true }); const sp = o.split; if (sp && sp.exitAt != null && sp.exitAt > tail.s) { exitAt = s + sp.exitAt - tail.s; if (entryAt == null) entryAt = s + Math.max(0, (sp.entryAt || 0) - tail.s); } if (sp) dirt += sp.dirt * (T - tail.s) / T; eta += (o.eta || 0) * (T - tail.s) / T; tailAt = [s - tail.s, tail.s, o]; s += T - tail.s; }
-    const [r, dense] = routeFromLegs('to' + Date.now().toString(36), ('אל: ' + dest.name).slice(0, 60), [from, dest.p], legs); delete r.wp; delete r.lg; r.dest = dest; r.eta = Math.round(eta); r.wk = w; r.wopt = opt || null; r.blk = blk; { const o0 = a.d > 25 ? a.d : 0, sh = q => [q[0], q[1] + o0, q[2]]; r.fk = (w.forks || []).map(sh); r.jn = (w.outs || []).map(sh); if (tailAt) for (const k of ['fk', 'jn']) r[k] = r[k].concat((tailAt[2][k] || []).filter(q => q[1] > tailAt[1] + 5).map(q => [q[0], q[1] + tailAt[0], q[2]])); } if (r.turns) r.turns = findTurns(r);
+    const [r, dense] = routeFromLegs('to' + Date.now().toString(36), ('אל: ' + dest.name).slice(0, 60), [from, dest.p], legs); delete r.wp; delete r.lg; r.dest = dest; r.eta = Math.round(eta); if (!tail) r.tp = [[0, 0]].concat(ckw.prof.map(q => [q[0] + lead0, q[1] + lead]), [[Math.round(s), Math.round(eta)]]); r.wk = w; r.wopt = opt || null; r.blk = blk; { const o0 = a.d > 25 ? a.d : 0, sh = q => [q[0], q[1] + o0, q[2]]; r.fk = (w.forks || []).map(sh); r.jn = (w.outs || []).map(sh); if (tailAt) for (const k of ['fk', 'jn']) r[k] = r[k].concat((tailAt[2][k] || []).filter(q => q[1] > tailAt[1] + 5).map(q => [q[0], q[1] + tailAt[0], q[2]])); } if (r.turns) r.turns = findTurns(r);
     r.split = { dirt: Math.round(dirt), road: Math.round(s - dirt), exitAt: exitAt == null ? null : Math.round(exitAt), entryAt: entryAt == null ? null : Math.round(entryAt) }; return [r, dense];
   }
   async function routeTo(pl) {
@@ -2605,10 +2605,11 @@
     }
     const il = ilParts(new Date()), v = ROADV[Math.floor(Date.UTC(il.y, il.m - 1, il.d) / 864e5) % ROADV.length], ic = k => k === 'car' ? gIcon('car') : kindIcon(k);
     return [`<div class="inv"><small>${t ? 'נוסעים ל' : 'לאן נוסעים'}</small>${t ? `<b class="invt">${esc(t)}</b>` : ''}
-      ${g ? `<div class="invn"><span><b>${altTime(g.eta)}</b><small>בערך, בלי פקקים</small></span><span><b>${fmtKm(g.km)} ק"מ</b><small>${sp.dirt < 300 ? 'הכול בכביש' : fmtKm(sp.dirt / 1000) + ' ק"מ בעפר'}</small></span><span><b>${invClock(g.eta)}</b><small>אם יוצאים עכשיו</small></span></div>`
+      ${g ? `<div class="invn"><span><b>${altTime(g.eta)}</b><small>הערכה, בלי פקקים</small></span><span><b>${fmtKm(g.km)} ק"מ</b><small>${sp.dirt < 300 ? 'הכול בכביש' : fmtKm(sp.dirt / 1000) + ' ק"מ בעפר'}</small></span><span><b>${invClock(g.eta)}</b><small>אם יוצאים עכשיו</small></span></div>`
         : pl.inv === 2 ? '<p class="sub" role="status">מחשבים כמה זמן זה מכאן…</p>' : pl.inv === 4 ? '<p class="sub">אתם כבר כאן.</p>' : pl.inv === 3 ? '<p class="sub">לא הצלחתי לחשב את הדרך מכאן. אפשר לנווט עם Waze.</p>' : '<button class="btn2" data-act="invgo">כמה זמן זה מכאן?</button>'}</div>`,
       `${ln.length ? `<h3>מה בדרך</h3><ul class="invl">${ln.map(x => `<li>${ic(x[0])}<span>${x[1]}</span></li>`).join('')}</ul>` : ''}<blockquote class="pasuk"><p>${esc(v[0])}</p><cite>${esc(v[1])}</cite></blockquote>`];
   }
+  let invT = 0;
   const invPaint = pl => { const b = $('#invBox'); if (b && state.place === pl) { const h = invHTML(pl); b.innerHTML = h[0]; const m = $('#invMore'); if (m) m.innerHTML = h[1]; } };
   async function invGo(pl) {                         // worked out on the phone, from where it is now
     if (pl.inv === 2 || !SNAP_OK) return;
@@ -2620,6 +2621,7 @@
     if (LS.get('masei.wx.ok', 0) && navigator.onLine !== false && !REST.on) wxFetch(g[0]).then(() => invPaint(pl)).catch(() => 0);
   }
   function invStart(pl) {
+    clearInterval(invT); invT = setInterval(() => { if (state.place !== pl || !$('#invBox')) return clearInterval(invT); if (document.hidden || state.nav) return; if (pl.got && Date.now() - pl.got.t > 300000) { pl.inv = 1; invGo(pl); } else invPaint(pl); }, 30000);      // the hour of arrival moves with the clock
     const w = () => invPaint(pl); if (!IDX) ensureIdx().then(w); if (!HER) ensureHer().then(w); if (!SNAP_OK || FRAMED) return;
     if (inMap(state.pos) && freshAny()) return void invGo(pl); if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(q => { if (q.state === 'granted' && state.place === pl) invGo(pl); }).catch(() => 0);
   }
@@ -5208,8 +5210,9 @@
     n.mkS = ''; b.innerHTML = `<span id="navMk" class="navmk" hidden></span>${n.gps ? `<span class="spd"><b id="navSpd">–</b><small>קמ"ש</small></span>` : ''}${n.gps ? `<button id="navCtr" class="navctr" data-act="recenter"${n.free ? '' : ' hidden'}>${LOC}<span>חזרה לרכב</span></button><button class="round" data-act="navall" aria-label="כל המסלול"><svg viewBox="0 0 24 24"><path class="s" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>${!CAR && CAN_CAM ? `<button class="round" data-act="cam" aria-label="צילום מהדרך">${CAMI}</button>` : ''}${SRV && !CAR ? `<button id="navNear" class="round${nearOn() ? ' on' : ''}" data-act="near" data-n="${nearOn() && nrL.length ? nrL.length : ''}" aria-label="מי נוסע לידכם">${HAND}</button>` : ''}` : ''}${heVoice && n.gps ? `<button class="round" data-act="navmute" aria-label="${voiceOn() ? 'השתקת ההנחיות' : 'הפעלת ההנחיות בקול'}"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="s" d="${voiceOn() ? 'M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11' : 'M15.500 9.500l5 5M20.500 9.500l-5 5'}"/></svg></button>` : ''}`;
   }
   // The hour of arrival is an estimate, and is called one: by the class of the roads, or 15 km/h on a dirt route; as the drive goes on, more and more by its own pace.
+  const tpAt = (P, s) => { let a = 0, b = P.length - 1; if (s >= P[b][0]) return P[b][1]; while (b - a > 1) { const m = (a + b) >> 1; if (P[m][0] <= s) a = m; else b = m; } const d = P[b][0] - P[a][0]; return P[a][1] + (d > 0 ? (P[b][1] - P[a][1]) * (s - P[a][0]) / d : 0); };      // the slow streets are counted where they are, and not spread over the whole way
   function etaMin(n) {
-    const r = n.r, total = r.cum[r.cum.length - 1], left = Math.max(0, total - n.s), base = r.eta ? r.eta * left / total : left / (r.movH ? total / (r.movH * 3600) : 15 / 3.6);
+    const r = n.r, total = r.cum[r.cum.length - 1], left = Math.max(0, total - n.s), base = r.tp && r.eta ? r.eta - tpAt(r.tp, n.s) : r.eta ? r.eta * left / total : left / (r.movH ? total / (r.movH * 3600) : 15 / 3.6);
     const ms = n.mv ? n.mv.ms : 0, done = n.s - n.s0; if (ms < 120000 || done < 800) return base / 60;
     const w = Math.min(0.7, done / 8000); return (base * (1 - w) + left / (done / (ms / 1000)) * w) / 60;
   }

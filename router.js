@@ -291,6 +291,33 @@
     return out.length > 1 ? { pts: out, m: back.m + on.m, ends } : null;
   }
 
-  const api = { init, ready, has, need, add, drop, snap, route, road, along, stops, _bands: bands, _line: line };
+  // The hour by the clock (0.48). A road's class says how fast it may be driven, and not what stands in the way: in a big town every junction costs time.
+  // A junction is weighed by how closely the junctions stand around it and by how large the town is, both counted from the road network itself. No traffic is known here.
+  // The numbers were set against Waze's own times for fourteen trips on a weekday evening (31.12.2026): on a trip that was left out of the setting it is usually within a tenth or so (tools/clock_test.py).
+  const REAL = [0, 28, 15, 45, 55, 60, 75, 80], CG = 0.004, CM = 0.02; let cityN = 0, cityK = '';
+  function city() {
+    const have = bands.map((b, i) => b ? i : '').join(); if (have === cityK) return; cityK = have; cityN++;
+    const near = new Map(), far = new Map(), inc = (M, k, n) => M.set(k, (M.get(k) || 0) + n), at = (v, g) => Math.floor(v / K / g), sum = (M, x, y, r) => { let n = 0; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) n += M.get((x + i) * 1e5 + y + j) || 0; return n; };
+    for (const B of bands) if (B) for (let i = 0; i < B.n; i++) {
+      const z0 = B.adjOff[i], z1 = B.adjOff[i + 1]; if (z1 - z0 < 3) continue; let n = 0; for (let a = z0; a < z1; a++) { const c = B.eFlags[B.adj[a] >> 1] & 7; if (c === 1 || c >= 3 && c <= 5) n++; } if (n < 3) continue;
+      inc(near, at(B.x[i], CG) * 1e5 + at(B.y[i], CG), 1); inc(far, at(B.x[i], CM) * 1e5 + at(B.y[i], CM), 1);
+    }
+    const mN = new Map(), mF = new Map(), get = (m, M, x, y, r) => { const k = x * 1e5 + y; let v = m.get(k); if (v == null) m.set(k, v = sum(M, x, y, r)); return v; };
+    for (const B of bands) if (B) {
+      B.pen = new Float32Array(B.n);
+      for (let i = 0; i < B.n; i++) if (B.adjOff[i + 1] - B.adjOff[i] > 2) { const d = get(mN, near, at(B.x[i], CG), at(B.y[i], CG), 1); if (d <= 30) continue; const m = get(mF, far, at(B.x[i], CM), at(B.y[i], CM), 2); B.pen[i] = Math.min(1, (d - 30) / 80) * (4 + 8 * Math.min(1, Math.max(0, m - 1500) / 6000)); }
+    }
+  }
+  const penOf = g => { const B = bandOf(g); return B && B.pen ? B.pen[g - B.base] : 0; };
+  const secs = (key, m) => { const B = bands[Math.floor(key / 8388608)], e = key % 8388608, fl = B.eFlags[e], c = fl & 7, L = B.eLen[e]; return m * 3.6 / (c ? REAL[c] : TRACK[fl >> 3 & 7] / 1.25) + (c ? (c < 6 ? 1 : 0.5) * (penOf(B.base + B.eFrom[e]) + penOf(B.eTo[e])) / 2 * (L > 0 ? Math.min(1, m / L) : 1) : 0); };
+  // for route(): the same search, by the clock
+  function clockMul() { city(); return (c, g, key) => { const B = bands[Math.floor(key / 8388608)], L = B.eLen[key % 8388608]; return L > 0.5 ? Math.max(1, secs(key, L) / (L * 3.6 / (c ? SPEED[c] : TRACK[g]))) : 1; }; }
+  // the time of a way that was found: seconds, and how they gather along it [[metres, seconds]...]
+  function clock(w) {
+    city(); let m = 0, t = 0, l = 0; const prof = [[0, 0]]; w.parts.forEach((p, i) => { m += p[0]; t += secs(w.keys[i], p[0]); if (m - l > 250) { prof.push([Math.round(m), Math.round(t)]); l = m; } }); prof.push([Math.round(m), Math.round(t)]);
+    return { t, prof };
+  }
+
+  const api = { init, ready, clock, clockMul, has, need, add, drop, snap, route, road, along, stops, _bands: bands, _line: line };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ROUTER = api;
 })(typeof window !== 'undefined' ? window : globalThis);
