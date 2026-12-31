@@ -88,6 +88,15 @@ Resources:
   RCall:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /call', Target: !Sub 'integrations/${Integration}'}
+  RTalk:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /talk', Target: !Sub 'integrations/${Integration}'}
+  RJob:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /job', Target: !Sub 'integrations/${Integration}'}
+  RCallGet:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'GET /call', Target: !Sub 'integrations/${Integration}'}
   RLiveGet:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'GET /live', Target: !Sub 'integrations/${Integration}'}

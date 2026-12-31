@@ -630,8 +630,44 @@ ALONE = re.compile(r'לבדה|אישה|נהגת|נערה|נערות|ילד|תי�
 def post_call(ev, b):
     m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
     if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
-    try: return put_call(liri_call(b), 'liri')
+    try:
+        r = put_call(liri_call(b), 'liri'); c = T.get_item(Key={'pk': 'CALL', 'sk': str(int(num(b.get('n')) or 0))}).get('Item')
+        if c and c['st'] != 'done' and r['statusCode'] == 200: r = out(200, {'ok': 1, 'vol': job_link(c), 'guest': f"{SITE}#call={c['sk']}.{guest(int(c['sk']))}"})      # Liri adds them to the messages that she sends anyway: one to the volunteer who took it, one to whoever is stuck
+        return r
     except Bad as e: print('CALL refused', str(e), {k: type(v).__name__ for k, v in list(b.items())[:12] if re.fullmatch(r'[a-z_]{1,12}', k)}); raise      # which field and of what kind, never what was in it
+# ---- the page of the volunteer who took a call (0.45; Idan, 31.12.2026). His link holds a key for this call only, and it changes when he lets the call go. The exact place and the telephone of the caller are added to it by Liri after the # sign,
+# so they reach his phone and never this server. What he marks there is shown at once on the map, and Liri takes it from here (GET /call) and goes on as if he had written it to her.
+JOB = {'out': ('יצאתי לדרך', 'taken'), 'there': ('הגעתי לרכב', 'taken'), 'help': ('צריך כאן עוד רכב', None), 'done': ('החילוץ הסתיים', None), 'self': ('הפונה הסתדר', None), 'off': ('לא אגיע', 'open')}
+def job_key(c): return hmac.new(secret(), f"vol:{c['sk']}:{int(c.get('vn', 0))}".encode(), hashlib.sha256).hexdigest()[:32]
+def job_link(c): return f"{SITE}#job={c['sk']}.{job_key(c)}"
+def is_job(c, k): return isinstance(k, str) and hmac.compare_digest(k.encode(), job_key(c).encode())
+def liri_on():                                         # does Liri take the marks from here? If she did not ask in the last ten minutes, the phone opens WhatsApp with the words instead
+    x = T.get_item(Key={'pk': 'CAP', 'sk': 'liri'}).get('Item'); return bool(x and int(x['at']) > time.time() - 600)
+def get_events(ev):
+    m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
+    if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
+    T.put_item(Item={'pk': 'CAP', 'sk': 'liri', 'at': int(time.time())}); a = str((ev.get('queryStringParameters') or {}).get('after') or '')
+    return out(200, {'ok': 1, 'ev': [{'id': x['sk'], 'n': int(x['n']), 's': x['s'], 'w': JOB[x['s']][0], 't': int(x['t'])} for x in query('JOBEV') if x['sk'] > a and x['ttl'] > time.time()][:100]})
+def post_job(b):
+    n, t = b.get('n'), int(time.time())
+    if type(n) is not int or not 0 < n < 1000000: raise Bad('n')
+    c = T.get_item(Key={'pk': 'CALL', 'sk': str(n)}).get('Item')
+    if not c or c['ttl'] <= t: return out(404, {'error': 'gone'})
+    if not is_job(c, b.get('k')): return out(403, {'error': 'key'})
+    v = lambda c: out(200, {'ok': 1, 'n': n, 'st': c['st'], 'js': c.get('js', ''), 'jt': int(c.get('jt', 0)), 'area': c['area'], 'car': c.get('car', ''), 'what': c.get('what', ''), 'need': c.get('need', ''), 'at': int(c['at']), 'p': c['p'], 'liri': 1 if liri_on() else 0})
+    s = b.get('s')
+    if s is None or c['st'] == 'done': return v(c)
+    if s not in JOB: raise Bad('s')
+    if s == c.get('js') and s != 'help': return v(c)
+    if s == 'help' and any(y['u'] == 'v' and y.get('k') == 'more' and y['t'] > t - 600 for y in query(f'TALK#{n}')): return v(c)
+    cap('talk')
+    if s != 'help': c['js'] = s; c['jt'] = t
+    if JOB[s][1]: c['st'] = JOB[s][1]
+    if s == 'off': c.pop('js'); c['vn'] = int(c.get('vn', 0)) + 1
+    by_hand = c.get('src') == 'admin' and s in ('done', 'self'); T.put_item(Item=c); T.put_item(Item={'pk': 'JOBEV', 'sk': f'{time.time_ns() // 1000000:013d}-{rid(6)}', 'n': n, 's': s, 't': t, 'ttl': t + 2 * 86400})
+    if s in ('out', 'there', 'help'): T.put_item(Item={'pk': f'TALK#{n}', 'sk': f'{time.time_ns() // 1000000:013d}-{rid(6)}', 'u': 'v', 'by': 'המתנדב', 't': t, 'ttl': t + 2 * 86400, **({'k': 'more'} if s == 'help' else {'x': JOB[s][0]})})
+    if by_hand: put_call({'n': n, 'st': 'done'}, 'admin'); c['st'] = 'done'      # a call that was put here by hand has nobody else to close it
+    return v(c)
 TEST_CALL = 99999                                      # the test call of Liri's dashboard: said to be one on the screen, and gone the moment it is taken off
 def num(v):
     if isinstance(v, str) and re.fullmatch(r' *-?\d{1,14}(\.\d{1,12})? *', v): v = float(v)
@@ -677,12 +713,14 @@ def put_call(b, src):                                  # from Liri, or by hand f
     if b.get('p') is not None: it['p'] = [(x * 50).quantize(Decimal(1)) / 50 for x in place(b['p'])]
     if 'pri' in b: it['pri'] = 1 if b['pri'] in (1, True) else 0      # a call that comes first; why it does is told by Liri, and only to an approved volunteer
     if not it.get('area') or not it.get('p'): raise Bad('area')
+    if old and old['st'] == 'taken' and st == 'open': it['vn'] = int(it.get('vn', 0)) + 1      # let go: the link of the one who had it stops working
+    if st == 'open' or old and old['st'] != st and it.get('js') in ('done', 'self'): it.pop('js', None)
     it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); it['src'] = src; new = st == 'open' and not it.get('pn'); it['pn'] = 1 if new else it.get('pn', 0); T.put_item(Item=it)
     if new: quiet(lambda: tell_call(it))
     if n != TEST_CALL and (not old or old['st'] != st):   # the list of the year: the number, the area and the days. No car, no words, nothing about the caller
         T.update_item(Key={'pk': 'CALLOG', 'sk': str(n)}, UpdateExpression='SET area = :a, st = :s, #a = if_not_exists(#a, :o), #t = :l, #k = :n', ExpressionAttributeNames={'#a': 'at', '#t': 'ttl', '#k': 't_' + st}, ExpressionAttributeValues={':a': it['area'], ':s': st, ':o': int(it['at']), ':l': t + 400 * 86400, ':n': t})
     return out(200, {'ok': 1})
-def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at']), 'pri': int(x.get('pri', 0)), 'm': sum(1 for y in query('TALK#' + x['sk']) if not y.get('off')) if x['st'] != 'done' else 0} for x in query('CALL') if x['ttl'] > t]
+def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': 'done' if x.get('js') in ('done', 'self') else x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at']), 'pri': int(x.get('pri', 0)), 'm': sum(1 for y in query('TALK#' + x['sk']) if not y.get('off')) if x['st'] != 'done' else 0} for x in query('CALL') if x['ttl'] > t]
 # ---- the talk about an open call (0.44; Idan, 31.12.2026): whoever is near may ask, help and answer, and the one who is stuck comes in by a link of his own. Read by all, written by registered users only, and shown at once,
 # since a rescue cannot wait for an approval. So: ready words first, a short line second; no telephone, link or place; "I am coming" only through Liri, so that nobody waits for someone who was never sent;
 # a report hides a message at once, until the administrator looks. It all goes when the call is closed.
@@ -698,8 +736,10 @@ def post_talk(b):
     if not c or c['st'] == 'done' or c['ttl'] <= t: return out(404, {'error': 'gone'})
     g = b.get('g') is not None
     if g and not (isinstance(b['g'], str) and hmac.compare_digest(b['g'].encode(), guest(n).encode())): return out(403, {'error': 'key'})
-    u = None if g else user(b); me = 'g' if g else u['sk'] if u else ''; pk = f'TALK#{n}'
-    def view(L): return out(200, {'ok': 1, 'st': c['st'], 'm': [{'i': x['sk'], 'by': x['by'], 'k': x.get('k', ''), 'x': x.get('x') or TALK[x['k']][0], 't': int(x['t']), **({'g': 1} if x['u'] == 'g' else {}), **({'me': 1} if me and x['u'] == me else {})} for x in L if not x.get('off')][-100:]})
+    w = b.get('v') is not None
+    if w and not is_job(c, b['v']): return out(403, {'error': 'key'})
+    u = None if g or w else user(b); me = 'g' if g else 'v' if w else u['sk'] if u else ''; pk = f'TALK#{n}'
+    def view(L): return out(200, {'ok': 1, 'st': c['st'], 'm': [{'i': x['sk'], 'by': x['by'], 'k': x.get('k', ''), 'x': x.get('x') or TALK[x['k']][0], 't': int(x['t']), **({'g': 1} if x['u'] == 'g' else {'v': 1} if x['u'] == 'v' else {}), **({'me': 1} if me and x['u'] == me else {})} for x in L if not x.get('off')][-100:]})
     a = b.get('a')
     if a is None: cap('talkr'); return view(query(pk))
     if not me: return out(401, {'error': 'reg'})
@@ -720,12 +760,12 @@ def post_talk(b):
     else:
         x = re.sub(r'\s+', ' ', re.sub(r'\d{1,3}\.\d{3,}|\d{5,}|\S+@\S+', ' ', bare(b.get('x'), 160))).strip()
         if len(x) < 2: return out(200, {'no': 'empty'})
-        if not g and COMING.search(x): return out(200, {'no': 'come'})
+        if not g and not w and COMING.search(x): return out(200, {'no': 'come'})
     mine = [y for y in L if y['u'] == me]
     if mine and (mine[-1].get('k', ''), mine[-1].get('x')) == (k or '', x): return view(L)
     if len(L) >= 300 or len(mine) >= 30 or sum(1 for y in mine if y['t'] > t - 300) >= 6: raise Bad('busy')
-    cap('talk'); it = {'pk': pk, 'sk': f'{t:010d}-{rid(6)}', 'u': me, 'by': 'מי שתקוע' if g else u['name'], 't': t, 'ttl': t + 2 * 86400, **({'k': k} if k else {'x': x})}; T.put_item(Item=it)
-    last = {y['u']: i for i, y in enumerate(L)}; who = {q for q, i in last.items() if q not in ('g', me) and all(y['u'] == q for y in L[i:])}      # whoever wrote is told once, of the first answer after his last word
+    cap('talk'); it = {'pk': pk, 'sk': f'{time.time_ns() // 1000000:013d}-{rid(6)}', 'u': me, 'by': 'מי שתקוע' if g else 'המתנדב' if w else u['name'], 't': t, 'ttl': t + 2 * 86400, **({'k': k} if k else {'x': x})}; T.put_item(Item=it)
+    last = {y['u']: i for i, y in enumerate(L)}; who = {q for q, i in last.items() if q not in ('g', 'v', me) and all(y['u'] == q for y in L[i:])}      # whoever wrote is told once, of the first answer after his last word
     if who: quiet(lambda: tell_user(lambda i: i in who, 'יש תשובה בשיחה על הקריאה', c['area'], f'./#call={n}'))
     return view(L + [it])
 # ---- the driver shares where he is with those at home (0.26): only when he chose to, for one drive. One place is kept, the last one, rounded to about a hundred metres; no way that was driven,
@@ -1037,7 +1077,7 @@ def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'calls': [{**c, 'gl': f"{SITE}#call={c['n']}.{guest(c['n'])}", 'talk': [{'i': x['sk'], 'by': x['by'], 'g': 1 if x['u'] == 'g' else 0, 'x': x.get('x') or TALK[x['k']][0], 't': int(x['t']), 'off': int(x.get('off', 0))} for x in query(f"TALK#{c['n']}")]} for c in calls()], 'callog': [{'n': int(x['sk']), 'area': x['area'], 'st': x['st'], 'at': int(x['at']), 'end': int(x.get('t_done', 0))} for x in sorted(query('CALLOG'), key=lambda x: int(x['at']), reverse=True)[:300]], 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=95)[:95], 'times': times(), 'drives': len(query('TIME')), 'pass': [{'sk': x['sk'], 'name': x.get('name', ''), 'w': w, **{k: v[k] for k in ('lv', 'm', 'c', 'o')}} for x in query('PASS') for w, v in x['v'].items() if not v.get('a')][-200:], 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 0 if x.get('yes') else 1, 'fx': int(x.get('fx', 0)), 'y': int(x.get('y', 0)), 'n': int(x.get('n', 0)), 'u': int(x['ttl']), **rep_ways(x), 'cm': [{'i': c['i'], 'x': c['x'], 't': int(c['t']), 'ok': int(c.get('ok', 0))} for c in x.get('cm') or []]} for x in query('REP') if x['ttl'] > time.time()][-100:], 'rides': [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in query('RIDE', ScanIndexForward=False, Limit=2000)[:2000]], 'shared': [{k: v for k, v in x.items() if k not in ('pk', 'ttl', 'u', 'h')} for x in query('RIDES', ScanIndexForward=False)][:100], 'users': users()})
+        return out(200, {'calls': [{**c, 'gl': f"{SITE}#call={c['n']}.{guest(c['n'])}", 'vl': job_link(T.get_item(Key={'pk': 'CALL', 'sk': str(c['n'])}).get('Item') or {'sk': c['n']}), 'talk': [{'i': x['sk'], 'by': x['by'], 'g': 1 if x['u'] == 'g' else 0, 'x': x.get('x') or TALK[x['k']][0], 't': int(x['t']), 'off': int(x.get('off', 0))} for x in query(f"TALK#{c['n']}")]} for c in calls()], 'callog': [{'n': int(x['sk']), 'area': x['area'], 'st': x['st'], 'at': int(x['at']), 'end': int(x.get('t_done', 0))} for x in sorted(query('CALLOG'), key=lambda x: int(x['at']), reverse=True)[:300]], 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=95)[:95], 'times': times(), 'drives': len(query('TIME')), 'pass': [{'sk': x['sk'], 'name': x.get('name', ''), 'w': w, **{k: v[k] for k in ('lv', 'm', 'c', 'o')}} for x in query('PASS') for w, v in x['v'].items() if not v.get('a')][-200:], 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 0 if x.get('yes') else 1, 'fx': int(x.get('fx', 0)), 'y': int(x.get('y', 0)), 'n': int(x.get('n', 0)), 'u': int(x['ttl']), **rep_ways(x), 'cm': [{'i': c['i'], 'x': c['x'], 't': int(c['t']), 'ok': int(c.get('ok', 0))} for c in x.get('cm') or []]} for x in query('REP') if x['ttl'] > time.time()][-100:], 'rides': [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in query('RIDE', ScanIndexForward=False, Limit=2000)[:2000]], 'shared': [{k: v for k, v in x.items() if k not in ('pk', 'ttl', 'u', 'h')} for x in query('RIDES', ScanIndexForward=False)][:100], 'users': users()})
     if b.get('memo'):                                  # a few words beside someone who asked us to be in touch
         x = T.get_item(Key={'pk': 'USR', 'sk': text(b['memo'], 12)}).get('Item')
         if not x or not x.get('news') or b.get('step', '') not in STEPS: return out(404, {'error': 'gone'})
@@ -1138,10 +1178,10 @@ def handler(ev, ctx):
         if path == '/trip' and method == 'GET': return read_trip(ev)
         if path == '/go' and method == 'GET': return read_go(ev)
         if path == '/admin': return admin(ev, method, b)
-        if path == '/call' and method == 'POST': return post_call(ev, b)
+        if path == '/call': return post_call(ev, b) if method == 'POST' else get_events(ev)
         if path == '/live': return post_live(b) if method == 'POST' else read_live(ev)
         if path == '/heart': return post_heart(b) if method == 'POST' else read_heart(ev)
-        f = {'/talk': post_talk, '/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/grp': post_grp, '/keep': post_keep, '/push': post_push}.get(path)
+        f = {'/talk': post_talk, '/job': post_job, '/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/grp': post_grp, '/keep': post_keep, '/push': post_push}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})
