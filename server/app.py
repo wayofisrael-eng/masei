@@ -88,7 +88,7 @@ def post_count(b):
     return out(200, {'ok': 1})
 
 # ---- how the drives went, so that the guidance can be put right. Of every drive: numbers only, without a place, an hour or who. The line itself, only when the driver chose to send it to us.
-RIDE = {'km': 2000, 'min': 2880, 'off': 500, 're': 500, 'wild': 2000000, 'gap': 500, 'told': 5000, 'miss': 500, 'end': 1, 'wl': 100, 'bk': 100}      # km, minutes, times off the way, ways worked out again, metres on roads the map does not know, times the position was lost, turns told, left the way right after a turn, came to the end, whole percents of the way driven, times led back to the way
+RIDE = {'km': 2000, 'min': 2880, 'off': 500, 're': 500, 'wild': 2000000, 'gap': 500, 'told': 5000, 'miss': 500, 'end': 1, 'wl': 100, 'bk': 100, 'pt': 86400, 'at': 86400, 'pr': 86400, 'ar': 86400, 'pd': 86400, 'ad': 86400}      # km, minutes, times off the way, ways worked out again, metres on roads the map does not know, times the position was lost, turns told, left the way right after a turn, came to the end, whole percents of the way driven, times led back to the way
 RIDE_WHY = ('', 'turn', 'late', 'way', 'back', 'map', 'other')
 def post_ride(b):
     n = int(time.time()); q = b.get('q')
@@ -115,6 +115,18 @@ def post_ride(b):
     u = user(b); cap('rides'); T.put_item(Item={'pk': 'RIDES', 'sk': old['sk'] if old else now().strftime('%Y%m%d%H') + '-' + i, 'h': h(b['tok']), 'l': L, 'ev': E, 'why': b.get('why', ''), 'x': words(b.get('x'), 300), 'v': str(b.get('v') or '')[:6], 'ttl': n + 90 * 86400, **({'u': u['sk'], 'by': u['name']} if u and b.get('me') else {})})
     if not old: notify()
     return out(200, {'ok': 1})
+
+# what the drives teach about time (0.49): seconds that were expected and seconds that it took, in town, on roads and on dirt. Sums only, from at least five drives and an hour of driving
+PACE = {'t': 0, 'v': {}}
+def pace():
+    if time.time() - PACE['t'] < 600: return PACE['v']
+    lo, v, L = (now() - datetime.timedelta(days=90)).strftime('%Y-%m-%d'), {}, []
+    try: L = [x for x in query('RIDE') if x['sk'] >= lo]
+    except Exception as e: print('pace', e); return PACE['v']
+    for k in 'trd':
+        q = [(int(x.get('p' + k, 0)), int(x.get('a' + k, 0))) for x in L]; q = [z for z in q if z[0] >= 60 and z[1] >= 60 and 0.33 <= z[1] / z[0] <= 3]; p = sum(z[0] for z in q)
+        if len(q) >= 5 and p >= 3600: v[k] = round(max(0.7, min(1.5, sum(z[1] for z in q) / p)), 3)
+    PACE.update(t=time.time(), v=v); return v
 
 def words(v, n): return re.sub(r'(https?://|www\.)\S*', '', text(v, n), flags=re.I).strip()       # no links inside what others will read
 def place(p):
@@ -1006,7 +1018,7 @@ def read_heart(ev):
 def hidden(): return [x['sk'] for x in query('HID')]      # volunteers who asked not to appear: off the screens of everyone within minutes, before the next version
 def get_data():
     notes = [{'rid': n.get('rid', ''), 'name': n['name'], 'p': n.get('p'), 't': n['show'], 'm': n['m']} for n in query('FIX#ok') if n.get('show')]
-    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'hid': hidden(), 'rates': rates(), 'passes': passes(), 'pts': [pub(x) for x in query('PT') if x.get('yes') and not x.get('trip') and not x.get('off')][-3000:]}, 'public, max-age=45')
+    return out(200, {'times': times(), 'notes': notes[-2000:], 'go': board(), 'reps': reps(), 'calls': calls(), 'hid': hidden(), 'rates': rates(), 'passes': passes(), 'pace': pace(), 'pts': [pub(x) for x in query('PT') if x.get('yes') and not x.get('trip') and not x.get('off')][-3000:]}, 'public, max-age=45')
 
 # ---- the warnings of the Israel Meteorological Service, as they stand in its public RSS files: read here at most once in ten minutes for everyone, and passed on with the source and the hour, unchanged
 IMS, W_AREA, W_TYPE = 'https://ims.gov.il', ('country', 'north', 'center', 'south'), ('flood', 'storm', 'general', 'visibility', 'fire')
