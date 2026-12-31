@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.43';
+  const APP_V = '0.44';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -1608,6 +1608,7 @@
       mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); qEl.value = ''; qEl.placeholder = 'מקשיבים…'; if (!LS.get('masei.micx', 0)) { LS.set('masei.micx', 1); toast('אומרים לאן נוסעים. את הדיבור מזהה השירות של הדפדפן (גוגל או אפל), ולא העמותה. אצלנו הקול לא נשמר.', 7000); }
     };
   })();
+  view.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'tkX') { e.preventDefault(); tkSend(); } });
   qEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(results[0]); } else if (e.key === 'Escape') closeSearch(); });
   $('#qx').onclick = closeSearch;
 
@@ -2217,15 +2218,43 @@
   function callDraw() {
     const L = callLive(), ids = new Set(L.map(c => c.n + c.st + c.p)); for (const [k, m] of callMk) if (!ids.has(k)) { m.remove(); callMk.delete(k); }
     for (const c of L) { const k = c.n + c.st + c.p; if (callMk.has(k)) continue; const d = document.createElement('button'); d.className = 'callpin ' + c.st; d.innerHTML = `${CARI}<b>${c.st === 'open' ? 'רכב תקוע' : 'מתנדב בדרך'}</b>`; d.addEventListener('click', ev => { ev.stopPropagation(); callOpen(c.n); }); callMk.set(k, mark(d, c.p, `רכב תקוע, ${c.area}. ${CALL_ST[c.st]}`, { anchor: 'bottom' })); d.removeAttribute('role'); }
-    const b = $('#callBox'); if (b) b.innerHTML = callHome(); if (cur === callView) callView();
+    const b = $('#callBox'); if (b) b.innerHTML = callHome(); if (cur === callView && callSig() !== callS) callView(true);
   }
-  const callHome = () => { const x = callNear()[0]; return x ? `<div class="how callnow"><b>רכב תקוע, ${callKm(x.km)}</b><p>${esc(x.c.area)}${x.c.car ? '. ' + esc(x.c.car) : ''}</p><button class="cta" data-act="callgo" data-v="${x.c.n}">מה קרה, ומה צריך</button></div>` : ''; };
-  let callN = 0;
-  function callOpen(n) { callN = +n; if (state.nav || state.rec) return callView(); callView(); const c = callLive().find(x => x.n === callN); if (c) map.easeTo({ center: c.p, zoom: Math.max(11, Math.min(13, map.getZoom())), duration: 600, padding: pad() }); }
-  function callView() {
-    cur = callView; const c = callsNow().a.find(x => x.n === callN);
-    view.innerHTML = backTo() + (c ? `<h2>${c.st === 'open' ? 'רכב תקוע' : c.st === 'taken' ? 'מתנדב בדרך לרכב' : 'הקריאה נסגרה'}</h2>${callHTML(c)}${c.st === 'done' ? '' : `<ul class="facts"><li><b>המקום מסומן בערך, בטווח של כשני ק"מ.</b> המיקום המדויק עובר רק למתנדב שיוצא.</li><li><b>יוצאים רק אחרי שלירי מאשרת.</b> כך לא נוסעים שניים לאותה קריאה.</li><li>החילוץ הוא מהשטח לכביש, בהתנדבות.</li></ul>`}` : '<h2>הקריאה כבר לא פעילה</h2><p class="sub">היא נסגרה, או שאין עכשיו מידע מעודכן.</p>') + '<button class="btn2" data-act="rescues">כל הקריאות, והמחלצים שלנו</button>';
-    snap('half'); view.scrollTop = 0;
+  const callHome = () => { const x = callNear()[0]; return x ? `<div class="how callnow"><b>רכב תקוע, ${callKm(x.km)}</b><p>${esc(x.c.area)}${x.c.car ? '. ' + esc(x.c.car) : ''}${x.c.m ? ` · ${plural(x.c.m, 'הודעה אחת', 'הודעות')} בשיחה` : ''}</p><button class="cta" data-act="callgo" data-v="${x.c.n}">מה קרה, ומה צריך</button></div>` : ''; };
+  let callN = 0, callS = '';
+  const callSig = () => { const c = callsNow().a.find(x => x.n === callN); return c ? [c.n, c.st, c.area, c.p, c.car, c.what, c.need].join('|') : '-'; };
+  function callOpen(n) { callN = +n; TK.n === callN || tkNew(callN); if (state.nav || state.rec) return callView(); callView(); const c = callLive().find(x => x.n === callN); if (c) map.easeTo({ center: c.p, zoom: Math.max(11, Math.min(13, map.getZoom())), duration: 600, padding: pad() }); }
+  function callView(stay) {
+    tkRead(); const y0 = stay === true ? view.scrollTop : 0; cur = callView; callS = callSig(); const c = callsNow().a.find(x => x.n === callN), g = tkGuest(callN);
+    view.innerHTML = backTo() + (c ? `<h2>${g ? 'הקריאה שלכם' : c.st === 'open' ? 'רכב תקוע' : c.st === 'taken' ? 'מתנדב בדרך לרכב' : 'הקריאה נסגרה'}</h2>${g ? callHTML(c).replace(/<a class="cta".*?<\/a>/, '') : callHTML(c)}${c.st === 'done' ? '' : `${SRV && !FRAMED && !CAR ? `<h3>שיחה על הקריאה</h3><div id="tkBox" aria-live="polite">${tkList()}</div><div id="tkSay">${tkSayHTML()}</div>` : ''}<ul class="facts"><li><b>המקום מסומן בערך, בטווח של כשני ק"מ.</b> המיקום המדויק עובר רק למתנדב שיוצא.</li><li><b>יוצאים רק אחרי שלירי מאשרת.</b> כך לא נוסעים שניים לאותה קריאה.</li><li>החילוץ הוא מהשטח לכביש, בהתנדבות.</li></ul>`}` : '<h2>הקריאה כבר לא פעילה</h2><p class="sub">היא נסגרה, או שאין עכשיו מידע מעודכן.</p>') + '<button class="btn2" data-act="rescues">כל הקריאות, והמחלצים שלנו</button>';
+    if (stay !== true) { snap(tkGuest(callN) && !wide() ? 'full' : 'half'); view.scrollTop = 0; } else view.scrollTop = y0; tkTick(true);
+  }
+  // ---------- the talk about an open call (0.44): anyone reads, the registered write, and the one who is stuck comes in by a link of his own (#call=N.key). Ready words first. "I am coming" is said only through Liri.
+  const TKW = { u: [['near', 'אני קרוב לאזור'], ['winch', 'יש לי כננת'], ['strap', 'יש לי רצועה ושאקלים'], ['how', 'איך הדרך לשם?'], ['more', 'צריך כאן עוד רכב'], ['only', 'רק רכב 4X4 מגיע לשם'], ['good', 'הדרך לשם נוחה']], g: [['here', 'אנחנו עדיין כאן'], ['only', 'רק רכב 4X4 מגיע לשם'], ['good', 'הדרך לשם נוחה'], ['free', 'הרכב השתחרר']] };
+  let TK = { n: 0, L: null, t: 0, x: '', busy: false, no: '', off: false }, tkT = 0; const tkNew = n => { TK = { n, L: null, t: 0, x: '', busy: false, no: '', off: false }; };
+  const tkGuest = n => { const g = LS.get('masei.guest', null); return g && g.n === n && /^[0-9a-f]{32}$/.test(g.k || '') ? g.k : ''; }, tkRead = () => { const e = $('#tkX'); if (e) TK.x = e.value.slice(0, 160); };
+  const tkList = () => !TK.L ? `<p class="note">${TK.off ? 'אין קליטה עכשיו. השיחה תעלה כשתחזור.' : 'פותחים את השיחה…'}</p>` : !TK.L.length ? '<p class="note">עוד לא כתבו כאן. שאלה אחת, או "יש לי כננת", יכולות לעזור.</p>' : `<ul class="tk">${TK.L.map(m => `<li class="${m.me ? 'tkme' : ''}${m.g ? ' tkg' : ''}"><small><b>${esc(m.by)}</b> · ${HM(new Date(m.t * 1000))}</small><p>${esc(m.x)}</p>${m.me ? `<button class="lnk" data-act="tkdel" data-v="${esc(m.i)}">למחוק</button>` : regOk() || tkGuest(callN) ? `<button class="lnk" data-act="tkrep" data-v="${esc(m.i)}" aria-label="לדווח על ההודעה של ${esc(m.by)}">לדווח</button>` : ''}</li>`).join('')}</ul>`;
+  function tkSayHTML() {
+    const g = tkGuest(callN); if (state.nav && state.nav.gps || state.rec) return '<p class="note">כותבים כשעוצרים. בזמן הנסיעה אפשר רק לקרוא.</p>';
+    if (!g && !regOk()) return '<button class="btn2" data-act="tkreg">להירשם בשם בלבד, ולכתוב</button>';
+    return `${TK.no === 'come' ? `<div class="note"><b>יוצאים לקריאה רק דרך לירי.</b> כך מי שתקוע יודע בדיוק מי מגיע אליו.<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('יכול לצאת לקריאה ' + callN)}">לכתוב ללירי שאני יכול לצאת</a></div>` : TK.no === 'free' ? `<div class="note"><b>שמחים לשמוע.</b> כתבו גם ללירי, כדי שהמתנדבים ידעו והקריאה תיסגר.<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('הרכב השתחרר, אפשר לסגור את קריאה ' + callN)}">לעדכן את לירי</a></div>` : ''}<div class="tkw" role="group" aria-label="הודעות מוכנות">${TKW[g ? 'g' : 'u'].map(w => `<button class="opt" data-act="tkw" data-v="${w[0]}"${TK.busy ? ' disabled' : ''}>${w[1]}</button>`).join('')}</div>
+      <div class="gcall"><input class="field" id="tkX" maxlength="160" enterkeyhint="send" autocomplete="off" aria-label="הודעה קצרה" placeholder="או כמה מילים" value="${esc(TK.x)}"><button class="mini" data-act="tksend"${TK.busy ? ' disabled' : ''}>שליחה</button></div><p class="note">כולם רואים את השיחה. בלי טלפון ובלי מיקום מדויק: אלה עוברים רק דרך לירי. השיחה נמחקת כשהקריאה נסגרת. בסכנה מתקשרים ל-100 או ל-101.</p>`;
+  }
+  const tkDraw = say => { if (cur !== callView) return; const b = $('#tkBox'), h = tkList(); if (b && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; } if (say) { tkRead(); const q = $('#tkSay'); if (q) q.innerHTML = tkSayHTML(); } };
+  const tkAuth = () => { const g = tkGuest(callN); return g ? { g } : regOk() ? { uid: REG().id, utok: REG().tok } : {}; };
+  function tkTick(now) {
+    clearTimeout(tkT); if (cur !== callView || !SRV || FRAMED || CAR || REST.on) return; const n = callN; tkT = setTimeout(tkTick, 12000); if (!callsNow().a.some(c => c.n === n && c.st !== 'done') || TK.busy || document.visibilityState === 'hidden' || now === true && Date.now() - TK.t < 4000) return;
+    srvCall('/talk', Object.assign({ n }, tkAuth())).then(j => { if (TK.n !== n) return; TK.t = Date.now(); TK.off = false; TK.L = j.m; tkDraw(); }).catch(e => { if (TK.n !== n) return; if (e.code === 403 && tkGuest(n)) LS.set('masei.guest', null); if (e.code === 404) return srvPull(true); TK.off = !e.code; if (!TK.L) tkDraw(); });
+  }
+  async function tkDo(b, ok) {
+    if (TK.busy) return; const n = callN; tkRead(); TK.busy = true; TK.no = ''; tkDraw(true);
+    try { const j = await srvCall('/talk', Object.assign({ n }, tkAuth(), b)); if (TK.n !== n) return; if (j.no) { TK.no = j.no === 'come' ? 'come' : ''; if (j.no === 'rest') toast('בשבת ובחג השיחה סגורה.'); if (j.no === 'empty') toast('כותבים כמה מילים, בלי מספרים וקישורים.'); } else { TK.L = j.m; TK.t = Date.now(); if (b.x) { TK.x = ''; const e = $('#tkX'); if (e) e.value = ''; } if (b.k === 'free') TK.no = 'free'; if (b.a === 'say') srvCount('talk'); if (ok) toast(ok, 3600); } }
+    catch (e) { toast(e.code === 429 ? 'הרבה הודעות ברצף. מחכים כמה דקות.' : e.code === 404 ? 'הקריאה נסגרה, והשיחה איתה.' : e.code === 401 ? 'השרת לא מזהה את ההרשמה הזאת.' : 'לא נשלח. מנסים שוב כשיש קליטה.', 4600); if (e.code === 404) srvPull(true); }
+    finally { TK.busy = false; tkDraw(true); }
+  }
+  const tkSend = () => { tkRead(); const x = TK.x.trim(); if (x.length < 2) return toast('כותבים כמה מילים.'); tkDo({ a: 'say', x }); };
+  async function tkLand(n, k) {                      // the link of the one who is stuck, or a notice that someone answered
+    if (k) LS.set('masei.guest', { n, k, t: Date.now() }); for (let i = 0; i < 12 && !callsNow().a.some(c => c.n === n); i++) { if (i % 4 === 0) srvPull(true); await new Promise(r => setTimeout(r, 700)); } callOpen(n);
   }
   function callAhead() {                             // in a drive or a recording: each open call that is near is told once, in one line that can be passed over
     if (CAR || state.strip || REST.on || Date.now() - (state.callT || 0) < 20000) return; state.callT = Date.now(); const said = state.callSaid = state.callSaid || new Set(), x = callNear().find(q => q.km <= 25 && !said.has(q.c.n)); if (!x) return;
@@ -3047,6 +3076,7 @@
     const du = /^#duel(?:=(\d{4}))?(?:&|$)/.exec(H); if (du) { if (!state.nav && !state.rec) { if (du[1]) duelOpen(du[1]); else duelView(); } return true; }
     if (/^#(?:.*&)?(?:id_token|error)=/.test(H) && /[#&]state=/.test(H)) { if (state.nav || state.rec) return false; gBack(H); return true; }
     if (/^#(?:rescues|news|back)(?:&|$)/.test(H)) { history.replaceState(null, '', location.pathname); if (!state.nav && !state.rec) { srvPull(true); /^#r/.test(H) ? rescuesView('') : /^#n/.test(H) ? newsView() : home(); } return true; }      // from a notice on the phone
+    const cl = /^#call=(\d{1,6})(?:\.([0-9a-f]{32}))?(?:&|$)/.exec(H); if (cl) { try { history.replaceState(history.state, '', location.pathname + location.search); hashWas = ''; } catch (e) { /* the address stays */ } if (!state.nav && !state.rec) tkLand(+cl[1], cl[2]); return true; }
     if (/^#near(?:&|$)/.test(H)) { if (!state.nav && !state.rec) nearView(); return true; }
     if (/^#reg(?:&|$)/.test(H)) { if (!state.nav && !state.rec) regOpen(home); return true; }                             // the one door for registration: the nonprofit's site and the game send here
     if (/^#(?:routes|climbs)(?:&|$)/.test(H)) { if (!state.nav && !state.rec) { if (/^#c/.test(H)) climbsView(); else { state.rtTab = /[&]t=tour/.test(H) ? 'tour' : 'all'; routesView(); } } return true; }
@@ -5783,6 +5813,7 @@
       case 'fltk': case 'fltw': case 'fltd': case 'fltf': case 'fltg': case 'fltr': { const F = state.flt, v = t.dataset.v, a = t.dataset.act, tog = (l, x) => l.includes(x) ? l.filter(z => z !== x) : l.concat([x]); delete F.ks; delete F.at; if (a === 'fltk') F.k = tog(F.k, +v); else if (a === 'fltf') F.f = tog(F.f, v); else if (a === 'fltd') F.d = +v; else if (a === 'fltg') F.g = v; else if (a === 'fltr') F.r = v; else F.w = v; fltView(); break; }
       case 'stories': storiesView(); break;
       case 'rescues': rescuesView(''); break;
+      case 'tkw': tkDo({ a: 'say', k: t.dataset.v }); break; case 'tksend': tkSend(); break; case 'tkdel': tkDo({ a: 'del', i: t.dataset.v }, 'נמחק.'); break; case 'tkrep': tkDo({ a: 'rep', i: t.dataset.v }, 'תודה. ההודעה הוסתרה, ומנהל יבדוק אותה.'); break; case 'tkreg': { const n = callN; regOpen(() => callOpen(n)); break; }
       case 'callgo': stripSet(null); callOpen(t.dataset.v); break;
       case 'rswho': rescuesView(t.dataset.v); break;
       case 'rsmap': { const A = rsAll(), P = A.map(x => x.p); map.fitBounds([[Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1]))], [Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]], { padding: wide() ? 60 : { top: 90, left: 40, right: 40, bottom: innerHeight * 0.5 }, duration: 900 }); snap('half'); rsPins(A.concat(callsNow().a.filter(c => c.st !== 'done'))); break; }
