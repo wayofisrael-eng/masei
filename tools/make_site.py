@@ -91,6 +91,16 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Prom
   for (const c of await self.clients.matchAll({ type: 'window' })) if (new URL(c.url).pathname.includes('/welcome')) c.navigate(c.url).catch(() => {});
 })));
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });   // a new version waits until the user asks for it: never in the middle of a drive
+// A notice: the message itself is empty. The phone asks our server what it is, with its own key, and shows it.
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let q = []; try { const r = await (await caches.open('masei-push')).match('push-id'), k = r && await r.json(); if (k && /^https:/.test(k.s)) { const a = await fetch(k.s + '/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ a: 'get', i: k.i, tok: k.tok }), credentials: 'omit', referrerPolicy: 'no-referrer' }); if (a.ok) q = (await a.json()).q || []; } } catch (x) { /* no reception right now */ }
+  if (!q.length) q = [{ k: 'x', a: 'יש עדכון במסעי', b: 'נוגעים כדי לראות.', u: './#news' }];
+  for (const m of q.slice(-3)) await self.registration.showNotification(String(m.a).slice(0, 80), { body: String(m.b).slice(0, 160), tag: 'masei-' + m.k, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'he', dir: 'rtl', data: { u: /^\.\/#[a-z]+$/.test(m.u) ? m.u : './' } });
+})()));
+self.addEventListener('notificationclick', e => { e.notification.close(); const u = new URL((e.notification.data || {}).u || './', self.registration.scope).href; e.waitUntil((async () => {
+  for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) if (c.url.startsWith(self.registration.scope) && !/\/(welcome|admin|masa)/.test(c.url)) { try { await c.focus(); return void c.postMessage({ go: new URL(u).hash }); } catch (x) { /* that window cannot come forward */ } }
+  await self.clients.openWindow(u);
+})()); });
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url), scope = new URL(self.registration.scope);

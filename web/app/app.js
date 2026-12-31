@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.38';
+  const APP_V = '0.39';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -706,7 +706,7 @@
       ${mpane('see')}<ul class="list">${know('spots', 'point', 'מקומות שצילמנו', 'תמונות וסרטונים שלנו, כל אחד במקומו') + know('stories', 'book', 'סיפורי דרך', 'שמשון, דוד והשפלה, דרך הבשמים, מים במדבר') + know('herlist', 'book', 'מקומות מהמקרא', '318 מקומות על המפה, והפסוק של כל אחד').replace('318', HER ? HER.list.filter(herShown).length : 318) + know('prayer', 'book', 'תפילת הדרך', 'שלושה נוסחים, גם בלי קליטה') + know('read', 'book', 'לקרוא לפני שיוצאים', 'לחץ אוויר, חניוני לילה, ירח מלא וברכות')}</ul>
       <div id="nearBox">${homeNearHTML()}</div>
       </section>
-      ${mpane('us')}<ul class="list">${SRV ? know('news', 'point', 'מה חדש באזור שלכם', 'תמונות, דיווחים ומי עבר, ומה קרה אחריכם') + know('near', 'wheel', 'מי נוסע לידכם', nearOn() ? 'דלוק עכשיו' : 'שלום, קפה, או להמשיך יחד. רק מי שהדליק') + know('duel', 'check', 'משחק בין רכבים', 'מי מדויק יותר, ומי ראה ראשון. בלי למהר') + know('mis', 'point', 'משימות בדרך', 'מקומות שעוד אין להם תמונה: מצלמים, וזה מופיע לכולם') + know('crewnew', 'check', 'טיול עם חברים', 'קישור אחד לכולם: תוכנית, ציוד, מפה, ומי מוכן') + know('goboard', 'line', 'טיולים קרובים', goList().length + trList().length ? plural(goList().length + trList().length, 'טיול אחד בלוח', 'טיולים בלוח') + ', של העמותה ושל משתמשים' : 'של העמותה ושל משתמשים') : ''}${know('', 'place', 'מטמון הדרך', 'משחק לכל המשפחה: 12 שבטים, 12 אבנים, דרך אחת', 'https://matmon.wayofisrael.co.il/?2027')}${know('rescues', 'wheel', 'המחלצים שלנו', (n => n ? `${n === 1 ? 'קריאה אחת פתוחה' : n + ' קריאות פתוחות'} עכשיו` : 'מי יצא, מה קרה שם, ואיך מצטרפים')(callsNow().a.filter(c => c.st !== 'done').length))}${know('', 'line', 'האתר של העמותה', 'טיולי שטח ומורשת, עם הצוות שלנו', SITE + '/' + encodeURI('טיולים-קרובים'))}</ul></section>
+      ${mpane('us')}<ul class="list">${SRV ? know('news', 'point', 'מה חדש באזור שלכם', 'תמונות, דיווחים ומי עבר, ומה קרה אחריכם') + (pushCan() || pushIos() ? know('push', 'info', 'התראות לטלפון', pushSt() ? 'דלוק: ' + PNW.filter(p => pushOn(p[0])).length + ' מתוך 3' : 'קריאה באזור, מה קרה אחריכם, ו"חזרתם?"') : '') + know('near', 'wheel', 'מי נוסע לידכם', nearOn() ? 'דלוק עכשיו' : 'שלום, קפה, או להמשיך יחד. רק מי שהדליק') + know('duel', 'check', 'משחק בין רכבים', 'מי מדויק יותר, ומי ראה ראשון. בלי למהר') + know('mis', 'point', 'משימות בדרך', 'מקומות שעוד אין להם תמונה: מצלמים, וזה מופיע לכולם') + know('crewnew', 'check', 'טיול עם חברים', 'קישור אחד לכולם: תוכנית, ציוד, מפה, ומי מוכן') + know('goboard', 'line', 'טיולים קרובים', goList().length + trList().length ? plural(goList().length + trList().length, 'טיול אחד בלוח', 'טיולים בלוח') + ', של העמותה ושל משתמשים' : 'של העמותה ושל משתמשים') : ''}${know('', 'place', 'מטמון הדרך', 'משחק לכל המשפחה: 12 שבטים, 12 אבנים, דרך אחת', 'https://matmon.wayofisrael.co.il/?2027')}${know('rescues', 'wheel', 'המחלצים שלנו', (n => n ? `${n === 1 ? 'קריאה אחת פתוחה' : n + ' קריאות פתוחות'} עכשיו` : 'מי יצא, מה קרה שם, ואיך מצטרפים')(callsNow().a.filter(c => c.st !== 'done').length))}${know('', 'line', 'האתר של העמותה', 'טיולי שטח ומורשת, עם הצוות שלנו', SITE + '/' + encodeURI('טיולים-קרובים'))}</ul></section>
       ${mpane('mine')}<div class="actions">${act('report', I.rep, 'דיווח מהשטח')}${act('record', I.rec, 'הקלטת מסלול')}${act('newpt', I.pin, 'שמירת נקודה')}</div>${FRAMED ? '' : `<button class="btn2" data-act="here" style="margin:0 0 12px">איפה אני: נ"צ ושליחת המיקום</button>`}
       ${SRV ? `<ul class="list">${know('reg', 'point', regOk() ? 'ההרשמה שלי: ' + esc(REG().name) : 'הרשמה למסעי', regOk() ? 'שם, רכב, מעבר לטלפון חדש ומחיקה' : 'חינם. מספיק שם')}</ul>` : ''}
       <h3>המסלולים שלי</h3>${myR.length ? '' : '<p class="note"><b>עוד אין כאן מסלולים משלכם.</b> "הקלטת מסלול" שומרת את הדרך שאתם נוסעים בה. "מסלול מקובץ", תחת "לנסוע", מוסיף קובץ GPX שקיבלתם.</p>'}
@@ -1632,7 +1632,7 @@
   }
   async function srvFlush() {
     if (!SRV || outBusy || REST.on || navigator.onLine === false) return; outBusy = true;
-    try { for (;;) { const q = LS.arr('masei.out').filter(x => x && /^\/(fix|time|rep|rate|pass)$/.test(x.path) && x.body); if (!q.length) { LS.set('masei.out', []); break; }
+    try { for (;;) { const q = LS.arr('masei.out').filter(x => x && /^\/(fix|time|rep|rate|pass|push)$/.test(x.path) && x.body); if (!q.length) { LS.set('masei.out', []); break; }
       try { await srvCall(q[0].path, q[0].body); } catch (e) { if (!(e.code >= 400 && e.code < 500 && e.code !== 429 && e.code !== 408)) break; }
       LS.set('masei.out', LS.arr('masei.out').filter(x => !(x && x.t === q[0].t && x.path === q[0].path))); } } finally { outBusy = false; }
   }
@@ -2257,7 +2257,7 @@
     view.innerHTML = w ? `<button class="back" data-act="rescues">› כל המחלצים</button><h2>${esc(w.n)}</h2>${w.a ? `<p class="sub">${esc(w.a)}</p>` : ''}<ul class="rsl">${S.map(rsCard).join('')}</ul>${mgr(w.n + (w.a ? ', ' + w.a : ''))}${join}`
       : `${backTo()}<h2>המחלצים שלנו</h2><p class="sub">מתנדבים מכל הארץ, עם הרכב שלהם, בלי תשלום.</p><blockquote class="rsv">${esc(RS.verse[0])}<cite>${esc(RS.verse[1])}</cite></blockquote>
         ${C.a.length ? `<h3>קריאות עכשיו</h3>${C.a.map(callHTML).join('')}<p class="note">עודכן ב-${HM(new Date(C.t))}. המקום מסומן בערך. המיקום המדויק עובר רק למתנדב שיוצא.</p>` : ''}
-        <h3>מי יצא</h3><div class="chips rsw">${people.map(([k, n]) => `<button class="chip" data-act="rswho" data-v="${k}">${esc(RS.w[k].n)}${n > 1 ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>
+        ${pushAsk('call')}<h3>מי יצא</h3><div class="chips rsw">${people.map(([k, n]) => `<button class="chip" data-act="rswho" data-v="${k}">${esc(RS.w[k].n)}${n > 1 ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>
         <button class="btn2" data-act="rsmap">לראות את החילוצים על המפה</button><h3>מה קרה שם</h3><ul class="rsl">${S.map(rsCard).join('')}</ul>
         <h3>צוות החילוץ של העמותה</h3><ul class="facts">${RS.team.filter(t => !off.includes(t[0])).map(t => `<li><b>${esc(t[0])}</b><br>${esc(t[1])}</li>`).join('')}</ul>${join}
         <p class="note">חלק מהחילוצים, לפי מה שהמתנדבים והנהגים כתבו לנו. האזורים מסומנים בערך.</p>${mgr('')}`;
@@ -2330,6 +2330,48 @@
   const REG = () => { const q = LS.get('masei.reg', null); return okReg(q) ? q : null; }, regOk = () => !!REG();
   const REGA = [['', 'לא בחרתי'], ['n', 'צפון'], ['c', 'מרכז'], ['j', 'ירושלים ויהודה'], ['s', 'דרום'], ['a', 'ערבה ואילת']];
   let regD = null, regBack = null, regBusy = false;
+  // ---------- notices on the phone, also when Masei is closed (0.39): only to who asked, for three things only, and never on Shabbat or a festival. What leaves the server is empty; the phone wakes up and asks it what there is.
+  const PNW = [['call', 'קריאת חילוץ באזור שלי', 'עד 40 ק"מ, בין 6:30 ל-23:00'], ['me', 'מה קרה אחריי', 'התמונה שלי עלתה, או שמישהו אישר את מה שדיווחתי'], ['back', 'תזכורת "חזרתם?"', 'בשעה שכתבתם בהודעה הביתה']];
+  const pushSt = () => { const x = LS.get('masei.push', null); return x && typeof x === 'object' && x.i && x.w ? x : null; }, pushCan = () => !!(SRV && !FRAMED && !CAR && SW_OK && 'PushManager' in window && 'Notification' in window), pushIos = () => !!SRV && IOS && !STANDALONE && !FRAMED && !CAR, pushOn = k => { const x = pushSt(); return !!(x && x.w[k] && pushCan() && Notification.permission === 'granted'); };
+  let pushBusy = false, pushFrom = null; const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const pushAsk = k => !(pushCan() || pushIos()) || pushOn(k) ? '' : `<button class="btn2" data-act="push" data-v="${k}" style="margin-top:8px">${k === 'call' ? 'להתריע לי על קריאה באזור שלי' : k === 'back' ? 'להזכיר לי להודיע שחזרנו' : 'להודיע לי כשזה עולה'}</button>`;
+  function pushView(k) {
+    if (k) pushFrom = cur; cur = () => pushView(); const st = pushSt(), no = 'Notification' in window && Notification.permission === 'denied';
+    view.innerHTML = `<button class="back" data-act="pushback">› חזרה</button><h2>התראות לטלפון</h2><p class="sub">גם כשמסעי סגורה. רק מה שתבחרו, בלי פרסומות, ולא בשבת ובחג.</p>
+      ${pushIos() ? '<p class="note"><b>באייפון זה עובד רק ממסך הבית.</b> שומרים את מסעי כאפליקציה, נכנסים מהסמל, וחוזרים לכאן.</p><button class="cta" data-act="install">לשמור כאפליקציה</button>' : !pushCan() ? '<p class="note">הדפדפן הזה לא תומך בהתראות. בכרום זה עובד.</p>' : no ? '<p class="note"><b>ההתראות של מסעי חסומות בטלפון.</b> נוגעים בסימן שליד הכתובת, "הרשאות", "התראות", ומאשרים. אחר כך חוזרים לכאן.</p>'
+        : PNW.map(p => `<button class="sw" role="switch" aria-checked="${pushOn(p[0])}" data-act="pushset" data-v="${p[0]}"${pushBusy ? ' disabled' : ''}><span><b>${p[1]}</b><small>${p[2]}</small></span><i></i></button>`).join('')}
+      <details class="votx"><summary>מה נשמר בשביל זה</summary><p>הכתובת שהדפדפן נותן להתראות, ומה בחרתם. לקריאות חילוץ: האזור שלכם, מעוגל לכעשרה קילומטרים. לתזכורת: השעה בלבד, עד שהיא עוברת. ההודעה שעוברת דרך גוגל, אפל או מוזילה ריקה, והתוכן מגיע מהשרת של העמותה. מכבים כאן, והכול נמחק.</p></details>`;
+    if (k) { snap(wide() ? 'half' : 'full'); view.scrollTop = 0; } if (PNW.some(p => p[0] === k) && pushCan() && !no && !pushOn(k)) pushSet(k, true);
+  }
+  function pushSet(k, on) {
+    if (pushBusy || REST.on) return; if (!regOk()) return regOpen(() => pushView(k)); const w = Object.assign({}, (pushSt() || {}).w); if (Notification.permission !== 'granted') for (const q in w) delete w[q]; on = on == null ? !pushOn(k) : on; if (on) w[k] = 1; else delete w[k];
+    if (on && k === 'call' && !nwHere()) return nearAskThen(() => pushSet(k, true)); pushBusy = true; pushGo(w).then(ok => { if (ok) toast(on ? 'נדלק. אפשר לכבות כאן בכל רגע.' : 'כבוי.', 3000); }).catch(e => { console.warn('push', e && e.message); toast(e && e.message === 'no' ? 'בלי האישור של הטלפון אין התראות.' : 'לא הצלחנו עכשיו. מנסים שוב כשיש קליטה.', 4600); }).finally(() => { pushBusy = false; if (/pushView/.test(String(cur))) pushView(); });
+  }
+  const nearAskThen = f => { if (!navigator.geolocation) return toast('בשביל קריאות באזור צריך מיקום.'); navigator.geolocation.getCurrentPosition(p => { const c = [p.coords.longitude, p.coords.latitude]; if (!inMap(c)) return toast('המיקום הוא מחוץ למפה של מסעי.'); homePos = { p: c, t: Date.now() }; f(); }, () => toast('בשביל קריאות באזור צריך מיקום. הוא נשמר מעוגל לכעשרה קילומטרים.', 5200), { timeout: 15000, maximumAge: 6e5 }); };
+  async function pushGo(w) {                         // the browser's question comes first, while the touch still counts
+    const any = Object.keys(w).length; if (any && Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') throw new Error('no');
+    const reg = await navigator.serviceWorker.ready; let sub = await reg.pushManager.getSubscription(); if (!any) { if (sub) { await srvCall('/push', regBody({ a: 'off', e: sub.endpoint })).catch(e => { if (!(e.code >= 400 && e.code < 500)) throw e; }); await sub.unsubscribe(); } LS.set('masei.push', null); return true; }
+    if (!sub) { const { key } = await srvCall('/push', { a: 'key' }); sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) }); }
+    const c = nwHere(), j = await srvCall('/push', regBody({ a: 'on', e: sub.endpoint, w, ...(w.call && c ? { p: [+(+c[0]).toFixed(1), +(+c[1]).toFixed(1)] } : {}) }));
+    LS.set('masei.push', { i: j.i, w, t: Date.now(), e: sub.endpoint }); await (await caches.open('masei-push')).put('push-id', new Response(JSON.stringify({ i: j.i, tok: j.tok, s: SRV }))); srvCount('push', '1'); const x = thSaid(); if (w.back && x && x.back > Date.now()) pushBack(x.back); return true;
+  }
+  const regBody = b => Object.assign(b, { uid: REG().id, utok: REG().tok });
+  function pushBack(at) { const x = pushSt(); if (!x || !x.w.back || !x.e || !regOk()) return; LS.set('masei.out', LS.arr('masei.out').filter(q => q.path !== '/push')); srvSend('/push', regBody({ a: 'back', e: x.e, at: at ? Math.floor(at / 1000) : 0 })); }
+  function pushTouch() { const x = pushSt(); if (!x || !regOk() || !pushCan() || REST.on || navigator.onLine === false || Notification.permission !== 'granted') return; navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(s => { if (!s || s.endpoint !== x.e || Date.now() - x.t > 20 * 864e5) return pushGo(x.w); }).catch(() => { /* another day */ }); }
+
+  // ---------- the same registration on another phone, by a Google account (0.39). No script of Google is loaded: the page of Google opens, and comes back with a signed note that our server checks.
+  const GID = '', gCan = () => !!(GID && SRV && !FRAMED && !CAR), gBtn = t => gCan() ? `<button class="btn2" data-act="gsign" style="margin-top:8px">${t}</button>` : '';
+  function gSign() { regRead(); const n = hex(16); LS.set('masei.gsign', { n, t: Date.now(), name: regD && regD.name || '' }); location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GID, redirect_uri: APP_URL, response_type: 'id_token', scope: 'openid', nonce: n, state: n, prompt: 'select_account' }); }
+  function gBack(H) {
+    const p = new URLSearchParams(H.slice(1)), w = LS.get('masei.gsign', null); LS.set('masei.gsign', null); history.replaceState(null, '', location.pathname); if (!w || p.get('state') !== w.n || Date.now() - w.t > 9e5 || !p.get('id_token')) { toast(p.get('error') === 'access_denied' ? 'הכניסה עם גוגל בוטלה.' : 'הכניסה עם גוגל לא הושלמה. מנסים שוב.', 4600); return home(); }
+    const g = { g: p.get('id_token'), nonce: w.n }, q = REG(); home(); srvCall('/reg', q ? Object.assign({ uid: q.id, utok: q.tok }, g) : g).then(async j => {
+      if (j.id) return regEnter(j.id, j.tok);
+      if (j.linked || j.same) return toast('חשבון גוגל מחובר. בטלפון חדש נכנסים איתו, והכול חוזר.', 5200);
+      const nm = w.name.length > 1 ? w.name : ''; if (!nm) { regOpen(home); return toast('עוד לא נרשמתם. כותבים שם, נכנסים, ואז מחברים את גוגל.', 5600); }
+      const r = await srvCall('/reg', { ok: true, name: nm, veh: '', area: '' }); LS.set('masei.reg', { id: r.id, tok: r.tok, name: nm, veh: '', area: '', news: 0, keep: 1, t: Date.now() }); LS.set('masei.nick', nm); srvCount('reg', '1'); await srvCall('/reg', Object.assign({ uid: r.id, utok: r.tok }, g)); toast('נרשמתם, וגוגל מחובר. ברוכים הבאים, ' + nm + '.', 4600); keepSoon(500); home();
+    }).catch(e => toast(e.code === 409 ? 'חשבון גוגל הזה כבר מחובר להרשמה אחרת.' : 'הכניסה עם גוגל לא הצליחה עכשיו. מנסים שוב.', 5200));
+  }
+
   function regOpen(back) { if (!SRV) return; regBack = back || cur; const q = REG(); regD = q ? { name: q.name, veh: q.veh || '', area: q.area || '', news: q.news ? 1 : 0, had: q.news ? 1 : 0 } : { name: String(LS.get('masei.nick', '') || '').slice(0, 30), veh: state.me ? String(state.me.veh) : '', area: '', ok: false }; regView(); }
   const regSeg = (k, L) => `<div class="cats fixk" role="radiogroup">${L.map(o => `<button class="opt${String(regD[k]) === o[0] ? ' on' : ''}" role="radio" aria-checked="${String(regD[k]) === o[0]}" data-act="regset" data-k="${k}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
   function regRead() { const a = $('#regName'), b = $('#regTel'), c = $('#regMail'); if (a && regD) regD.name = a.value.trim().slice(0, 30); if (b && regD) regD.tel = b.value.trim().slice(0, 20); if (c && regD) regD.mail = c.value.trim().slice(0, 80); }
@@ -2342,9 +2384,10 @@
       <button class="sw" role="checkbox" aria-checked="${!!regD.news}" data-act="regnews"><span><b>רוצה לשמוע מהעמותה</b><small>על טיולים, על חילוצים באזור שלי ועל מה שחדש. לא חובה, ומבטלים כאן בלחיצה.</small></span><i></i></button>
       ${regD.news && !regD.had ? `<label class="lbl" for="regTel">נייד</label><input class="field" id="regTel" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" value="${esc(regD.tel || '')}"><label class="lbl" for="regMail">או מייל</label><input class="field" id="regMail" type="email" inputmode="email" autocomplete="email" dir="ltr" maxlength="80" value="${esc(regD.mail || '')}"><p class="note">רק העמותה רואה אותם, והם לא מוצגים ולא עוברים לאף אחד.</p>` : ''}
       ${q ? more : ''}
-      <button class="cta" data-act="regsend"${regBusy ? ' disabled' : ''}>${regBusy ? 'שולח…' : q ? 'שמירת השינויים' : 'מסכימים, ונכנסים'}</button>
+      <button class="cta" data-act="regsend"${regBusy ? ' disabled' : ''}>${regBusy ? 'שולח…' : q ? 'שמירת השינויים' : 'מסכימים, ונכנסים'}</button>${q ? '' : gBtn('מסכימים, ונכנסים עם גוגל')}
       ${q ? '' : `<p class="note">בלחיצה אתם מסכימים שהשם יישמר בשרת של העמותה, ושעותק פרטי של מה ששמרתם, פתחתם וחיפשתם יישמר שם בשבילכם. מה שתבחרו לשתף יוצג לכולם עם השם, ורק אחרי אישור. אתם אחראים למה שאתם כותבים, והוא לא פוגע באיש. ט.ל.ח.</p><h3>מה זה פותח</h3><ul class="facts ok"><li>הסיפור המלא של כל מקום שכתבנו עליו.</li><li>לספר "עברתי כאן", ולעזור למי שבא אחריכם.</li><li>המסלולים והנקודות ששמרתם נשמרים קבוע, ורק אתם רואים אותם.</li></ul><p class="note">ניווט, מפות בלי קליטה, חיפוש ובקשת חילוץ פתוחים לכולם, גם בלי הרשמה.</p>`}
       ${q ? `<button class="sw" role="switch" aria-checked="${keepOn()}" data-act="keeptog"><span><b>לשמור לי הכול קבוע</b><small>מסלולים, נקודות, נסיעות, מועדפים, ומה שפתחתם וחיפשתם. עותק פרטי בשרת של העמותה, לא מוצג לאף אחד. תמונות וסרטונים נשארים בטלפון.</small></span><i></i></button><p class="note">${keepLine()}</p>
+        ${gCan() ? '<h3>חשבון גוגל</h3><p class="sub">מחברים פעם אחת, ובטלפון חדש נכנסים איתו והכול חוזר. לא נשמרים אצלנו מייל, תמונה או שם מגוגל.</p>' + gBtn('לחבר את חשבון גוגל') : ''}
         <h3>טלפון חדש?</h3><p class="sub">המסלולים והנקודות יעברו איתכם. פותחים את הקישור הזה בטלפון החדש. מי שמחזיק בו נכנס בשם שלכם, ולכן שולחים אותו רק לעצמכם.</p><button class="btn2" data-act="regmove">העתקת קישור המעבר</button>
         <h3>לעזוב</h3><button class="btn2 danger" data-act="regdel" data-v="0">מחיקת ההרשמה. מה שהוספתי נשאר, בלי השם</button><button class="btn2 danger" data-act="regdel" data-v="1" style="margin-top:8px">מחיקת ההרשמה וכל מה שהוספתי</button>` : ''}
       ${q ? '' : `<details class="votx"><summary>להוסיף רכב ואזור. לא חובה</summary>${more}</details>`}<details class="votx"><summary>מה בדיוק נשמר</summary><p><b>מה נשמר:</b> השם, הרכב והאזור אם בחרתם, חודש ההרשמה, חודש הפעילות האחרון, וכמה דברים הוספתם. נייד או מייל נשמרים רק למי שסימן "רוצה לשמוע מהעמותה", ונמחקים ברגע שמבטלים. המסלולים והנקודות ששמרתם נשמרים בעותק פרטי, וזה נכבה כאן בלחיצה. יחד איתם נשמר מה שפתחתם, חיפשתם וסימנתם במועדפים, ואפשר לנקות את זה ב"שלי". נשמר גם הקו של נסיעות שניווטתם בהן. המיקום החי שלכם לא נשמר. דירוג של מקום ו"עברתי כאן" מוצגים בלי השם שלכם, ונמחקים עם ההרשמה. מנהל המערכת רואה כמה נרשמו ומי הוסיף מה. שנתיים בלי פעילות, וההרשמה נמחקת לבד. מתחת לגיל 18 נרשמים רק באישור הורה.</p><p><b>הזכויות שלכם:</b> מסירת הפרטים היא מרצון. בעלת השליטה במידע היא עמותת ידיעת דרך ישראל, והיא לא מעבירה אותו לאחרים. אפשר לעיין במה שנשמר עליכם, לתקן ולמחוק: במסך הזה, או במייל info@wayofisrael.co.il.</p></details>`;
@@ -2362,7 +2405,7 @@
   async function regDel(all) {
     const q = REG(); if (!q || regBusy) return; if (state.regSure !== all) { state.regSure = all; toast('לוחצים שוב כדי למחוק. אי אפשר לשחזר.', 4200); setTimeout(() => { state.regSure = null; }, 4500); return; } state.regSure = null; regBusy = true;
     try { await srvCall('/reg', Object.assign({ uid: q.id, utok: q.tok, del: 1 }, all ? { all: 1 } : {})); } catch (e) { if (e.code !== 403) { regBusy = false; return toast('אין חיבור לשרת עכשיו. לא נמחק כלום.', 5200); } }
-    regBusy = false; LS.set('masei.reg', null); LS.set('masei.keep', null); LS.set('masei.rate', {}); LS.set('masei.pass', {}); if (all) { state.pts.forEach(x => { if (x.pub && !x.pub.trip) { delete x.pub; (x.media || []).forEach(m => { delete m.n; }); } }); savePts(); srvPull(true); } toast('ההרשמה נמחקה.'); home();
+    regBusy = false; LS.set('masei.reg', null); LS.set('masei.push', null); if (pushCan()) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(x => x && x.unsubscribe()).catch(() => 0); LS.set('masei.keep', null); LS.set('masei.rate', {}); LS.set('masei.pass', {}); if (all) { state.pts.forEach(x => { if (x.pub && !x.pub.trip) { delete x.pub; (x.media || []).forEach(m => { delete m.n; }); } }); savePts(); srvPull(true); } toast('ההרשמה נמחקה.'); home();
   }
   let regIn = null;
   async function regEnter(id, tok) {                 // a link that moves the registration to this phone: never without a question, since someone else may have sent it
@@ -2989,6 +3032,8 @@
     if (document.body.classList.contains('rest')) return false;          // on Shabbat and festivals a link waits, like the rest of the app
     if ($('#first') && !$('#first').hidden) return false;                // a first visit: the link opens after the terms are agreed to, not behind them
     const du = /^#duel(?:=(\d{4}))?(?:&|$)/.exec(H); if (du) { if (!state.nav && !state.rec) { if (du[1]) duelOpen(du[1]); else duelView(); } return true; }
+    if (/^#(?:.*&)?(?:id_token|error)=/.test(H) && /[#&]state=/.test(H)) { if (state.nav || state.rec) return false; gBack(H); return true; }
+    if (/^#(?:rescues|news|back)(?:&|$)/.test(H)) { history.replaceState(null, '', location.pathname); if (!state.nav && !state.rec) { srvPull(true); /^#r/.test(H) ? rescuesView('') : /^#n/.test(H) ? newsView() : home(); } return true; }      // from a notice on the phone
     if (/^#near(?:&|$)/.test(H)) { if (!state.nav && !state.rec) nearView(); return true; }
     if (/^#reg(?:&|$)/.test(H)) { if (!state.nav && !state.rec) regOpen(home); return true; }                             // the one door for registration: the nonprofit's site and the game send here
     if (/^#(?:routes|climbs)(?:&|$)/.test(H)) { if (!state.nav && !state.rec) { if (/^#c/.test(H)) climbsView(); else { state.rtTab = /[&]t=tour/.test(H) ? 'tour' : 'all'; routesView(); } } return true; }
@@ -3368,7 +3413,7 @@
   // ---------- we said when we would be back (0.38): the hour that was sent home is kept on this phone, and he is reminded to say that he is back
   const thSaid = () => { const x = LS.get('masei.thsaid', null); return x && +x.back > 0 && Date.now() < +x.back + 36 * 36e5 && Date.now() > +x.t ? x : null; };
   function thCard() { const x = thSaid(); if (!x || Date.now() < +x.back - 9e5) return ''; return `<div class="how" style="margin:0 0 10px"><b>אמרתם בבית: עד ${HM(new Date(+x.back))}</b><p>${esc(x.n)}. חזרתם? הודעה אחת, ולא דואגים לכם.</p><div class="two"><button class="cta" data-act="backhome">חזרנו, להודיע</button><button class="btn2" data-act="thmore">מתעכבים</button></div></div>`; }
-  function thMore() { const x = thSaid(); if (!x) return home(); const b = thRound(new Date(Math.max(Date.now(), +x.back) + 36e5), 15); LS.set('masei.thsaid', { ...x, back: +b, w: 0 }); sendText('מתעכבים', `הכול בסדר, מתעכבים. מודיעים עד ${thDay(b)}.\nאם לא שמעתם ממני עד אז, מתקשרים אליי. אין תשובה? משטרה 100.`); if (cur === home) { homeStay = true; home(); } }
+  function thMore() { const x = thSaid(); if (!x) return home(); const b = thRound(new Date(Math.max(Date.now(), +x.back) + 36e5), 15); LS.set('masei.thsaid', { ...x, back: +b, w: 0 }); pushBack(+b); sendText('מתעכבים', `הכול בסדר, מתעכבים. מודיעים עד ${thDay(b)}.\nאם לא שמעתם ממני עד אז, מתקשרים אליי. אין תשובה? משטרה 100.`); if (cur === home) { homeStay = true; home(); } }
   function thTick() { const x = thSaid(); if (!x || x.w || REST.on || Date.now() < +x.back - 9e5 || !(state.nav && state.nav.gps || state.rec) || !$('#toast').hidden) return; LS.set('masei.thsaid', { ...x, w: 1 }); toast(`אמרתם בבית: עד ${HM(new Date(+x.back))}. מתעכבים? מי שלא נוהג מודיע.`, 9000); }
 
   // ---------- one question at the end of a drive (0.38), about what is really missing on the way that was just driven
@@ -4939,21 +4984,24 @@
   const thDay = d => { const a = new Date(), k = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((k(d) - k(a)) / 864e5), t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); return (n === 0 ? 'היום' : n === 1 ? 'מחר' : ['ביום ראשון', 'ביום שני', 'ביום שלישי', 'ביום רביעי', 'ביום חמישי', 'ביום שישי', 'בשבת'][d.getDay()] + ` ${d.getDate()}.${d.getMonth() + 1}`) + ' ב-' + t; };
   const thRound = (d, m) => new Date(Math.ceil(+d / (m * 6e4)) * m * 6e4);
   function thText(q) {
-    const end = new Date(+TH.dep + thMin(q) * 6e4), link = q.dest && okP(q.dest.p) && !q.turned ? `${APP_URL}#p=${q.dest.p[1].toFixed(5)},${q.dest.p[0].toFixed(5)}${q.dest.name ? '&n=' + linkName(q.dest.name) : ''}` : ((routeLinkText(q) || '').match(/https:\S+/) || [''])[0];
-    return `${q.dest && !q.turned ? 'בדרך אל ' + q.dest.name : 'יוצאים למסלול: ' + q.name}, ${fmtKm(q.km)} ק"מ.\nיוצאים ${thDay(TH.dep)}. לפי ההערכה מסיימים ${thDay(end)}.\n\nאם לא שמעתם ממני עד ${thDay(TH.back)}, מתקשרים אליי. אין תשובה? משטרה 100, ומעבירים להם את ההודעה הזאת.${link ? '\n\nהמקום על המפה:\n' + link : ''}`;
+    const link = q.dest && okP(q.dest.p) && !q.turned ? `${APP_URL}#p=${q.dest.p[1].toFixed(5)},${q.dest.p[0].toFixed(5)}${q.dest.name ? '&n=' + linkName(q.dest.name) : ''}` : ((routeLinkText(q) || '').match(/https:\S+/) || [''])[0];
+    return `${q.dest && !q.turned ? 'בדרך אל ' + q.dest.name : 'יוצאים למסלול: ' + q.name}, ${fmtKm(q.km)} ק"מ.\nיוצאים ${thDay(TH.dep)}. חוזרים עד ${thDay(TH.back)}.\n\nאם לא שמעתם ממני עד אז, מתקשרים אליי. אין תשובה? משטרה 100, ומעבירים להם את ההודעה הזאת.${link ? '\n\nהמקום על המפה:\n' + link : ''}`;
   }
   function tellHome() {
     const q = selRoute(); if (!q) return; const own = depAll()[q.id], now = thRound(new Date(), 5); let dep = now;
     if (typeof own === 'string' && !(q.cat || q.temp)) { const [h, m] = depOf(q).split(':').map(Number); dep = new Date(now); dep.setHours(h, m, 0, 0); if (dep < Date.now() - 6e5) dep.setDate(dep.getDate() + 1); }      // an hour that he chose himself in the schedule; gone by today, it is tomorrow's
     const len = thMin(q); TH = { rid: q.id, dep, back: null }; TH.back = thRound(new Date(+dep + (len + (len <= 60 ? 60 : 120)) * 6e4), 15); homeMsgView();
   }
+  // An hour of return that he chose himself stays as he chose it, also when the hour of leaving is changed after it (0.39): it used to move along, and another hour was sent
+  function thSet(k, d) { const move = k === 'dep' ? d - TH.dep : 0; if (Math.abs(d - TH[k]) < 6e4) return; TH[k] = d; if (k === 'back') TH.own = 1; else if (!TH.own) TH.back = new Date(+TH.back + move); }
+  function thRead() { if (!TH) return; for (const [i, k] of [['thBack', 'back'], ['thDep', 'dep']]) { const e = document.getElementById(i), d = e && new Date(e.value); if (d && !isNaN(d)) thSet(k, d); } }      // what stands on the screen is what is sent, even if the phone has not told of the change yet
   function homeMsgView() {
     const q = selRoute(); if (!q || !TH || TH.rid !== q.id) return home(); cur = homeMsgView; const y = view.scrollTop;
     view.innerHTML = `<button class="back" data-act="route">› חזרה למסלול</button><h2>להודיע בבית</h2><p class="sub">מישהו יודע לאן נסעתם, ומתי להתחיל לחפש. בודקים את השעות, ושולחים.</p>
       <label class="lbl" for="thDep">מתי יוצאים</label><input class="field" id="thDep" type="datetime-local" value="${thLocal(TH.dep)}">
       <label class="lbl" for="thBack">עד מתי תודיעו שחזרתם</label><input class="field" id="thBack" type="datetime-local" value="${thLocal(TH.back)}">
       <p class="sub">הנסיעה עצמה: כ-${(m => m < 60 ? m + ' דקות' : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' שעות')(Math.round(thMin(q)))}, הערכה. נשארים בשטח או חוזרים מאוחר? משנים כאן.</p>
-      ${TH.back <= TH.dep ? '<p class="note warnbox"><b>השעה שתודיעו מוקדמת משעת היציאה.</b></p>' : ''}<h3>ההודעה</h3><pre class="msg" id="thMsg">${esc(thText(q))}</pre><button class="cta" data-act="thsend"${TH.back <= TH.dep ? ' disabled' : ''}>לבחור למי לשלוח</button>`;
+      ${TH.back <= TH.dep ? '<p class="note warnbox"><b>השעה שתודיעו מוקדמת משעת היציאה.</b></p>' : ''}<h3>ההודעה</h3><pre class="msg" id="thMsg">${esc(thText(q))}</pre><button class="cta" data-act="thsend"${TH.back <= TH.dep ? ' disabled' : ''}>לבחור למי לשלוח</button>${pushAsk('back')}`;
     snap(wide() ? 'half' : 'full'); view.scrollTop = y;
   }
   function renameView() {
@@ -5414,7 +5462,7 @@
   // ---------- the app shell, kept by a service worker so it opens without reception ----------
   const SW_OK = !FRAMED && !!navigator.serviceWorker && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1');
   if (SW_OK) navigator.serviceWorker.register('sw.js').then(reg => {
-    state.sw = reg;
+    state.sw = reg; navigator.serviceWorker.addEventListener('message', e => { const h = e.data && e.data.go; if (typeof h === 'string' && /^#(rescues|news|back)$/.test(h)) openLink(h); });
     const t0 = Date.now();
     // A new version that is ready when the app has just been opened is taken at once (one reload, once a session). Later on it waits for the user, so nothing changes in the middle of a drive.
     const apply = () => { try { if (sessionStorage.getItem('masei.upd')) return false; sessionStorage.setItem('masei.upd', '1'); } catch (e) { return false; }
@@ -5629,8 +5677,8 @@
       case 'livego': liveGo(); break;
       case 'livesend': { const l = liveOn(); if (l) masaSend(l.id); break; }
       case 'livestop': liveStop(); if (state.nav) navBar(); else liveView(); break;
-      case 'backhome': { const x = thSaid(); LS.set('masei.thsaid', null); srvCount('back'); if (cur === home) { homeStay = true; home(); } if (!state.trip && x) { sendText('סיימנו', 'סיימנו את הנסיעה והכול בסדר. ' + x.n + '.'); break; } } sendText('סיימנו', 'סיימנו את הנסיעה והכול בסדר. ' + (state.trip ? state.trip.name + ', ' + fmtKm(state.trip.km) + ' ק"מ.' : '')); break;
-      case 'thsend': { const q = selRoute(); if (q && TH && TH.rid === q.id) { LS.set('masei.thsaid', { back: +TH.back, t: Date.now(), n: String(q.name).slice(0, 80) }); sendText('להודיע בבית', thText(q)); } break; }
+      case 'backhome': { const x = thSaid(); LS.set('masei.thsaid', null); pushBack(0); srvCount('back'); if (cur === home) { homeStay = true; home(); } if (!state.trip && x) { sendText('סיימנו', 'סיימנו את הנסיעה והכול בסדר. ' + x.n + '.'); break; } } sendText('סיימנו', 'סיימנו את הנסיעה והכול בסדר. ' + (state.trip ? state.trip.name + ', ' + fmtKm(state.trip.km) + ' ק"מ.' : '')); break;
+      case 'thsend': { const q = selRoute(); if (q && TH && TH.rid === q.id) { thRead(); if (TH.back <= TH.dep) { homeMsgView(); break; } LS.set('masei.thsaid', { back: +TH.back, t: Date.now(), n: String(q.name).slice(0, 80) }); pushBack(+TH.back); sendText('להודיע בבית', thText(q)); } break; }
       case 'rename': renameView(); break;
       case 'rensave': { const q = selR(), v = (($('#rnIn') || {}).value || '').trim().slice(0, 60); if (!q || !q.mine) break; if (!v) { toast('כותבים שם.'); break; } q.name = v; const k = saveMine(); refreshData(); openRoute(q.id, true); toast(k ? 'השם נשמר.' : 'במכשיר אין מקום לשמור.', 2400); break; }
       case 'goback': goBack(t); break;
@@ -5666,7 +5714,7 @@
       case 'rescuego': { const e = $('#rWhat'); if (e) { snap(wide() ? 'half' : 'full'); view.scrollTo({ top: e.offsetTop - 44, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } break; }
       case 'rescueloc': startWatch(() => { if (cur === rescueView) updRescue(); }, true); toast('מחפש את המיקום…', 4000); break;
       case 'report': state.pinRep = null; reportView(); break;
-      case 'pinsave': pinSave(); break; case 'pinname': pinName(t.dataset.v); break; case 'pingo': pinGo(); break; case 'nsgo': nsGo(); break; case 'nslater': nsLater(); break; case 'later': laterView(); break; case 'laterin': laterIn(t.dataset.v); break; case 'laterdel': LS.set('masei.later', []); laterView(); break;
+      case 'pinsave': pinSave(); break; case 'pinname': pinName(t.dataset.v); break; case 'pingo': pinGo(); break; case 'nsgo': nsGo(); break; case 'nslater': nsLater(); break; case 'later': laterView(); break; case 'push': pushView(t.dataset.v || 'x'); break; case 'pushset': pushSet(t.dataset.v); break; case 'pushback': { const f = pushFrom; pushFrom = null; typeof f === 'function' && !/pushView|regView/.test(String(f)) ? f() : home(); break; } case 'gsign': gSign(); break; case 'laterin': laterIn(t.dataset.v); break; case 'laterdel': LS.set('masei.later', []); laterView(); break;
       case 'news': setSpot(null); newsView(); break; case 'newsgo': newsGo(+t.dataset.v); break; case 'newsshare': newsShare(); break; case 'thmore': thMore(); break; case 'trippic': tripPic(); break;
       case 'pinrep': state.pinRep = pinP && pinP.p; tipHide(); reportView(); break;
       case 'recback': recBar(); break;
@@ -5799,7 +5847,7 @@
   window.addEventListener('resize', () => { if (sheet.classList.contains('free') && innerWidth !== freeW) snap('half', 1); freeW = innerWidth; if (cur === home || document.body.classList.contains('onroute')) fitBoard(); });
   $('#rtTop').addEventListener('click', onActSafe); map.on('rotate', () => { $('#btnNorth').hidden = !wide() && Math.abs(map.getBearing()) < 1 && map.getPitch() < 1; }); $('#btnNorth').hidden = !wide();
   view.addEventListener('change', e => { if (e.target.id === 'gpxFile' && e.target.files[0]) importGpx(e.target.files[0]); });
-  view.addEventListener('change', e => { const k = { thDep: 'dep', thBack: 'back' }[e.target.id]; if (!k || !TH) return; const d = new Date(e.target.value); if (isNaN(d)) return homeMsgView(); const move = k === 'dep' ? d - TH.dep : 0; TH[k] = d; if (move) TH.back = new Date(+TH.back + move); homeMsgView(); });
+  view.addEventListener('change', e => { const k = { thDep: 'dep', thBack: 'back' }[e.target.id]; if (!k || !TH) return; const d = new Date(e.target.value); if (isNaN(d)) return homeMsgView(); thSet(k, d); homeMsgView(); });
   view.addEventListener('change', e => { if (e.target.id !== 'depIn') return; const r = state.routes.find(x => x.id === state.sel); if (!r || !/^\d\d:\d\d$/.test(e.target.value)) return; const d = depAll(); d[r.id] = e.target.value; LS.set('masei.dep', Object.fromEntries(Object.entries(d).slice(-80))); openRoute(r.id, true); });
   view.addEventListener('input', e => { if (e.target.id === 'edQ') return edList(); if (e.target.id === 'rCar') { resc.car = e.target.value.slice(0, 60); LS.set('masei.car', resc.car); updRescue(); } });
   // One movement for the whole panel: it follows the finger from anywhere on it, slows down like a list, and stops where it stops. At the top the same movement goes on into the list.
@@ -5962,7 +6010,7 @@
   } else map.once('load', () => { if (location.hash) setTimeout(() => { if (location.hash !== hashDone) openLink(); }, 400); });
   $('#topicBar').addEventListener('click', e => { if (e.target.closest('[data-topic]')) topicOff(); }); if (topicsOn().length) topicDraw();
   booted = true; if (state.bootErr) setTimeout(() => toast('חלק ממה ששמור במכשיר לא נטען הפעם. שום דבר לא נמחק: סוגרים את מסעי ופותחים שוב.', 9000), 1500);
-  if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); callDraw(); setInterval(() => { srvPull(); callDraw(); thTick(); if (state.nav && state.nav.gps || state.rec) callAhead(); }, 60000); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); cntOpen(); cntFlush(); rideFlush(); regTouch(); }, 4000); window.addEventListener('online', () => setTimeout(srvPull, 1500));
+  if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); callDraw(); setInterval(() => { srvPull(); callDraw(); thTick(); if (state.nav && state.nav.gps || state.rec) callAhead(); }, 60000); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); cntOpen(); cntFlush(); rideFlush(); regTouch(); pushTouch(); }, 4000); window.addEventListener('online', () => setTimeout(srvPull, 1500));
   { const b = $('#btnEmg'); if (b) b.onclick = () => { REST.emg = true; $('#rest').hidden = true; restView(); };
     restCheck(); setInterval(restCheck, 20000); if (CAR) { startWatch(); carHello(); } document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') restCheck(); });
     if (window.__masei) { window.__masei.rest = ms => { const r = restAt(new Date(ms)); return r ? [+r.end, r.sat] : null; }; window.__masei.redraw = () => { if (cur === home) home(); }; window.__masei.flip = () => setTheme(state.theme === 'day' ? 'night' : 'day'); window.__masei.hour = sunHour; window.__masei.backup = { put: backupIn, get: backupOut }; window.__masei.pic = crewPic; window.__masei.redrawCur = () => { if (cur) cur(); }; ensureSteep(); window.__masei.steep = steepLine; window.__masei.graph = i => (SNAP_OK ? graphBand(i) : Promise.resolve(false)); window.__masei.link = { pack: linkPack, unpack: linkUnpack, text: routeLinkText, line: linkLine }; window.__masei.addr = { find: findAddr, streets: () => STR, houses: () => HOU, home: getHome, load: () => ensureStreets().then(ensureHouses) }; window.__masei.restNext = ms => { const r = restNext(new Date(ms)); return r ? [+r.start, +r.end, r.sat] : null; }; } }
