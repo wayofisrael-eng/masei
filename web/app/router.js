@@ -112,17 +112,33 @@
     return from <= to ? out : out.reverse();
   }
 
+  const edgeBrg = (B, e, s) => { const L = part(B, e, Math.max(0, s - 12), Math.min(B.eLen[e], s + 12)), a = L[0], b = L[L.length - 1]; return Math.atan2((b[0] - a[0]) * mx(a[1] * K), (b[1] - a[1]) * MY) * 180 / Math.PI; };
+  // The roads that reported blocks stand on, for opt.stop. A road between two regions is in both files, and is closed in both.
+  function stops(pts, maxM) {
+    const M = new Map(), put = (k, s) => { const l = M.get(k); if (l) l.push(s); else M.set(k, [s]); };
+    for (const p of pts) {
+      const q = snap(p, maxM || 40); if (!q) continue; const B = bands[q.b]; put(q.b * 8388608 + q.e, q.along);
+      const to = B.eTo[q.e], a = B.base + B.eFrom[q.e], N = to < B.base || to >= B.base + B.n ? bandOf(to) : null; if (!N) continue; const li = to - N.base;
+      for (let k = N.adjOff[li]; k < N.adjOff[li + 1]; k++) { const e = N.adj[k] >> 1, f = N.base + N.eFrom[e], t = N.eTo[e]; if ((f === to && t === a || f === a && t === to) && Math.abs(N.eLen[e] - q.len) < 2) put(N.i * 8388608 + e, f === a ? q.along : N.eLen[e] - q.along); }
+    }
+    return M;
+  }
+
   // "the quickest way": a rough speed for each class of road (km/h), and for a dirt track by its grade (0: the map gives none).
   // A length is multiplied by VMAX / speed, so the straight-line guess of what is left is never more than the true cost.
   const SPEED = [0, 35, 20, 55, 65, 75, 85, 100], TRACK = [22, 35, 30, 22, 15, 10, 22, 22], VMAX = 100;
   const factor = fl => { const c = fl & 7; return VMAX / (c ? SPEED[c] : TRACK[fl >> 3 & 7]); };
   function route(A, Bq, opt) {
     if (!meta || !A || !Bq) return null;
-    const maxPops = (opt && opt.maxPops) || 3e6, T = !!(opt && opt.time), mul = opt && opt.mul;        // mul(class, grade, key): makes a road dearer than it is, to find another way
+    const maxPops = (opt && opt.maxPops) || 3e6, T = !!(opt && opt.time), mul = opt && opt.mul, stop = opt && opt.stop && opt.stop.size ? opt.stop : null, face = opt && opt.face;        // stop: roads with a reported block, key -> how far along; face: where the vehicle looks.   mul(class, grade, key): makes a road dearer than it is, to find another way
     const BA = bands[A.b], BB = bands[Bq.b]; if (!BA || !BB) return null;
     const oneA = BA.eFlags[A.e] >> 6, oneB = BB.eFlags[Bq.e] >> 6, fA = T ? factor(BA.eFlags[A.e]) : 1, fB = T ? factor(BB.eFlags[Bq.e]) : 1;
     let best = Infinity, how = null;                                     // how: 'same', or the goal node the way ends through
-    if (A.b === Bq.b && A.e === Bq.e) {
+    // a block on the road that the vehicle stands on: it may leave to the side that is free. A block right where it stands is ahead of it.
+    const kA = A.b * 8388608 + A.e, kB = Bq.b * 8388608 + Bq.e, sA = stop && stop.get(kA) || [], sB = stop && stop.get(kB) || [];
+    const ahead = sA.length && face != null ? Math.abs(((edgeBrg(BA, A.e, A.along) - face + 540) % 360) - 180) < 90 : null, side = s => Math.abs(s - A.along) < 45 && ahead != null ? (ahead ? 1 : -1) : s >= A.along ? 1 : -1;
+    const noBack = sA.some(s => side(s) < 0), noOn = sA.some(s => side(s) > 0), noU = sB.some(s => s <= Bq.along), noV = sB.some(s => s > Bq.along);
+    if (A.b === Bq.b && A.e === Bq.e && !(Bq.along >= A.along ? sA.some(s => side(s) > 0 && s < Bq.along) : sA.some(s => side(s) < 0 && s > Bq.along))) {
       if (Bq.along >= A.along ? oneA !== 2 : oneA !== 1) { best = Math.abs(Bq.along - A.along) * fA; how = 'same'; }
     }
     const gu = BB.base + BB.eFrom[Bq.e], gv = BB.eTo[Bq.e], QX = Bq.x, QY = Bq.y, kq = mx(QY);
@@ -146,20 +162,21 @@
       if (B.stamp[li] === epoch && B.g[li] <= g) return;
       B.stamp[li] = epoch; B.g[li] = g; B.prev[li] = prev; B.pband[li] = pband; push(g + h(B.x[li], B.y[li]), gid);
     };
-    if (oneA !== 1) relax(BA.base + BA.eFrom[A.e], A.along * fA, -1, A.b);             // back along the first edge to its first node
-    if (oneA !== 2) relax(BA.eTo[A.e], (A.len - A.along) * fA, -2, A.b);               // on to its last node
+    if (oneA !== 1 && !noBack) relax(BA.base + BA.eFrom[A.e], A.along * fA, -1, A.b);             // back along the first edge to its first node
+    if (oneA !== 2 && !noOn) relax(BA.eTo[A.e], (A.len - A.along) * fA, -2, A.b);               // on to its last node
     let pops = 0, end = -1;
     while (hn > 0) {
       const f = hf[0]; if (f >= best) break;
       const v = pop(), B = bandOf(v), li = v - B.base, g = B.g[li];
       if (f > g + h(B.x[li], B.y[li]) + 1e-6) continue;                                // an older, longer way to this node
       if (++pops > maxPops) return null;
-      if (v === gu && oneB !== 2 && g + Bq.along * fB < best) { best = g + Bq.along * fB; how = 'u'; end = v; }
-      if (v === gv && oneB !== 1 && g + (Bq.len - Bq.along) * fB < best) { best = g + (Bq.len - Bq.along) * fB; how = 'v'; end = v; }
+      if (v === gu && oneB !== 2 && !noU && g + Bq.along * fB < best) { best = g + Bq.along * fB; how = 'u'; end = v; }
+      if (v === gv && oneB !== 1 && !noV && g + (Bq.len - Bq.along) * fB < best) { best = g + (Bq.len - Bq.along) * fB; how = 'v'; end = v; }
       const adj = B.adj;
       for (let a = B.adjOff[li], z = B.adjOff[li + 1]; a < z; a++) {
         const r = adj[a], e = r >> 1, dir = r & 1, one = B.eFlags[e] >> 6;
         if (dir ? one === 1 : one === 2) continue;
+        if (stop && stop.has(B.i * 8388608 + e)) continue;
         relax(dir ? B.base + B.eFrom[e] : B.eTo[e], g + (T ? B.eLen[e] * factor(B.eFlags[e]) : B.eLen[e]) * (mul ? mul(B.eFlags[e] & 7, B.eFlags[e] >> 3 & 7, B.i * 8388608 + e) : 1), r, B.i);
       }
     }
@@ -274,6 +291,6 @@
     return out.length > 1 ? { pts: out, m: back.m + on.m, ends } : null;
   }
 
-  const api = { init, ready, has, need, add, drop, snap, route, road, along, _bands: bands, _line: line };
+  const api = { init, ready, has, need, add, drop, snap, route, road, along, stops, _bands: bands, _line: line };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ROUTER = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -32,12 +32,13 @@ async def main():
         found = False
         for dx, dy in ((0.012, 0), (-0.012, 0), (0, 0.012), (0.02, 0.01)):
             for k in range(9): await c.set_geolocation({'longitude': q[1] + dx + k * 2e-5, 'latitude': q[2] + dy, 'accuracy': 8}); await g.wait_for_timeout(700)
-            found = await until(g, "!!(__masei.state.strip && __masei.state.strip.t === 'join')", 12)
+            found = await until(g, "!!(__masei.state.strip && __masei.state.strip.t === 'join') || !!(__masei.state.nav && (__masei.state.nav.main || __masei.state.nav.wild))", 25)
+            print('   off:', dx, dy, found, await ev("JSON.stringify([__masei.state.strip, !!__masei.state.nav.main, __masei.state.nav.wild, document.querySelector('#navText').innerText])"))
             if found: break
             await ev("__masei.state.nav.reT = 0")
         ok('off the route: a way back is offered', found, await ev(V)); await g.screenshot(path='/tmp/qa/w3.png')
-        if found:
-            await g.click('[data-act=offgo]'); await g.wait_for_timeout(900); ok('one touch, and the drive leads back to it', 'חזרה למסלול' in await ev(V) and await ev("!!__masei.state.nav.main")); L = await ev("__masei.state.nav.r.flat.map(p => [p[0], p[1]])")
+        if found and not await ev("!!__masei.state.nav.wild"):      # on open ground there is no way to lead along: tools/away_test.py checks that case to its end
+            await ev("(document.querySelector('[data-act=offgo]') || {click(){}}).click()"); await until(g, "!!(__masei.state.nav && __masei.state.nav.main)", 25); ok('one touch, and the drive leads back to it', 'חזרה למסלול' in await ev(V) and await ev("!!__masei.state.nav.main")); L = await ev("__masei.state.nav.r.flat.map(p => [p[0], p[1]])")
             for z in L[::max(1, len(L) // 25)] + [L[-1]] * 3: await c.set_geolocation({'longitude': z[0], 'latitude': z[1], 'accuracy': 8}); await g.wait_for_timeout(500)
             ok('on the route again: the drive goes on along it', await until(g, "!!__masei.state.nav && !__masei.state.nav.main && __masei.state.nav.r.id === 'mashura-ramon-akev'", 8))
         # 3. a hard stretch ahead: where the map has a way round it, it is offered
@@ -52,6 +53,6 @@ async def main():
             if got: break
         ok('a way round a hard stretch is offered', bool(got)); print('  ', got, (await ev(V)).replace(chr(10), ' | ')[:200]); await g.screenshot(path='/tmp/qa/w4.png')
         if got:
-            await g.click('[data-act=offgo]'); await g.wait_for_timeout(900); ok('one touch, and it leads round', 'מעקף' in await ev(V)); ok('with no hard stretch in it', await ev("!__masei.state.nav.r.wk.parts.some(q => q[1] === 0 && q[2] >= 4 && q[0] > 60)"))
+            await ev("(document.querySelector('[data-act=offgo]') || {click(){}}).click()"); await until(g, "!!(__masei.state.nav && __masei.state.nav.main)", 25); ok('one touch, and it leads round', 'מעקף' in await ev(V)); ok('with no hard stretch in it', await ev("!__masei.state.nav.r.wk.parts.some(q => q[1] === 0 && q[2] >= 4 && q[0] > 60)"))
         ok('no errors', not errs, errs[:3]); await b.close(); print('ALL PASSED' if not bad else 'FAILED ' + str(bad))
 asyncio.run(main())

@@ -4,7 +4,7 @@
 # The routes file is optional on purpose: routes go to a public address only when their owner says so.
 import sys, os, json, shutil, hashlib, re
 src, mapdir, out = sys.argv[1:4]; routes = sys.argv[4] if len(sys.argv) > 4 else None
-SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'climbs.json', 'spots.json', 'rescues.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
+SHELL_FILES = ['index.html', 'app.css', 'app.js', 'terms.js', 'prayer.json', 'terrain.json', 'catalog.json', 'lines.json', 'heritage.json', 'details.json', 'stories.json', 'climbs.json', 'spots.json', 'rescues.json', 'alerts.json', 'voices.json', 'water.json', 'services.json', 'flags.json', 'geo.js', 'mapstyle.js', 'router.js', 'far.json', 'openwater.json', 'exits.json', 'steep.bin', 'trips.json', 'photos.json', 'search.json', 'streets.json', 'glyphs.json', 'licenses.txt', 'logo.svg', 'logo-dark.svg']
 os.makedirs(out, exist_ok=True)
 for d in ('fonts', 'vendor', 'map', 'icons'): os.makedirs(os.path.join(out, d), exist_ok=True)
 for f in SHELL_FILES:
@@ -59,6 +59,7 @@ shutil.copytree(os.path.join(src, 'rs'), os.path.join(out, 'rs'), dirs_exist_ok=
 shutil.rmtree(os.path.join(out, 'spots'), ignore_errors=True); shutil.copytree(os.path.join(src, 'spots'), os.path.join(out, 'spots'))      # our pictures of places: from the network, when a place is opened
 shutil.copyfile(os.path.join(src, 'admin.js'), os.path.join(out, 'admin.js'))                 # the approval page: not part of the app and not kept on phones
 open(os.path.join(out, 'admin.html'), 'w', encoding='utf-8').write(open(os.path.join(src, 'admin.html'), encoding='utf-8').read().replace('SERVER', 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pages; pages.build(src, out, 'https://2aej9317wf.execute-api.il-central-1.amazonaws.com'); shutil.copyfile(os.path.join(src, 'delete.js'), os.path.join(out, 'delete.js'))      # privacy, accessibility, deletion: always from the network
 json.dump(man, open(os.path.join(out, 'map', 'manifest.json'), 'w'), separators=(',', ':'))
 SHELL_FILES.append('map/manifest.json')
 web = {"name": "ידיעת דרך · מסעי", "short_name": "ידיעת דרך", "lang": "he", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#13204A",
@@ -95,7 +96,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url), scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const rel = url.pathname.slice(scope.pathname.length);
-  if (rel === 'admin.html' || rel.startsWith('welcome')) return;                  // the approval page always comes from the network
+  if (rel === 'admin.html' || rel.startsWith('welcome') || /^(privacy|accessibility|delete)\.(html|js)$/.test(rel)) return;                  // the approval page always comes from the network
   if (req.mode === 'navigate') { e.respondWith(caches.open(CACHE).then(c => c.match('./')).then(r => r || fetch(req))); return; }
   if (!SHELL.includes(rel)) return;                 // map files and everything else go straight to the network
   e.respondWith(caches.open(CACHE).then(c => c.match(rel)).then(r => r || fetch(req)));
