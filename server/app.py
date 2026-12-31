@@ -143,7 +143,7 @@ def contact(b, old):                                   # a phone or a mail, only
     if not tel and not mail: raise Bad('contact')
     return {**({'tel': tel} if tel else {}), **({'mail': mail} if mail else {}), 'news': (old or {}).get('news') or now().strftime('%Y-%m-%d')}
 # ---- the same person on another phone, by his Google account. Google sends the phone a signed note; we check it here, keep only a digest of the number of the account, and never a mail, a name or a picture from there.
-GOOGLE = ''                                            # the client id of the nonprofit at Google. Empty: the button is not shown, and nothing comes in here
+GOOGLE = '131005623518-nspatnsq886dl0vm9b01qqdm2hrvkb7r.apps.googleusercontent.com'                                            # the client id of the nonprofit at Google. Empty: the button is not shown, and nothing comes in here
 _gk = (0, {})
 def google_keys():
     global _gk
