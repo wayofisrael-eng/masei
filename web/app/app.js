@@ -2908,7 +2908,7 @@
     const m = /[#&]p=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(H); if (!m) return false;
     const lat = +m[1], lon = +m[2]; if (!(lat > 29 && lat < 33.6 && lon > 34 && lon < 36)) return false;
     let name = ''; try { const n = /[#&]n=([^&]*)/.exec(H); if (n) name = decodeURIComponent(n[1]).replace(/_/g, ' ').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60); } catch (e) { /* a broken name is dropped */ }
-    openPlace({ name, kind: 'point', p: [lon, lat], from: 'home' }); return true;
+    openPlace({ name, kind: /^(מעלה|ציר) /.test(name) ? 'track' : 'point', p: [lon, lat], from: 'home' }); if (!LN) ensureLn().then(passDraw); return true;      // a climb opens with who drove it, and in which car
   }
   let hashDone = '';                                 // a link that was already opened is not opened again when the map finishes loading
   window.addEventListener('hashchange', () => { hashWas = hashDone = location.hash; openLink(); hashDone = location.hash; });
