@@ -14,7 +14,7 @@ REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKE
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
 KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link')
-DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000}
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000, 'ride': 2000, 'rides': 60}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -87,6 +87,35 @@ def post_count(b):
     if b['e'] == 'err-boot' and c == 2: SNS.publish(TopicArn=TOPIC, Subject='Masei: did not open on two phones today', Message='היום היו שני טלפונים שבהם מסעי לא נפתחה כמו שצריך. אין כאן שום פרט על מי שהשתמש. כדאי לבדוק את הגרסה האחרונה.')      # once a day: the third and on are only counted
     return out(200, {'ok': 1})
 
+# ---- how the drives went, so that the guidance can be put right. Of every drive: numbers only, without a place, an hour or who. The line itself, only when the driver chose to send it to us.
+RIDE = {'km': 2000, 'min': 2880, 'off': 500, 're': 500, 'wild': 2000000, 'gap': 500, 'told': 5000, 'miss': 500, 'end': 1, 'wl': 100, 'bk': 100}      # km, minutes, times off the way, ways worked out again, metres on roads the map does not know, times the position was lost, turns told, left the way right after a turn, came to the end, whole percents of the way driven, times led back to the way
+RIDE_WHY = ('', 'turn', 'late', 'way', 'back', 'map', 'other')
+def post_ride(b):
+    n = int(time.time()); q = b.get('q')
+    if q is not None:
+        if not isinstance(q, dict) or b.get('k') not in ('to', 'tr') or b.get('os') not in ('a', 'i', 'c') or not re.fullmatch(r'\d\.\d{1,3}', str(b.get('v'))): raise Bad('ride')
+        it = {}
+        for k, m in RIDE.items():
+            v = q.get(k, 0)
+            if type(v) is not int or not 0 <= v <= m: raise Bad('ride')
+            it[k] = v
+        cap('ride'); T.put_item(Item={'pk': 'RIDE', 'sk': now().strftime('%Y-%m-%d') + '#' + rid(12), 'k': b['k'], 'os': b['os'], 'v': b['v'], **it, 'ttl': n + 180 * 86400}); return out(200, {'ok': 1})
+    i, L, ev = b.get('id'), b.get('l'), b.get('ev') or []
+    if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{10}', i) or not isinstance(b.get('tok'), str) or not re.fullmatch(r'[0-9a-f]{32}', b['tok']): raise Bad('id')
+    old = next((x for x in query('RIDES') if x['sk'].endswith(i)), None)
+    if old and not same(b['tok'], old['h']): return out(403, {'error': 'key'})
+    if b.get('del'):
+        if old: T.delete_item(Key={'pk': 'RIDES', 'sk': old['sk']})
+        return out(200, {'ok': 1})
+    if not isinstance(L, str) or not re.fullmatch(r'r=[A-Za-z0-9_-]{8,2600}', L) or not isinstance(ev, list) or len(ev) > 40 or b.get('why', '') not in RIDE_WHY: raise Bad('ride')
+    E = []
+    for e in ev:
+        if not (isinstance(e, list) and len(e) == 2 and e[0] in ('off', 're', 'wild', 'gap', 'miss')): raise Bad('ev')
+        E.append([e[0], *place(e[1])])
+    u = user(b); cap('rides'); T.put_item(Item={'pk': 'RIDES', 'sk': old['sk'] if old else now().strftime('%Y%m%d%H') + '-' + i, 'h': h(b['tok']), 'l': L, 'ev': E, 'why': b.get('why', ''), 'x': words(b.get('x'), 300), 'v': str(b.get('v') or '')[:6], 'ttl': n + 90 * 86400, **({'u': u['sk'], 'by': u['name']} if u and b.get('me') else {})})
+    if not old: notify()
+    return out(200, {'ok': 1})
+
 def words(v, n): return re.sub(r'(https?://|www\.)\S*', '', text(v, n), flags=re.I).strip()       # no links inside what others will read
 def place(p):
     if not (isinstance(p, list) and len(p) == 2 and all(type(x) in (int, float) for x in p) and 34 < p[0] < 36 and 29 < p[1] < 33.6): raise Bad('p')
@@ -125,6 +154,8 @@ def post_reg(b):
                 else: x.pop('u', None); x['by'] = ''; T.put_item(Item=x)
             for x in query('NEAR'):
                 if x['u'] == old['sk']: T.delete_item(Key={'pk': 'NEAR', 'sk': x['sk']})
+            for x in query('RIDES'):
+                if x.get('u') == old['sk']: T.delete_item(Key={'pk': 'RIDES', 'sk': x['sk']})
             unrate(old['sk']); S3.delete_object(Bucket=BUCKET, Key=f"keep/{old['sk']}.json"); T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
         if b.get('name') is None:                      # a sign of life, or a move to another phone
             old['seen'] = now().strftime('%Y-%m'); old['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=old)
@@ -278,7 +309,11 @@ def rates(): return {x['sk']: [round(sum(int(n) for n in x['v'].values()) / len(
 # ---- what is on the road now: the kind, the place and the hour. It goes off by itself. Rangers are not reported here.
 # The phone chooses the report's number and holds its key, so sending the same one again changes nothing, and only its sender can change its kind, move it or take it off.
 # Others can say "still there" (it lives on) or "gone": it goes off when two more say "gone" than "still there".
+BLOCK = ('blocked', 'gate', 'slide', 'water', 'fire', 'fence')
 REP_D = {'blocked': 7, 'gate': 7, 'mud': 4, 'sand': 7, 'danger': 4, 'water': 1, 'slide': 7, 'hole': 7, 'fence': 7, 'works': 7, 'animal': 1, 'fire': 1}
+REP_FX, REP_WAIT = ('blocked', 'gate', 'fence'), 14 * 86400          # what may be there for good (boulders, a bank of earth, a trench); a report that still waits for approval does not go off before it was seen
+def rep_life(k, fx, yes=0): return 365 * 86400 if fx else 60 * 86400 if yes >= 3 and k in REP_FX else REP_D[k] * 86400
+def rep_ways(x): return {k: int(x[k]) for k in ('way', 'high') if x.get(k)}      # 'there is a way round it', 'only a high vehicle passes'
 def voter(i, sk): return hmac.new(secret(), f'vote:{sk}:{i}'.encode(), hashlib.sha256).hexdigest()[:12]      # one word from one user on one report: a keyed digest that means nothing outside this report, and goes with it
 def post_rep(b):
     n, sk, u = int(time.time()), b.get('id'), user(b)
@@ -292,8 +327,17 @@ def post_rep(b):
         if w: old['w'] = (said + [w])[-60:]
         cap('repv'); f = 'y' if b['v'] else 'n'; old[f] = int(old.get(f, 0)) + 1
         if int(old.get('n', 0)) - int(old.get('y', 0)) >= 2: T.delete_item(Key={'pk': 'REP', 'sk': sk}); return out(200, {'ok': 1, 'off': 1})
-        if b['v']: old['ttl'] = min(n + REP_D[old['k']] * 86400, int(old['t']) + 30 * 86400)
+        if b['v'] and b.get('how') in ('way', 'high') and old['k'] in BLOCK: old[b['how']] = int(old.get(b['how'], 0)) + 1
+        if b['v']: e = n + rep_life(old['k'], old.get('fx'), int(old.get('y', 0))); old['ttl'] = max(int(old['ttl']), e if old.get('fx') or old['k'] in REP_FX else min(e, int(old['t']) + 30 * 86400)); old['s'] = n // 3600 * 3600
         T.put_item(Item=old); return out(200, {'ok': 1})
+    if 'say' in b:                                     # a word about a report that is on the map: shown after approval, without who wrote it
+        w = words(b['say'], 120)
+        if not old or old['ttl'] <= n or not old.get('yes'): return out(404, {'error': 'gone'})
+        if not u: return out(401, {'error': 'reg'})
+        if len(w) < 2: raise Bad('say')
+        cap('repv'); L = list(old.get('cm') or []); w0 = voter(u['sk'], sk)
+        if sum(1 for c in L if c.get('w') == w0) >= 3: raise Bad('busy')
+        old['cm'] = (L + [{'i': rid(6), 'x': w, 't': n // 3600 * 3600, 'w': w0}])[-12:]; T.put_item(Item=old); notify(); return out(200, {'ok': 1})
     if old and not same(b.get('tok'), old.get('h', '')): return out(403, {'error': 'key'})
     if b.get('del'):
         if old: T.delete_item(Key={'pk': 'REP', 'sk': sk})
@@ -301,15 +345,17 @@ def post_rep(b):
     k, t = b.get('k'), b.get('t')
     if not isinstance(k, str) or k not in REP_D or type(t) is not int or not n - 172800 - (691200 if old else 0) < t <= n + 300: raise Bad('rep')
     if sk and not (isinstance(b.get('tok'), str) and re.fullmatch(r'[0-9a-f]{32}', b['tok'])): raise Bad('tok')
-    p = place(b.get('p')); cap('rep'); end = t + REP_D[k] * 86400
+    p = place(b.get('p')); cap('rep'); fx = 1 if b.get('fx') and k in REP_FX else 0; end = t + rep_life(k, fx)
     it = {'pk': 'REP', 'sk': sk or rid(), 'k': k, 'p': p, 't': t // 3600 * 3600, 'ttl': end}
+    if fx: it['fx'] = 1
     if sk: it['h'] = h(b['tok'])
-    if old and old.get('yes') and old['k'] == k and old['p'] == p: it['yes'] = 1      # the same report again: the approval stays
+    if old and old.get('yes') and old['k'] == k and old['p'] == p and bool(old.get('fx')) == bool(fx): it.update({q: old[q] for q in ('yes', 'y', 'n', 'w', 'cm', 'way', 'high', 's') if q in old}); it['ttl'] = max(end, int(old['ttl']))      # the same report again: the approval stays, and what others said of it
+    elif end > n and REP_D[k] >= 7: it['ttl'] = max(end, n + REP_WAIT)
     elif end > n: notify()
     if u and not old: did(u)
     if end > n: T.put_item(Item=it)
     return out(200, {'ok': 1})
-def reps(): n = int(time.time()); return [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'y': int(x.get('y', 0))} for x in query('REP') if x['ttl'] > n and x.get('yes')][-500:]
+def reps(): n = int(time.time()); return [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'y': int(x.get('y', 0)), 'u': int(x['ttl']), **({'fx': 1} if x.get('fx') else {}), **({'s': int(x['s'])} if x.get('s') else {}), **rep_ways(x), **({'cm': [[c['x'], int(c['t'])] for c in x['cm'] if c.get('ok')][-5:]} if any(c.get('ok') for c in x.get('cm') or []) else {})} for x in query('REP') if x['ttl'] > n and x.get('yes')][-500:]
 def drop(it):
     for n, f in (it.get('med') or {}).items():
         for d in ('new', 'ok'): S3.delete_object(Bucket=BUCKET, Key=f"{d}/{it['sk']}/{n}")
@@ -628,7 +674,7 @@ def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'calls': calls(), 'callog': [{'n': int(x['sk']), 'area': x['area'], 'st': x['st'], 'at': int(x['at']), 'end': int(x.get('t_done', 0))} for x in sorted(query('CALLOG'), key=lambda x: int(x['at']), reverse=True)[:300]], 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=95)[:95], 'times': times(), 'drives': len(query('TIME')), 'pass': [{'sk': x['sk'], 'name': x.get('name', ''), 'w': w, **{k: v[k] for k in ('lv', 'm', 'c', 'o')}} for x in query('PASS') for w, v in x['v'].items() if not v.get('a')][-200:], 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 0 if x.get('yes') else 1} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
+        return out(200, {'calls': calls(), 'callog': [{'n': int(x['sk']), 'area': x['area'], 'st': x['st'], 'at': int(x['at']), 'end': int(x.get('t_done', 0))} for x in sorted(query('CALLOG'), key=lambda x: int(x['at']), reverse=True)[:300]], 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=95)[:95], 'times': times(), 'drives': len(query('TIME')), 'pass': [{'sk': x['sk'], 'name': x.get('name', ''), 'w': w, **{k: v[k] for k in ('lv', 'm', 'c', 'o')}} for x in query('PASS') for w, v in x['v'].items() if not v.get('a')][-200:], 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 0 if x.get('yes') else 1, 'fx': int(x.get('fx', 0)), 'y': int(x.get('y', 0)), 'n': int(x.get('n', 0)), 'u': int(x['ttl']), **rep_ways(x), 'cm': [{'i': c['i'], 'x': c['x'], 't': int(c['t']), 'ok': int(c.get('ok', 0))} for c in x.get('cm') or []]} for x in query('REP') if x['ttl'] > time.time()][-100:], 'rides': [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in query('RIDE', ScanIndexForward=False, Limit=2000)[:2000]], 'shared': [{k: v for k, v in x.items() if k not in ('pk', 'ttl', 'u', 'h')} for x in query('RIDES', ScanIndexForward=False)][:100], 'users': users()})
     if b.get('memo'):                                  # a few words beside someone who asked us to be in touch
         x = T.get_item(Key={'pk': 'USR', 'sk': text(b['memo'], 12)}).get('Item')
         if not x or not x.get('news') or b.get('step', '') not in STEPS: return out(404, {'error': 'gone'})
@@ -662,7 +708,18 @@ def admin(ev, method, b):
     if b.get('rep') and b.get('do') == 'ok':
         x = T.get_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}).get('Item')
         if not x: return out(404, {'error': 'gone'})
-        x['yes'] = 1; T.put_item(Item=x); return out(200, {'ok': 1})
+        x['yes'] = 1; x['ttl'] = max(int(x['t']) + rep_life(x['k'], x.get('fx')), int(time.time()) + (rep_life(x['k'], x.get('fx')) if REP_D[x['k']] >= 7 else 0)); T.put_item(Item=x); return out(200, {'ok': 1})
+    if b.get('rep') and b.get('do') in ('fx', 'unfx'):   # the administrator knows that it is there for good, or that it is not
+        x = T.get_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}).get('Item')
+        if not x or x['k'] not in REP_FX: return out(404, {'error': 'gone'})
+        if b['do'] == 'fx': x['fx'] = 1
+        else: x.pop('fx', None)
+        x['ttl'] = int(time.time()) + rep_life(x['k'], x.get('fx')); T.put_item(Item=x); return out(200, {'ok': 1})
+    if b.get('rep') and b.get('cm'):
+        x = T.get_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}).get('Item'); L = list((x or {}).get('cm') or [])
+        if not any(c['i'] == b['cm'] for c in L) or b.get('do') not in ('say', 'no'): return out(404, {'error': 'gone'})
+        x['cm'] = [{**c, 'ok': 1} if c['i'] == b['cm'] else c for c in L] if b['do'] == 'say' else [c for c in L if c['i'] != b['cm']]; T.put_item(Item=x); return out(200, {'ok': 1})
+    if b.get('ride'): T.delete_item(Key={'pk': 'RIDES', 'sk': text(b['ride'], 24)}); return out(200, {'ok': 1})
     if b.get('rep'): T.delete_item(Key={'pk': 'REP', 'sk': text(b['rep'], 10)}); return out(200, {'ok': 1})
     if b.get('go'):                                    # a trip that asks for the board
         g = T.get_item(Key={'pk': 'GO', 'sk': text(b['go'], 10)}).get('Item'); t = g and get_trip(g['trip'])
@@ -681,8 +738,10 @@ def admin(ev, method, b):
 
 def week_mail():                                       # Sunday morning: the week in a few numbers, what waits, and a fresh link to the management page
     C, t = query('COUNT', ScanIndexForward=False, Limit=15)[:15], now().date(); s = lambda e, a, z: sum(int(x.get(e, 0)) for x in C if a <= (t - datetime.date.fromisoformat(x['sk'])).days <= z)
-    line = lambda n, e: f'{n}: {s(e, 1, 7)} (בשבוע שלפני: {s(e, 8, 14)})'; U = query('USR'); wait = len(query('FIX#new')) + sum(1 for x in query('PT') if not x.get('off') and (not (x.get('yes') or x.get('trip')) or any(f['st'] == 'new' for f in (x.get('med') or {}).values()))) + sum(1 for x in query('PASS') for v in x['v'].values() if not v.get('a'))
-    SNS.publish(TopicArn=TOPIC, Subject='Masei: your week in numbers', Message='מסעי, שבעת הימים האחרונים:\n\n' + '\n'.join([line('טלפונים חדשים', 'new'), line('פתיחות (טלפון ביום)', 'open'), line('נסיעות', 'drive'), line('תמונות שנשלחו', 'pic'), line('לחצו על חילוץ', 'sos')]) + f'\nנרשמים עד היום: {len(U)}\nמחכים לאישור שלך: {wait}\n\nהדשבורד והאישורים:\n{link()}\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
+    line = lambda n, e: f'{n}: {s(e, 1, 7)} (בשבוע שלפני: {s(e, 8, 14)})'; U = query('USR'); wait = len(query('FIX#new')) + sum(1 for x in query('PT') if not x.get('off') and (not (x.get('yes') or x.get('trip')) or any(f['st'] == 'new' for f in (x.get('med') or {}).values()))) + sum(1 for x in query('PASS') for v in x['v'].values() if not v.get('a')) + sum(1 for x in query('REP') if x['ttl'] > time.time() and (not x.get('yes') or any(not c.get('ok') for c in x.get('cm') or [])))
+    a7 = (t - datetime.timedelta(days=7)).isoformat(); R = [x for x in query('RIDE', ScanIndexForward=False, Limit=2000) if a7 <= x['sk'][:10] < t.isoformat()]; km = sum(int(x['km']) for x in R); g = lambda k: sum(int(x[k]) for x in R)
+    rd = f'\n\nאיך עבד הניווט: {len(R)} נסיעות, {km} ק"מ. ירדו מהמסלול {g("off")} פעמים, מתוכן {g("miss")} מיד אחרי פנייה. חישובים מחדש: {g("re")}. ק"מ בדרכים שלא במפה: {round(g("wild") / 1000, 1)}. אובדן מיקום: {g("gap")}. נסיעות שנשלחו לבדיקה: {sum(1 for x in query("RIDES") if x["sk"][:8] >= a7.replace("-", ""))}.' if R else ''
+    SNS.publish(TopicArn=TOPIC, Subject='Masei: your week in numbers', Message='מסעי, שבעת הימים האחרונים:\n\n' + '\n'.join([line('טלפונים חדשים', 'new'), line('פתיחות (טלפון ביום)', 'open'), line('נסיעות', 'drive'), line('תמונות שנשלחו', 'pic'), line('לחצו על חילוץ', 'sos')]) + f'\nנרשמים עד היום: {len(U)}\nמחכים לאישור שלך: {wait}{rd}\n\nהדשבורד והאישורים:\n{link()}\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
 def handler(ev, ctx):
     try:
         if ev.get('masei') == 'seed': return seed()
@@ -710,7 +769,7 @@ def handler(ev, ctx):
         if path == '/call' and method == 'POST': return post_call(ev, b)
         if path == '/live': return post_live(b) if method == 'POST' else read_live(ev)
         if path == '/heart': return post_heart(b) if method == 'POST' else read_heart(ev)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/near': post_near, '/keep': post_keep}.get(path)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/keep': post_keep}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})

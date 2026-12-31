@@ -17,3 +17,5 @@
 זמן מוצג רק משלוש נסיעות. תיקון מוצג רק אחרי אישור. כתובות IP לא נשמרות ולא נכתבות ליומן.
 
 - 0.32: `COUNT` holds more anonymous totals (new, week, month, from-site, game, task, pic, sos and others). `USR` may hold `memo` and `step`, written by the administrator, only beside someone who asked to hear from the nonprofit; they go when he no longer wants to. `CALLOG` keeps the number, area and days of a rescue call for 400 days, without the car, the words or the caller.
+
+- 0.34: a road report may be permanent (`fx`, set by the administrator, or 60 days once three people said it is still there; 365 days at most). People who pass say "still there", "there is a way round", "only a high vehicle passes", or write a short line, which is shown only after approval. `RIDE` counts numbers about the guidance (180 days, no position and no name). `RIDES` holds a drive that the driver chose to send for checking: the line without its first and last 300 metres, and the moments the guidance failed; 90 days, deleted at the driver's touch or with the registration.
