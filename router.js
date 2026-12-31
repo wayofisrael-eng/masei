@@ -312,12 +312,24 @@
   const secs = (key, m) => { const B = bands[Math.floor(key / 8388608)], e = key % 8388608, fl = B.eFlags[e], c = fl & 7, L = B.eLen[e]; return m * 3.6 / (c ? REAL[c] : TRACK[fl >> 3 & 7] / 1.25) + (c ? (c < 6 ? 1 : 0.5) * (penOf(B.base + B.eFrom[e]) + penOf(B.eTo[e])) / 2 * (L > 0 ? Math.min(1, m / L) : 1) : 0); };
   // for route(): the same search, by the clock
   function clockMul() { city(); return (c, g, key) => { const B = bands[Math.floor(key / 8388608)], L = B.eLen[key % 8388608]; return L > 0.5 ? Math.max(1, secs(key, L) / (L * 3.6 / (c ? SPEED[c] : TRACK[g]))) : 1; }; }
-  // the time of a way that was found: seconds, and how they gather along it [[metres, seconds]...]
-  function clock(w) {
-    city(); let m = 0, t = 0, l = 0; const prof = [[0, 0]]; w.parts.forEach((p, i) => { m += p[0]; t += secs(w.keys[i], p[0]); if (m - l > 250) { prof.push([Math.round(m), Math.round(t)]); l = m; } }); prof.push([Math.round(m), Math.round(t)]);
-    return { t, prof };
+  // what a stretch is, for learning from real drives: d dirt, t streets of a town, r any other road
+  const kindOf = key => { const B = bands[Math.floor(key / 8388608)], e = key % 8388608, c = B.eFlags[e] & 7; return !c ? 'd' : c < 3 || c < 6 && Math.max(penOf(B.base + B.eFrom[e]), penOf(B.eTo[e])) > 3 ? 't' : 'r'; };
+  function gather(L) {                               // [[metres, seconds, kind]...] -> { t, prof: [[metres, seconds, the kind of the stretch that ends here]...] }
+    let m = 0, t = 0, l = 0, q = {}; const prof = [[0, 0, 'r']], put = () => { prof.push([Math.round(m), +t.toFixed(1), Object.keys(q).sort((a, b) => q[b] - q[a])[0] || 'r']); l = m; q = {}; };
+    for (const [dm, dt, k] of L) { m += dm; t += dt; q[k] = (q[k] || 0) + dt; if (m - l > 250) put(); } if (m > l) put(); return { t, prof };
+  }
+  // the time of a way that was found: seconds, and how they gather along it
+  const clock = w => { city(); return gather(w.parts.map((p, i) => [p[0], secs(w.keys[i], p[0]), kindOf(w.keys[i])])); };
+  // the same for a line that did not come from a search: a route from a link, a group or a file. The road under every piece says how fast; where the map has no road it is taken as slow dirt
+  function clockLine(ll, cumM, gap) {
+    if (!meta || !bands.some(Boolean)) return null; city(); const T = cumM[cumM.length - 1], n = Math.max(2, Math.min(160, Math.ceil(T / 90))), st = T / n, L = []; let k = 1, hit = 0;
+    for (let i = 0; i < n; i++) {
+      const s = (i + .5) * st; while (k < ll.length - 1 && cumM[k] < s) k++; const d = cumM[k] - cumM[k - 1], f = d > 0 ? (s - cumM[k - 1]) / d : 0, a = gap && gap[k - 1] ? null : snap([ll[k - 1][0] + (ll[k][0] - ll[k - 1][0]) * f, ll[k - 1][1] + (ll[k][1] - ll[k - 1][1]) * f], 30);
+      if (!a || !(a.len > 0.5)) { L.push([st, st * 3.6 / 15, 'd']); continue; } hit++; const key = a.b * 8388608 + a.e; L.push([st, secs(key, a.len) / a.len * st, kindOf(key)]);
+    }
+    return hit ? gather(L) : null;
   }
 
-  const api = { init, ready, clock, clockMul, has, need, add, drop, snap, route, road, along, stops, _bands: bands, _line: line };
+  const api = { init, ready, clock, clockMul, clockLine, has, need, add, drop, snap, route, road, along, stops, _bands: bands, _line: line };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ROUTER = api;
 })(typeof window !== 'undefined' ? window : globalThis);
