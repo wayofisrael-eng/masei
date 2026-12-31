@@ -1,0 +1,16 @@
+# Sunday morning: one mail to the nonprofit's mailbox with the week in numbers and a fresh link to the management page. By hand: the same mail now.
+name: week
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 0'
+permissions: {id-token: write}
+jobs:
+  mail:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with: {role-to-assume: 'arn:aws:iam::223271593035:role/masei-deploy', role-session-name: masei-week, aws-region: il-central-1}
+      - run: |
+          aws lambda invoke --function-name masei-api --cli-binary-format raw-in-base64-out --payload '{"masei":"week"}' /tmp/o.json && cat /tmp/o.json && grep -q '"ok": *1' /tmp/o.json

@@ -13,7 +13,7 @@ SNS, TOPIC, SITE = boto3.client('sns'), os.environ['TOPIC'], os.environ['SITE']
 REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKET']
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
-KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run')
+KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link')
 DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
@@ -133,7 +133,7 @@ def post_reg(b):
     if len(name) < 2 or veh not in ('', *VEH) or area not in AREAS: raise Bad('reg')
     if not old and b.get('ok') is not True: raise Bad('consent')
     m = now().strftime('%Y-%m'); ct = contact(b, old)
-    if old: tok = None; it = {**{k: v for k, v in old.items() if k not in ('tel', 'mail', 'news')}, 'name': name, 'veh': veh, 'area': area, 'seen': m, **ct}
+    if old: tok = None; it = {**{k: v for k, v in old.items() if k not in ('tel', 'mail', 'news') and (k not in ('memo', 'step') or ct.get('news'))}, 'name': name, 'veh': veh, 'area': area, 'seen': m, **ct}
     else: cap('reg'); tok = secrets.token_hex(16); it = {'pk': 'USR', 'sk': rid(12), 'h': h(tok), 'name': name, 'veh': veh, 'area': area, 'm': m, 'seen': m, 'n': 0, **ct}
     it['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=it)
     return out(200, {'ok': 1, 'id': it['sk'], **({'tok': tok} if tok else {})})
@@ -433,6 +433,8 @@ ALONE = re.compile(r'לבדה|אישה|נהגת|נערה|נערות|ילד|תי�
 def post_call(ev, b):
     m = re.fullmatch(r'Bearer ([0-9a-f]{64})', (ev.get('headers') or {}).get('authorization', ''))
     if not m or not hmac.compare_digest(call_key(), m[1]): return out(403, {'error': 'key'})
+    return put_call(b, 'liri')
+def put_call(b, src):                                  # from Liri, or by hand from the management page: the same rules for both
     n, st, at = b.get('n'), b.get('st'), b.get('at')
     if type(n) is not int or not 0 < n < 1000000 or st not in CALLS: raise Bad('call')
     t = int(time.time()); old = T.get_item(Key={'pk': 'CALL', 'sk': str(n)}).get('Item'); cap('call')
@@ -446,7 +448,10 @@ def post_call(ev, b):
     if b.get('p') is not None: it['p'] = [(x * 50).quantize(Decimal(1)) / 50 for x in place(b['p'])]
     if 'pri' in b: it['pri'] = 1 if b['pri'] in (1, True) else 0      # a call that comes first; why it does is told by Liri, and only to an approved volunteer
     if not it.get('area') or not it.get('p'): raise Bad('area')
-    it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); T.put_item(Item=it); return out(200, {'ok': 1})
+    it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); it['src'] = src; T.put_item(Item=it)
+    if not old or old['st'] != st:                     # the list of the year: the number, the area and the days. No car, no words, nothing about the caller
+        T.update_item(Key={'pk': 'CALLOG', 'sk': str(n)}, UpdateExpression='SET area = :a, st = :s, #a = if_not_exists(#a, :o), #t = :l, #k = :n', ExpressionAttributeNames={'#a': 'at', '#t': 'ttl', '#k': 't_' + st}, ExpressionAttributeValues={':a': it['area'], ':s': st, ':o': int(it['at']), ':l': t + 400 * 86400, ':n': t})
+    return out(200, {'ok': 1})
 def calls(): t = int(time.time()); return [{'n': int(x['sk']), 'st': x['st'], 'area': x['area'], 'p': x['p'], 'car': x.get('car', ''), 'what': x.get('what', ''), 'need': x.get('need', ''), 'at': int(x['at']), 'pri': int(x.get('pri', 0))} for x in query('CALL') if x['ttl'] > t]
 # ---- the driver shares where he is with those at home (0.26): only when he chose to, for one drive. One place is kept, the last one, rounded to about a hundred metres; no way that was driven,
 # no name, no car. Whoever has the link sees it. It goes when he stops, and by itself six hours after the last word from him.
@@ -617,12 +622,17 @@ def admin_media(b):
     T.put_item(Item=it); return out(200, {'ok': 1})
 def users():                                           # how many registered, by month, vehicle and area; and the last ones, by name
     U = query('USR'); by = lambda k: dict(sorted(__import__('collections').Counter(str(x.get(k) or '-') for x in U).items()))
-    return {'all': len(U), 'gave': sum(1 for x in U if x.get('n')), 'news': [{'name': x['name'], 'tel': x.get('tel', ''), 'mail': x.get('mail', ''), 'veh': x.get('veh', ''), 'area': x.get('area', ''), 'on': x['news']} for x in sorted(U, key=lambda x: str(x.get('news', '')), reverse=True) if x.get('news') and not x.get('off')], 'm': by('m'), 'seen': by('seen'), 'veh': by('veh'), 'area': by('area'), 'last': [{'id': x['sk'], 'name': x['name'], 'm': x['m'], 'n': x.get('n', 0), 'off': 1 if x.get('off') else 0} for x in sorted(U, key=lambda x: (x['m'], x.get('n', 0)), reverse=True)[:60]]}
+    return {'all': len(U), 'gave': sum(1 for x in U if x.get('n')), 'news': [{'name': x['name'], 'tel': x.get('tel', ''), 'mail': x.get('mail', ''), 'veh': x.get('veh', ''), 'area': x.get('area', ''), 'on': x['news']} for x in sorted(U, key=lambda x: str(x.get('news', '')), reverse=True) if x.get('news') and not x.get('off')], 'm': by('m'), 'seen': by('seen'), 'veh': by('veh'), 'area': by('area'), 'last': [{'id': x['sk'], 'name': x['name'], 'm': x['m'], 'seen': x.get('seen', ''), 'veh': x.get('veh', ''), 'area': x.get('area', ''), 'n': x.get('n', 0), 'kv': 1 if x.get('kv') else 0, **({'tel': x.get('tel', ''), 'mail': x.get('mail', ''), 'news': x['news'], 'memo': x.get('memo', ''), 'step': x.get('step', '')} if x.get('news') else {}), 'off': 1 if x.get('off') else 0} for x in sorted(U, key=lambda x: (x['m'], x.get('n', 0)), reverse=True)[:1000]]}
+STEPS = ('', 'talk', 'trip', 'vol', 'no')                # with whom we spoke: only for someone who asked to hear from the nonprofit
 def admin(ev, method, b):
     if not is_admin(ev): return out(403, {'error': 'key'})
     if method == 'GET':
         f = lambda s: [{k: v for k, v in x.items() if k not in ('pk', 'ttl')} for x in reversed(query('FIX#' + s))][:300]
-        return out(200, {'calls': calls(), 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=31)[:31], 'times': times(), 'drives': len(query('TIME')), 'pass': [{'sk': x['sk'], 'name': x.get('name', ''), 'w': w, **{k: v[k] for k in ('lv', 'm', 'c', 'o')}} for x in query('PASS') for w, v in x['v'].items() if not v.get('a')][-200:], 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 0 if x.get('yes') else 1} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
+        return out(200, {'calls': calls(), 'callog': [{'n': int(x['sk']), 'area': x['area'], 'st': x['st'], 'at': int(x['at']), 'end': int(x.get('t_done', 0))} for x in sorted(query('CALLOG'), key=lambda x: int(x['at']), reverse=True)[:300]], 'hid': hidden(), 'new': f('new'), 'ok': f('ok')[:50], 'no': f('no')[:50], 'count': query('COUNT', ScanIndexForward=False, Limit=95)[:95], 'times': times(), 'drives': len(query('TIME')), 'pass': [{'sk': x['sk'], 'name': x.get('name', ''), 'w': w, **{k: v[k] for k in ('lv', 'm', 'c', 'o')}} for x in query('PASS') for w, v in x['v'].items() if not v.get('a')][-200:], 'pts': [admin_pt(x) for x in query('PT')][-300:], 'go': [{**go_pub(t), 'board': t['board']} for t in query('TRIP') if t.get('go') and t.get('board')][-100:], 'reps': [{'id': x['sk'], 'k': x['k'], 'p': x['p'], 't': x['t'], 'wait': 0 if x.get('yes') else 1} for x in query('REP') if x['ttl'] > time.time()][-100:], 'users': users()})
+    if b.get('memo'):                                  # a few words beside someone who asked us to be in touch
+        x = T.get_item(Key={'pk': 'USR', 'sk': text(b['memo'], 12)}).get('Item')
+        if not x or not x.get('news') or b.get('step', '') not in STEPS: return out(404, {'error': 'gone'})
+        T.update_item(Key={'pk': 'USR', 'sk': x['sk']}, UpdateExpression='SET memo = :m, step = :s', ExpressionAttributeValues={':m': text(b.get('t'), 300), ':s': b.get('step', '')}); return out(200, {'ok': 1})
     if b.get('user'):                                  # a user who spoils the map: his words come off, and he adds no more
         x = T.get_item(Key={'pk': 'USR', 'sk': text(b['user'], 12)}).get('Item')
         if not x or b.get('do') not in ('off', 'on'): return out(404, {'error': 'gone'})
@@ -638,6 +648,9 @@ def admin(ev, method, b):
         k = {'pk': 'HID', 'sk': text(b['hid'], 40)}
         if not k['sk'] or b.get('do') not in ('off', 'on'): raise Bad('hid')
         T.put_item(Item=k) if b['do'] == 'off' else T.delete_item(Key=k); return out(200, {'ok': 1})
+    if b.get('callset'):
+        if not isinstance(b['callset'], dict): raise Bad('call')
+        return put_call({k: v for k, v in b['callset'].items() if k in ('n', 'st', 'area', 'p', 'car', 'what', 'need', 'pri')}, 'admin')
     if b.get('call'): T.delete_item(Key={'pk': 'CALL', 'sk': str(b['call'])[:7]}); return out(200, {'ok': 1})
     if b.get('pass'):                                  # one "I drove here": shown, or gone
         k, w = {'pk': 'PASS', 'sk': text(b['pass'], 60)}, text(b.get('w'), 12); x = T.get_item(Key=k).get('Item')
@@ -666,6 +679,10 @@ def admin(ev, method, b):
     else: it['ttl'] = int(time.time()) + 365 * 86400
     T.put_item(Item=it); T.delete_item(Key={'pk': 'FIX#' + b['from'], 'sk': sk}); return out(200, {'ok': 1})
 
+def week_mail():                                       # Sunday morning: the week in a few numbers, what waits, and a fresh link to the management page
+    C, t = query('COUNT', ScanIndexForward=False, Limit=15)[:15], now().date(); s = lambda e, a, z: sum(int(x.get(e, 0)) for x in C if a <= (t - datetime.date.fromisoformat(x['sk'])).days <= z)
+    line = lambda n, e: f'{n}: {s(e, 1, 7)} (בשבוע שלפני: {s(e, 8, 14)})'; U = query('USR'); wait = len(query('FIX#new')) + sum(1 for x in query('PT') if not x.get('off') and (not (x.get('yes') or x.get('trip')) or any(f['st'] == 'new' for f in (x.get('med') or {}).values()))) + sum(1 for x in query('PASS') for v in x['v'].values() if not v.get('a'))
+    SNS.publish(TopicArn=TOPIC, Subject='Masei: your week in numbers', Message='מסעי, שבעת הימים האחרונים:\n\n' + '\n'.join([line('טלפונים חדשים', 'new'), line('פתיחות (טלפון ביום)', 'open'), line('נסיעות', 'drive'), line('תמונות שנשלחו', 'pic'), line('לחצו על חילוץ', 'sos')]) + f'\nנרשמים עד היום: {len(U)}\nמחכים לאישור שלך: {wait}\n\nהדשבורד והאישורים:\n{link()}\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
 def handler(ev, ctx):
     try:
         if ev.get('masei') == 'seed': return seed()
@@ -676,6 +693,7 @@ def handler(ev, ctx):
                 if e.response['Error']['Code'] == 'ConditionalCheckFailedException': return {'ok': 0}
                 raise
             SNS.publish(TopicArn=TOPIC, Subject='Masei: something is down', Message='הבדיקה האוטומטית של מסעי נכשלה שלוש פעמים ברצף:\n\n' + str(ev.get('what', ''))[:600] + '\n\nהכתובת: ' + SITE); return {'ok': 1}
+        if ev.get('masei') == 'week': return week_mail()
         if ev.get('masei') == 'link': SNS.publish(TopicArn=TOPIC, Subject='Masei: your approval page', Message='דף האישור של מסעי:\n' + link() + '\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
         method, path = ev['requestContext']['http']['method'], ev.get('rawPath', '')
         raw = ev.get('body') or ''
