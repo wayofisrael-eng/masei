@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.42';
+  const APP_V = '0.43';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -1639,7 +1639,7 @@
   function srvData() { const d = LS.get('masei.srv', null); return d && typeof d === 'object' ? { t: +d.t || 0, times: d.times && typeof d.times === 'object' ? d.times : {}, notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.t === 'string') : [], pts: Array.isArray(d.pts) ? d.pts : [], go: Array.isArray(d.go) ? d.go : [], reps: Array.isArray(d.reps) ? d.reps : [], calls: Array.isArray(d.calls) ? d.calls : [], hid: Array.isArray(d.hid) ? d.hid : [], rates: d.rates && typeof d.rates === 'object' ? d.rates : {}, passes: d.passes && typeof d.passes === 'object' ? d.passes : {} } : { t: 0, times: {}, notes: [], pts: [], go: [], reps: [], calls: [], hid: [], rates: {}, passes: {} }; }
   async function srvPull(now) {
     if (!SRV || srvBusy || REST.on || navigator.onLine === false) return; srvFlush(); repFlush(); liveFlush(); cntFlush(); if (Date.now() - keepSt().t > 6 * 36e5) keepSoon(9000); if (!now) { pubFlush(); crewFlush(); }
-    if (!now && Date.now() - srvData().t < (document.visibilityState === 'hidden' ? 900e3 : 300e3)) return; srvBusy = true;
+    if (!now && Date.now() - srvData().t < (document.visibilityState === 'hidden' ? 900e3 : 100e3)) return; srvBusy = true;
     try { const j = await srvCall('/data'); if (j && j.times && Array.isArray(j.notes)) LS.set('masei.srv', { t: Date.now(), times: j.times, notes: j.notes, pts: Array.isArray(j.pts) ? j.pts : [], go: Array.isArray(j.go) ? j.go : [], reps: Array.isArray(j.reps) ? j.reps : [], calls: Array.isArray(j.calls) ? j.calls : [], hid: Array.isArray(j.hid) ? j.hid : [], rates: j.rates && typeof j.rates === 'object' ? j.rates : {}, passes: j.passes && typeof j.passes === 'object' ? j.passes : {} }); refreshData(); usrDraw(); callDraw(); passDraw(); try { newsTick(); } catch (e) { console.warn('news', e); } if (cur === rescuesView && !state.rscId) rescuesView(); } catch (e) { /* the last answer stays */ } finally { srvBusy = false; }
   }
   // Anonymous counting: which thing was used, never who, where or how long. Each thing at most once a day from this phone ('d'), or once a week ('w'), a month ('m') or ever ('1').
