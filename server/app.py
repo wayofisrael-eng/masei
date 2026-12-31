@@ -1,6 +1,6 @@
 """Masei server: suggestions of corrections, drive times by vehicle, anonymous daily counts, points that users share, trips. Standard library and boto3 only.
 What is kept, and nothing else: see README.md in this folder. Addresses of devices are neither kept nor written to a log."""
-import base64, concurrent.futures, datetime, hashlib, hmac, html, json, os, re, secrets, time, urllib.request, xml.etree.ElementTree as ET
+import base64, concurrent.futures, datetime, hashlib, hmac, html, json, os, re, secrets, time, urllib.error, urllib.request, xml.etree.ElementTree as ET
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 import boto3
@@ -13,8 +13,8 @@ SNS, TOPIC, SITE = boto3.client('sns'), os.environ['TOPIC'], os.environ['SITE']
 REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKET']
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
-KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link', 'grp', 'join', 'free', 'stop', 'stopgo', 'news', 'back')
-DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000, 'ride': 2000, 'rides': 60, 'grpn': 200, 'grp': 150000}
+KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link', 'grp', 'join', 'free', 'stop', 'stopgo', 'news', 'back', 'push')
+DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000, 'ride': 2000, 'rides': 60, 'grpn': 200, 'grp': 150000, 'push': 800}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
 _secret = None
@@ -132,7 +132,7 @@ def user(b):
     i = b.get('uid')
     if not isinstance(i, str) or not re.fullmatch(r'[0-9a-f]{12}', i): return None
     u = T.get_item(Key={'pk': 'USR', 'sk': i}).get('Item')
-    return u if u and not u.get('off') and same(b.get('utok'), u['h']) else None
+    return u if u and not u.get('off') and (same(b.get('utok'), u['h']) or any(same(b.get('utok'), x) for x in u.get('hs') or [])) else None
 def contact(b, old):                                   # a phone or a mail, only from one who asked to hear from the nonprofit; {} when he did not, or no longer does
     if 'news' not in b: return {k: old[k] for k in ('tel', 'mail', 'news') if old and k in old}
     if b['news'] is not True: return {}
@@ -142,7 +142,144 @@ def contact(b, old):                                   # a phone or a mail, only
     if mail and (len(mail) > 80 or not re.fullmatch(r'[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}', mail)): raise Bad('mail')
     if not tel and not mail: raise Bad('contact')
     return {**({'tel': tel} if tel else {}), **({'mail': mail} if mail else {}), 'news': (old or {}).get('news') or now().strftime('%Y-%m-%d')}
+# ---- the same person on another phone, by his Google account. Google sends the phone a signed note; we check it here, keep only a digest of the number of the account, and never a mail, a name or a picture from there.
+GOOGLE = ''                                            # the client id of the nonprofit at Google. Empty: the button is not shown, and nothing comes in here
+_gk = (0, {})
+def google_keys():
+    global _gk
+    if time.time() - _gk[0] > 3600:
+        with urllib.request.urlopen('https://www.googleapis.com/oauth2/v3/certs', timeout=5) as r: _gk = (time.time(), {k['kid']: k for k in json.loads(r.read(60000))['keys']})
+    return _gk[1]
+def unb64(x): return base64.urlsafe_b64decode(x + '=' * (-len(x) % 4))
+def google_sub(tok, nonce):
+    if not GOOGLE or not isinstance(tok, str) or len(tok) > 4000 or tok.count('.') != 2 or not isinstance(nonce, str) or len(nonce) < 20: raise Bad('google')
+    try:
+        a, c, g = tok.split('.'); hd = json.loads(unb64(a)); k = google_keys().get(hd.get('kid')); n = int.from_bytes(unb64(k['n']), 'big'); L = (n.bit_length() + 7) // 8; sig = unb64(g)
+        good = hd.get('alg') == 'RS256' and len(sig) == L and pow(int.from_bytes(sig, 'big'), int.from_bytes(unb64(k['e']), 'big'), n).to_bytes(L, 'big') == b'\0\1' + b'\xff' * (L - 54) + b'\0' + bytes.fromhex('3031300d060960864801650304020105000420') + hashlib.sha256(f'{a}.{c}'.encode()).digest()
+        d = json.loads(unb64(c))
+    except (TypeError, KeyError, ValueError, OverflowError): raise Bad('google')
+    if not good or d.get('aud') != GOOGLE or d.get('iss') not in ('https://accounts.google.com', 'accounts.google.com') or not hmac.compare_digest(str(d.get('nonce')), nonce) or int(d.get('exp', 0)) < time.time() or not d.get('sub'): raise Bad('google')
+    return hmac.new(secret(), f"google:{d['sub']}".encode(), hashlib.sha256).hexdigest()[:32]
+def post_google(b):                                    # known already: his registration comes to this phone, with a key of its own. New and registered: the two are joined. New and not registered: told so, and the ordinary registration follows
+    g = google_sub(b.get('g'), b.get('nonce')); it = T.get_item(Key={'pk': 'GID', 'sk': g}).get('Item'); me = user(b)
+    old = T.get_item(Key={'pk': 'USR', 'sk': it['u']}).get('Item') if it else None
+    if old and old.get('off'): return out(403, {'error': 'key'})
+    if old and (not me or me['sk'] == old['sk']):
+        if me: return out(200, {'ok': 1, 'same': 1})
+        tok = secrets.token_hex(16); old['hs'] = ((old.get('hs') or []) + [h(tok)])[-5:]; old['seen'] = now().strftime('%Y-%m'); old['ttl'] = int(time.time()) + USER_TTL; T.put_item(Item=old)
+        return out(200, {'ok': 1, 'id': old['sk'], 'tok': tok, 'name': old['name'], 'veh': old.get('veh', ''), 'area': old.get('area', ''), 'news': 1 if old.get('news') else 0})
+    if old: return out(409, {'error': 'other'})        # that account is joined to another registration: nothing is mixed
+    if not me: return out(200, {'ok': 1, 'new': 1})
+    T.put_item(Item={'pk': 'GID', 'sk': g, 'u': me['sk'], 'ttl': int(time.time()) + USER_TTL}); return out(200, {'ok': 1, 'linked': 1})
+
+# ---- notices to a phone that asked for them, for three things only: a call near its area, what happened after him, and "are you back?". The message that goes through Google, Apple or Mozilla is empty: the phone wakes up and asks us what it is. Never on Shabbat or a festival.
+P256 = (0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff, 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551, (0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296, 0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5))
+def ec_add(a, b):
+    p = P256[0]
+    if a is None: return b
+    if b is None: return a
+    if a[0] == b[0]:
+        if (a[1] + b[1]) % p == 0: return None
+        m = (3 * a[0] * a[0] - 3) * pow(2 * a[1], -1, p) % p
+    else: m = (b[1] - a[1]) * pow(b[0] - a[0], -1, p) % p
+    x = (m * m - a[0] - b[0]) % p; return x, (m * (a[0] - x) - a[1]) % p
+def ec_mul(k, q):
+    r = None
+    while k:
+        if k & 1: r = ec_add(r, q)
+        q = ec_add(q, q); k >>= 1
+    return r
+b64 = lambda x: base64.urlsafe_b64encode(x).rstrip(b'=').decode()
+_vk, _vj = None, {}
+def vapid_key():
+    global _vk
+    if not _vk: d = int.from_bytes(hmac.new(secret(), b'push:1', hashlib.sha512).digest(), 'big') % (P256[1] - 1) + 1; q = ec_mul(d, P256[2]); _vk = (d, b64(b'\4' + q[0].to_bytes(32, 'big') + q[1].to_bytes(32, 'big')))
+    return _vk
+def vapid(aud):                                        # one signed line for each push service, good for some hours
+    t = int(time.time()); j = _vj.get(aud)
+    if j and j[0] > t + 3600: return j[1]
+    d, pub = vapid_key(); n = P256[1]; e = t + 12 * 3600; m = b64(b'{"typ":"JWT","alg":"ES256"}') + '.' + b64(json.dumps({'aud': aud, 'exp': e, 'sub': 'mailto:wayofisrael@gmail.com'}, separators=(',', ':')).encode()); z = int.from_bytes(hashlib.sha256(m.encode()).digest(), 'big')
+    while True:
+        k = secrets.randbelow(n - 1) + 1; r = ec_mul(k, P256[2])[0] % n; s = pow(k, -1, n) * (z + r * d) % n
+        if r and s: break
+    v = f"vapid t={m}.{b64(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}, k={pub}"; _vj[aud] = (e, v); return v
+REST = json.load(open(os.path.join(os.path.dirname(__file__), 'rest.json')))      # Shabbat and festivals until 2030, from the clock of the app itself (tools/rest_table.mjs)
+def resting(t): return any(a <= t < z for a, z in REST) or t > REST[-1][1]        # with no table left, silence
+PUSHER = re.compile(r'https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)/[\x21-\x7e]{10,900}')
+class NoMove(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a): return None
+OPENER = urllib.request.build_opener(NoMove)
+def knock(x):                                          # an empty message; a phone that is gone is forgotten
+    try:
+        rq = urllib.request.Request(x['e'], data=b'', method='POST', headers={'Authorization': vapid(re.match(r'https://[^/]+', x['e'])[0]), 'TTL': '7200', 'Urgency': 'high', 'Content-Length': '0'})
+        with OPENER.open(rq, timeout=4) as r: return r.status
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410): T.delete_item(Key={'pk': 'PUSH', 'sk': x['sk']})
+        return e.code
+    except OSError: return 0
+def tell(L, k, title, body, url):                      # L: the phones. What is waiting for a phone is kept two hours, three things at most, ten a day
+    t, day = int(time.time()), now().strftime('%m-%d')
+    if resting(t): return 0
+    go = []
+    for x in L:
+        c = int(x.get('c', 0)) if x.get('cd') == day else 0
+        if c >= 10: continue
+        x['q'] = [m for m in x.get('q') or [] if int(m['t']) > t - 7200][-2:] + [{'k': k, 't': t, 'a': title[:80], 'b': body[:160], 'u': url}]; x['c'], x['cd'] = c + 1, day
+        try: T.update_item(Key={'pk': 'PUSH', 'sk': x['sk']}, UpdateExpression='SET q = :q, c = :c, cd = :d', ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues={':q': x['q'], ':c': x['c'], ':d': day}); go.append(x)
+        except ClientError: pass
+    if go: vapid_key(); [vapid(a) for a in {re.match(r'https://[^/]+', x['e'])[0] for x in go}]
+    with concurrent.futures.ThreadPoolExecutor(20) as ex: list(ex.map(knock, go[:400]))
+    return len(go)
+def quiet(f):                                          # a notice that fails never fails what it tells about
+    try: return f()
+    except Exception as e: print('PUSH', type(e).__name__)
+def far(a, b): return ((float(a[0]) - float(b[0])) * 94.6) ** 2 + ((float(a[1]) - float(b[1])) * 110.6) ** 2
+def tell_call(it):                                     # a new open call: once for each number, within forty kilometres, between half past six in the morning and eleven at night
+    H = now(); m = H.hour * 60 + H.minute
+    if int(it['sk']) == TEST_CALL or not 390 <= m < 1380: return
+    L = [x for x in query('PUSH') if x['w'].get('call') and x.get('p') and far(x['p'], it['p']) <= 1600]
+    tell(L, 'call', 'קריאת חילוץ באזור שלכם', f"{it['area']}{'. ' + it['what'] if it.get('what') else ''}. יכולים לצאת?", './#rescues')
+def tell_user(is_him, title, body, url):
+    L = [x for x in query('PUSH') if x['w'].get('me') and is_him(x['u'])]
+    if L: tell(L, 'me', title, body, url)
+def push_tick():                                       # every five minutes: whoever told home when he would be back, and has not said that he is
+    t = int(time.time()); n = 0
+    for x in query('PUSH'):
+        a = int(x.get('bk', 0))
+        if not a or a > t: continue
+        T.update_item(Key={'pk': 'PUSH', 'sk': x['sk']}, UpdateExpression='REMOVE bk')
+        if a > t - 6 * 3600 and x['w'].get('back'): n += tell([x], 'back', 'חזרתם?', f"אמרתם בבית: עד {datetime.datetime.fromtimestamp(a, now().tzinfo).strftime('%H:%M')}. הודעה אחת, ולא דואגים לכם.", './#back')
+    return {'ok': 1, 'n': n}
+def post_push(b):
+    a = b.get('a')
+    if a == 'key': return out(200, {'key': vapid_key()[1]})
+    if a == 'get':                                     # from the phone that was woken: its own key, and what waits for it
+        x = T.get_item(Key={'pk': 'PUSH', 'sk': text(b.get('i'), 24)}).get('Item') if b.get('i') else None
+        if not x or not same(b.get('tok'), x['h']): return out(403, {'error': 'key'})
+        q = [m for m in x.get('q') or [] if int(m['t']) > time.time() - 7200]; T.update_item(Key={'pk': 'PUSH', 'sk': x['sk']}, UpdateExpression='REMOVE q'); return out(200, {'q': [{'k': m['k'], 'a': m['a'], 'b': m['b'], 'u': m['u']} for m in q]})
+    u = user(b)
+    if not u: return out(401, {'error': 'reg'})
+    e = b.get('e')
+    if not isinstance(e, str) or not PUSHER.fullmatch(e): raise Bad('e')
+    sk = hashlib.sha256(e.encode()).hexdigest()[:24]; k = {'pk': 'PUSH', 'sk': sk}; old = T.get_item(Key=k).get('Item')
+    if old and old['u'] != u['sk']: old = None         # the phone was registered to someone else: a new beginning
+    if a == 'off': T.delete_item(Key=k); return out(200, {'ok': 1})
+    if a == 'back':
+        if not old: return out(404, {'error': 'gone'})
+        at = b.get('at')
+        if type(at) is not int or at and not time.time() - 60 < at < time.time() + 8 * 86400: raise Bad('at')
+        if at: T.update_item(Key=k, UpdateExpression='SET bk = :a', ExpressionAttributeValues={':a': at})
+        else: T.update_item(Key=k, UpdateExpression='REMOVE bk')
+        return out(200, {'ok': 1})
+    if a != 'on' or not isinstance(b.get('w'), dict): raise Bad('a')
+    w = {q: 1 for q in ('call', 'me', 'back') if b['w'].get(q)}
+    if not w: T.delete_item(Key=k); return out(200, {'ok': 1})
+    cap('push'); tok = secrets.token_hex(16); it = {**(old or {}), **k, 'u': u['sk'], 'e': e, 'h': h(tok), 'w': w, 'ttl': int(time.time()) + 400 * 86400}; it.pop('p', None)
+    if w.get('call'): it['p'] = [(x * 10).quantize(Decimal(1)) / 10 for x in place(b.get('p'))]      # about ten kilometres, not where he lives
+    T.put_item(Item=it); return out(200, {'ok': 1, 'i': sk, 'tok': tok})
+
 def post_reg(b):
+    if b.get('g') is not None: return post_google(b)
     old = None
     if b.get('uid') is not None:
         old = user(b)
@@ -154,6 +291,9 @@ def post_reg(b):
                 else: x.pop('u', None); x['by'] = ''; T.put_item(Item=x)
             for x in query('NEAR'):
                 if x['u'] == old['sk']: T.delete_item(Key={'pk': 'NEAR', 'sk': x['sk']})
+            for k in ('PUSH', 'GID'):
+                for x in query(k):
+                    if x.get('u') == old['sk']: T.delete_item(Key={'pk': k, 'sk': x['sk']})
             for x in query('RIDES'):
                 if x.get('u') == old['sk']: T.delete_item(Key={'pk': 'RIDES', 'sk': x['sk']})
             unrate(old['sk']); S3.delete_object(Bucket=BUCKET, Key=f"keep/{old['sk']}.json"); T.delete_item(Key={'pk': 'USR', 'sk': old['sk']}); return out(200, {'ok': 1})
@@ -329,7 +469,9 @@ def post_rep(b):
         if int(old.get('n', 0)) - int(old.get('y', 0)) >= 2: T.delete_item(Key={'pk': 'REP', 'sk': sk}); return out(200, {'ok': 1, 'off': 1})
         if b['v'] and b.get('how') in ('way', 'high') and old['k'] in BLOCK: old[b['how']] = int(old.get(b['how'], 0)) + 1
         if b['v']: e = n + rep_life(old['k'], old.get('fx'), int(old.get('y', 0))); old['ttl'] = max(int(old['ttl']), e if old.get('fx') or old['k'] in REP_FX else min(e, int(old['t']) + 30 * 86400)); old['s'] = n // 3600 * 3600
-        T.put_item(Item=old); return out(200, {'ok': 1})
+        T.put_item(Item=old)
+        if b['v'] and old.get('o') and int(old['y']) == 1: quiet(lambda: tell_user(lambda i: voter(i, sk) == old['o'] and i != u['sk'], 'מישהו עבר אחריכם', 'ואישר שהדיווח שלכם נכון.', './#news'))
+        return out(200, {'ok': 1})
     if 'say' in b:                                     # a word about a report that is on the map: shown after approval, without who wrote it
         w = words(b['say'], 120)
         if not old or old['ttl'] <= n or not old.get('yes'): return out(404, {'error': 'gone'})
@@ -349,6 +491,7 @@ def post_rep(b):
     it = {'pk': 'REP', 'sk': sk or rid(), 'k': k, 'p': p, 't': t // 3600 * 3600, 'ttl': end}
     if fx: it['fx'] = 1
     if sk: it['h'] = h(b['tok'])
+    if u: it['o'] = voter(u['sk'], it['sk'])           # so that he can be told what happened after him; it means nothing to anyone else
     if old and old.get('yes') and old['k'] == k and old['p'] == p and bool(old.get('fx')) == bool(fx): it.update({q: old[q] for q in ('yes', 'y', 'n', 'w', 'cm', 'way', 'high', 's') if q in old}); it['ttl'] = max(end, int(old['ttl']))      # the same report again: the approval stays, and what others said of it
     elif end > n and REP_D[k] >= 7: it['ttl'] = max(end, n + REP_WAIT)
     elif end > n: notify()
@@ -525,7 +668,8 @@ def put_call(b, src):                                  # from Liri, or by hand f
     if b.get('p') is not None: it['p'] = [(x * 50).quantize(Decimal(1)) / 50 for x in place(b['p'])]
     if 'pri' in b: it['pri'] = 1 if b['pri'] in (1, True) else 0      # a call that comes first; why it does is told by Liri, and only to an approved volunteer
     if not it.get('area') or not it.get('p'): raise Bad('area')
-    it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); it['src'] = src; T.put_item(Item=it)
+    it['ttl'] = t + (3 * 3600 if st == 'done' else 86400); it['src'] = src; new = st == 'open' and not it.get('pn'); it['pn'] = 1 if new else it.get('pn', 0); T.put_item(Item=it)
+    if new: quiet(lambda: tell_call(it))
     if n != TEST_CALL and (not old or old['st'] != st):   # the list of the year: the number, the area and the days. No car, no words, nothing about the caller
         T.update_item(Key={'pk': 'CALLOG', 'sk': str(n)}, UpdateExpression='SET area = :a, st = :s, #a = if_not_exists(#a, :o), #t = :l, #k = :n', ExpressionAttributeNames={'#a': 'at', '#t': 'ttl', '#k': 't_' + st}, ExpressionAttributeValues={':a': it['area'], ':s': st, ':o': int(it['at']), ':l': t + 400 * 86400, ':n': t})
     return out(200, {'ok': 1})
@@ -815,6 +959,7 @@ def admin_pt(x): return {'id': x['sk'], 'name': x['name'], 'note': x.get('note',
 def admin_media(b):
     it = T.get_item(Key={'pk': 'PT', 'sk': text(b['pt'], 10)}).get('Item'); do, n = b.get('do'), b.get('n')
     if not it: return out(404, {'error': 'gone'})
+    was = bool(it.get('yes')) and any(f['st'] == 'ok' for f in (it.get('med') or {}).values()) or bool(it.get('yes')) and do == 'on'
     if do in ('off', 'on'):
         it.pop('off', None)
         if do == 'on': it['yes'] = 1; it.pop('wait', None); it.pop('fl', None)      # the administrator's word is the last
@@ -827,7 +972,9 @@ def admin_media(b):
         if do == 'no': S3.delete_object(Bucket=BUCKET, Key=z)
         S3.delete_object(Bucket=BUCKET, Key=a); it['med'][n]['st'] = do
     else: raise Bad('do')
-    T.put_item(Item=it); return out(200, {'ok': 1})
+    T.put_item(Item=it)
+    if do in ('on', 'ok') and not was and it.get('yes') and it.get('u') and not it.get('trip'): quiet(lambda: tell_user(lambda i: i == it['u'], 'מה שהוספתם מוצג לכולם', it['name'], './#news'))
+    return out(200, {'ok': 1})
 def users():                                           # how many registered, by month, vehicle and area; and the last ones, by name
     U = query('USR'); by = lambda k: dict(sorted(__import__('collections').Counter(str(x.get(k) or '-') for x in U).items()))
     return {'all': len(U), 'gave': sum(1 for x in U if x.get('n')), 'news': [{'name': x['name'], 'tel': x.get('tel', ''), 'mail': x.get('mail', ''), 'veh': x.get('veh', ''), 'area': x.get('area', ''), 'on': x['news']} for x in sorted(U, key=lambda x: str(x.get('news', '')), reverse=True) if x.get('news') and not x.get('off')], 'm': by('m'), 'seen': by('seen'), 'veh': by('veh'), 'area': by('area'), 'last': [{'id': x['sk'], 'name': x['name'], 'm': x['m'], 'seen': x.get('seen', ''), 'veh': x.get('veh', ''), 'area': x.get('area', ''), 'n': x.get('n', 0), 'kv': 1 if x.get('kv') else 0, **({'tel': x.get('tel', ''), 'mail': x.get('mail', ''), 'news': x['news'], 'memo': x.get('memo', ''), 'step': x.get('step', '')} if x.get('news') else {}), 'off': 1 if x.get('off') else 0} for x in sorted(U, key=lambda x: (x['m'], x.get('n', 0)), reverse=True)[:1000]]}
@@ -864,7 +1011,9 @@ def admin(ev, method, b):
         k, w = {'pk': 'PASS', 'sk': text(b['pass'], 60)}, text(b.get('w'), 12); x = T.get_item(Key=k).get('Item')
         if not x or w not in x['v'] or b.get('do') not in ('ok', 'no'): return out(404, {'error': 'gone'})
         n = {'#v': 'v', '#w': w}
-        if b['do'] == 'ok': T.update_item(Key=k, UpdateExpression='SET #v.#w.#a = :o', ExpressionAttributeNames={**n, '#a': 'a'}, ExpressionAttributeValues={':o': 1})
+        if b['do'] == 'ok':
+            T.update_item(Key=k, UpdateExpression='SET #v.#w.#a = :o', ExpressionAttributeNames={**n, '#a': 'a'}, ExpressionAttributeValues={':o': 1}); P = T.get_item(Key=k).get('Item') or {}
+            quiet(lambda: tell_user(lambda i: (r := rater('pass:' + k['sk'], i)) != w and (P['v'].get(r) or {}).get('a'), 'עוד רכב עבר אחריכם', P['name'], './#news'))
         else: T.update_item(Key=k, UpdateExpression='REMOVE #v.#w', ExpressionAttributeNames=n)
         return out(200, {'ok': 1})
     if b.get('rep') and b.get('do') == 'ok':
@@ -915,6 +1064,7 @@ def handler(ev, ctx):
                 raise
             SNS.publish(TopicArn=TOPIC, Subject='Masei: something is down', Message='הבדיקה האוטומטית של מסעי נכשלה שלוש פעמים ברצף:\n\n' + str(ev.get('what', ''))[:600] + '\n\nהכתובת: ' + SITE); return {'ok': 1}
         if ev.get('masei') == 'week': return week_mail()
+        if ev.get('masei') == 'tick': return push_tick()
         if ev.get('masei') == 'link': SNS.publish(TopicArn=TOPIC, Subject='Masei: your approval page', Message='דף האישור של מסעי:\n' + link() + '\n\nהקישור אישי ותקף 30 יום. לא מעבירים אותו הלאה.'); return {'ok': 1}
         method, path = ev['requestContext']['http']['method'], ev.get('rawPath', '')
         raw = ev.get('body') or ''
@@ -931,7 +1081,7 @@ def handler(ev, ctx):
         if path == '/call' and method == 'POST': return post_call(ev, b)
         if path == '/live': return post_live(b) if method == 'POST' else read_live(ev)
         if path == '/heart': return post_heart(b) if method == 'POST' else read_heart(ev)
-        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/grp': post_grp, '/keep': post_keep}.get(path)
+        f = {'/fix': post_fix, '/time': post_time, '/count': post_count, '/pt': post_pt, '/trip': post_trip, '/trip/me': post_me, '/trip/pub': post_pub, '/rep': post_rep, '/reg': post_reg, '/pt/flag': post_flag, '/rate': post_rate, '/pass': post_pass, '/ride': post_ride, '/near': post_near, '/grp': post_grp, '/keep': post_keep, '/push': post_push}.get(path)
         return f(b) if f and method == 'POST' else out(404, {'error': 'path'})
     except Bad as e: return out(429 if str(e) == 'busy' else 400, {'error': str(e)})
     except (ValueError, UnicodeDecodeError, RecursionError): return out(400, {'error': 'json'})

@@ -157,6 +157,19 @@ Resources:
   RPass:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /pass', Target: !Sub 'integrations/${Integration}'}
+  RPush:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: {ApiId: !Ref Api, RouteKey: 'POST /push', Target: !Sub 'integrations/${Integration}'}
+  # "are you back?": every five minutes the function looks who asked to be reminded
+  Tick:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: masei-tick
+      ScheduleExpression: rate(5 minutes)
+      Targets: [{Id: fn, Arn: !GetAtt Fn.Arn, Input: '{"masei":"tick"}'}]
+  TickMay:
+    Type: AWS::Lambda::Permission
+    Properties: {FunctionName: !Ref Fn, Action: lambda:InvokeFunction, Principal: events.amazonaws.com, SourceArn: !GetAtt Tick.Arn}
   RKeep:
     Type: AWS::ApiGatewayV2::Route
     Properties: {ApiId: !Ref Api, RouteKey: 'POST /keep', Target: !Sub 'integrations/${Integration}'}
