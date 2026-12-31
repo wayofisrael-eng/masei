@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.35';
+  const APP_V = '0.36';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -5307,7 +5307,7 @@
     const apply = () => { try { if (sessionStorage.getItem('masei.upd')) return false; sessionStorage.setItem('masei.upd', '1'); } catch (e) { return false; }
       navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); reg.waiting.postMessage('skip'); return true; };
     const waiting = () => { if (!(reg.waiting && navigator.serviceWorker.controller)) return; state.update = true;
-      if (!state.nav && !state.rec && Date.now() - t0 < 30000 && apply()) return;
+      if (!state.nav && !state.rec && Date.now() - t0 < 30000 && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '') && apply()) return;
       if (!state.nav && !state.rec) toast('יש גרסה חדשה של מסעי. מעדכנים מתוך "על מסעי".', 6000); };
     waiting(); reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') waiting(); }); });
   }).catch(() => { /* the app works without it, only not offline */ });
@@ -5841,7 +5841,11 @@
   home(); { const m = LS.get('masei.bkMsg', null); if (typeof m === 'string') { LS.set('masei.bkMsg', null); backupView(m.slice(0, 200)); } }
   ensureIdx(); ensureHer();
   try { map.fitBounds([[34.2, 29.9], [35.9, 32.2]], { padding: pad(), duration: 0 }); lookAt = map.getCenter().toArray(); } catch (e) { /* the first view stays as the map was made */ }
-  map.once('load', () => { if (location.hash) setTimeout(() => { if (location.hash !== hashDone) openLink(); }, 400); });
+  // A link opens as soon as the map knows its layers, and does not wait until every tile of the country has come down: with a weak signal that took half a minute, and whoever got a link saw only the general home screen (31.12.2026, 0.36).
+  if (/^#(?:g|t|r|ln|trip|go|duel|p|h|q|routes|climbs|reg|near|trips|start)(?:[=&]|$)/.test(location.hash) && ($('#first') || {}).hidden && !document.body.classList.contains('rest')) {
+    const now = /^#(?:g|trip|duel|reg|near|trips|start)(?:[=&]|$)/.test(location.hash); view.innerHTML = '<h2>פותחים את מה ששלחו לכם…</h2><p class="sub">עוד רגע.</p>'; cur = home;
+    const go = () => { if (hashDone === location.hash || state.nav || state.rec) return; const w = location.hash; let ok = false; try { ok = openLink(); } catch (e) { console.warn('link', e); return; } if (ok) hashDone = w || location.hash; else home(); }; if (now) setTimeout(go, 50); else { map.once('style.load', () => setTimeout(go, 120)); map.once('load', () => setTimeout(go, 200)); setTimeout(go, 6000); }
+  } else map.once('load', () => { if (location.hash) setTimeout(() => { if (location.hash !== hashDone) openLink(); }, 400); });
   $('#topicBar').addEventListener('click', e => { if (e.target.closest('[data-topic]')) topicOff(); }); if (topicsOn().length) topicDraw();
   booted = true; if (state.bootErr) setTimeout(() => toast('חלק ממה ששמור במכשיר לא נטען הפעם. שום דבר לא נמחק: סוגרים את מסעי ופותחים שוב.', 9000), 1500);
   if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); callDraw(); setInterval(() => { srvPull(); callDraw(); if (state.nav && state.nav.gps || state.rec) callAhead(); }, 60000); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); cntOpen(); cntFlush(); rideFlush(); regTouch(); }, 4000); window.addEventListener('online', () => setTimeout(srvPull, 1500));
