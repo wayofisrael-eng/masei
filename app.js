@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.44';
+  const APP_V = '0.45';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -2220,7 +2220,7 @@
     for (const c of L) { const k = c.n + c.st + c.p; if (callMk.has(k)) continue; const d = document.createElement('button'); d.className = 'callpin ' + c.st; d.innerHTML = `${CARI}<b>${c.st === 'open' ? 'רכב תקוע' : 'מתנדב בדרך'}</b>`; d.addEventListener('click', ev => { ev.stopPropagation(); callOpen(c.n); }); callMk.set(k, mark(d, c.p, `רכב תקוע, ${c.area}. ${CALL_ST[c.st]}`, { anchor: 'bottom' })); d.removeAttribute('role'); }
     const b = $('#callBox'); if (b) b.innerHTML = callHome(); if (cur === callView && callSig() !== callS) callView(true);
   }
-  const callHome = () => { const x = callNear()[0]; return x ? `<div class="how callnow"><b>רכב תקוע, ${callKm(x.km)}</b><p>${esc(x.c.area)}${x.c.car ? '. ' + esc(x.c.car) : ''}${x.c.m ? ` · ${plural(x.c.m, 'הודעה אחת', 'הודעות')} בשיחה` : ''}</p><button class="cta" data-act="callgo" data-v="${x.c.n}">מה קרה, ומה צריך</button></div>` : ''; };
+  const callHome = () => { const J = jobGet(); if (J && !REST.on) return `<div class="how callnow"><b>החילוץ שלכם, קריאה ${J.n}</b><p>${esc(J.area || 'הניווט, הטלפון והעדכונים במקום אחד.')}</p><button class="cta" data-act="job">לעמוד החילוץ</button></div>`; const x = callNear()[0]; return x ? `<div class="how callnow"><b>רכב תקוע, ${callKm(x.km)}</b><p>${esc(x.c.area)}${x.c.car ? '. ' + esc(x.c.car) : ''}${x.c.m ? ` · ${plural(x.c.m, 'הודעה אחת', 'הודעות')} בשיחה` : ''}</p><button class="cta" data-act="callgo" data-v="${x.c.n}">מה קרה, ומה צריך</button></div>` : ''; };
   let callN = 0, callS = '';
   const callSig = () => { const c = callsNow().a.find(x => x.n === callN); return c ? [c.n, c.st, c.area, c.p, c.car, c.what, c.need].join('|') : '-'; };
   function callOpen(n) { callN = +n; TK.n === callN || tkNew(callN); if (state.nav || state.rec) return callView(); callView(); const c = callLive().find(x => x.n === callN); if (c) map.easeTo({ center: c.p, zoom: Math.max(11, Math.min(13, map.getZoom())), duration: 600, padding: pad() }); }
@@ -2233,17 +2233,17 @@
   const TKW = { u: [['near', 'אני קרוב לאזור'], ['winch', 'יש לי כננת'], ['strap', 'יש לי רצועה ושאקלים'], ['how', 'איך הדרך לשם?'], ['more', 'צריך כאן עוד רכב'], ['only', 'רק רכב 4X4 מגיע לשם'], ['good', 'הדרך לשם נוחה']], g: [['here', 'אנחנו עדיין כאן'], ['only', 'רק רכב 4X4 מגיע לשם'], ['good', 'הדרך לשם נוחה'], ['free', 'הרכב השתחרר']] };
   let TK = { n: 0, L: null, t: 0, x: '', busy: false, no: '', off: false }, tkT = 0; const tkNew = n => { TK = { n, L: null, t: 0, x: '', busy: false, no: '', off: false }; };
   const tkGuest = n => { const g = LS.get('masei.guest', null); return g && g.n === n && /^[0-9a-f]{32}$/.test(g.k || '') ? g.k : ''; }, tkRead = () => { const e = $('#tkX'); if (e) TK.x = e.value.slice(0, 160); };
-  const tkList = () => !TK.L ? `<p class="note">${TK.off ? 'אין קליטה עכשיו. השיחה תעלה כשתחזור.' : 'פותחים את השיחה…'}</p>` : !TK.L.length ? '<p class="note">עוד לא כתבו כאן. שאלה אחת, או "יש לי כננת", יכולות לעזור.</p>' : `<ul class="tk">${TK.L.map(m => `<li class="${m.me ? 'tkme' : ''}${m.g ? ' tkg' : ''}"><small><b>${esc(m.by)}</b> · ${HM(new Date(m.t * 1000))}</small><p>${esc(m.x)}</p>${m.me ? `<button class="lnk" data-act="tkdel" data-v="${esc(m.i)}">למחוק</button>` : regOk() || tkGuest(callN) ? `<button class="lnk" data-act="tkrep" data-v="${esc(m.i)}" aria-label="לדווח על ההודעה של ${esc(m.by)}">לדווח</button>` : ''}</li>`).join('')}</ul>`;
+  const tkList = () => !TK.L ? `<p class="note">${TK.off ? 'אין קליטה עכשיו. השיחה תעלה כשתחזור.' : 'פותחים את השיחה…'}</p>` : !TK.L.length ? '<p class="note">עוד לא כתבו כאן. שאלה אחת, או "יש לי כננת", יכולות לעזור.</p>' : `<ul class="tk">${TK.L.map(m => `<li class="${m.me ? 'tkme' : ''}${m.g ? ' tkg' : m.v ? ' tkv' : ''}"><small><b>${esc(m.by)}</b> · ${HM(new Date(m.t * 1000))}</small><p>${esc(m.x)}</p>${m.me ? `<button class="lnk" data-act="tkdel" data-v="${esc(m.i)}">למחוק</button>` : regOk() || tkGuest(callN) || cur === jobView ? `<button class="lnk" data-act="tkrep" data-v="${esc(m.i)}" aria-label="לדווח על ההודעה של ${esc(m.by)}">לדווח</button>` : ''}</li>`).join('')}</ul>`;
   function tkSayHTML() {
     const g = tkGuest(callN); if (state.nav && state.nav.gps || state.rec) return '<p class="note">כותבים כשעוצרים. בזמן הנסיעה אפשר רק לקרוא.</p>';
-    if (!g && !regOk()) return '<button class="btn2" data-act="tkreg">להירשם בשם בלבד, ולכתוב</button>';
+    if (!g && !regOk() && cur !== jobView) return '<button class="btn2" data-act="tkreg">להירשם בשם בלבד, ולכתוב</button>';
     return `${TK.no === 'come' ? `<div class="note"><b>יוצאים לקריאה רק דרך לירי.</b> כך מי שתקוע יודע בדיוק מי מגיע אליו.<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('יכול לצאת לקריאה ' + callN)}">לכתוב ללירי שאני יכול לצאת</a></div>` : TK.no === 'free' ? `<div class="note"><b>שמחים לשמוע.</b> כתבו גם ללירי, כדי שהמתנדבים ידעו והקריאה תיסגר.<a class="cta" target="_blank" rel="noopener" href="https://wa.me/${LIRI}?text=${encodeURIComponent('הרכב השתחרר, אפשר לסגור את קריאה ' + callN)}">לעדכן את לירי</a></div>` : ''}<div class="tkw" role="group" aria-label="הודעות מוכנות">${TKW[g ? 'g' : 'u'].map(w => `<button class="opt" data-act="tkw" data-v="${w[0]}"${TK.busy ? ' disabled' : ''}>${w[1]}</button>`).join('')}</div>
       <div class="gcall"><input class="field" id="tkX" maxlength="160" enterkeyhint="send" autocomplete="off" aria-label="הודעה קצרה" placeholder="או כמה מילים" value="${esc(TK.x)}"><button class="mini" data-act="tksend"${TK.busy ? ' disabled' : ''}>שליחה</button></div><p class="note">כולם רואים את השיחה. בלי טלפון ובלי מיקום מדויק: אלה עוברים רק דרך לירי. השיחה נמחקת כשהקריאה נסגרת. בסכנה מתקשרים ל-100 או ל-101.</p>`;
   }
-  const tkDraw = say => { if (cur !== callView) return; const b = $('#tkBox'), h = tkList(); if (b && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; } if (say) { tkRead(); const q = $('#tkSay'); if (q) q.innerHTML = tkSayHTML(); } };
-  const tkAuth = () => { const g = tkGuest(callN); return g ? { g } : regOk() ? { uid: REG().id, utok: REG().tok } : {}; };
+  const tkHere = () => cur === callView || cur === jobView, tkDraw = say => { if (!tkHere()) return; const b = $('#tkBox'), h = tkList(); if (b && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; } if (say) { tkRead(); const q = $('#tkSay'); if (q) q.innerHTML = tkSayHTML(); } };
+  const tkAuth = () => { const g = tkGuest(callN), J = jobGet(); return J && J.n === callN ? { v: J.k } : g ? { g } : regOk() ? { uid: REG().id, utok: REG().tok } : {}; };
   function tkTick(now) {
-    clearTimeout(tkT); if (cur !== callView || !SRV || FRAMED || CAR || REST.on) return; const n = callN; tkT = setTimeout(tkTick, 12000); if (!callsNow().a.some(c => c.n === n && c.st !== 'done') || TK.busy || document.visibilityState === 'hidden' || now === true && Date.now() - TK.t < 4000) return;
+    clearTimeout(tkT); if (!tkHere() || !SRV || FRAMED || CAR || REST.on) return; const n = callN; tkT = setTimeout(tkTick, 12000); if (cur === callView && !callsNow().a.some(c => c.n === n && c.st !== 'done') || TK.busy || document.visibilityState === 'hidden' || now === true && Date.now() - TK.t < 4000) return;
     srvCall('/talk', Object.assign({ n }, tkAuth())).then(j => { if (TK.n !== n) return; TK.t = Date.now(); TK.off = false; TK.L = j.m; tkDraw(); }).catch(e => { if (TK.n !== n) return; if (e.code === 403 && tkGuest(n)) LS.set('masei.guest', null); if (e.code === 404) return srvPull(true); TK.off = !e.code; if (!TK.L) tkDraw(); });
   }
   async function tkDo(b, ok) {
@@ -2253,6 +2253,40 @@
     finally { TK.busy = false; tkDraw(true); }
   }
   const tkSend = () => { tkRead(); const x = TK.x.trim(); if (x.length < 2) return toast('כותבים כמה מילים.'); tkDo({ a: 'say', x }); };
+  // ---------- the page of the volunteer who took a call (0.45): #job=N.key&p=lat,lon&t=phone, from the message that Liri sends him. The exact place and the telephone stay on this phone, and go when the rescue is over.
+  const jobGet = () => { const j = LS.get('masei.job', null); return j && Number.isInteger(j.n) && /^[0-9a-f]{32}$/.test(j.k || '') && Date.now() - (+j.at || 0) < 2 * 864e5 ? j : null; }, jobSet = ch => { const j = jobGet(); if (j) LS.set('masei.job', Object.assign(j, ch)); return j; };
+  const JOBW = { out: 'יצאתי לדרך', there: 'הגעתי לרכב', done: 'החילוץ הסתיים', self: 'הפונה הסתדר', off: 'לא אגיע' }; let jobT = 0, jobBusy = false, jobS = '';
+  const jobSig = j => JSON.stringify([j.st, j.js, j.end, j.area, j.car, j.what, j.need, j.liri, (j.q || []).length]);
+  function jobLand(n, k, p, t) {
+    const o = jobGet(), a = p ? p.split(',').map(Number) : null, tel = (t || '').replace(/[^\d+]/g, '').replace(/^\+?972/, '0'); if (o && o.n === n && o.k === k && !a) return jobView();
+    LS.set('masei.job', { n, k, p: a && okP([a[1], a[0]]) ? [a[1], a[0]] : null, t: /^05\d{8}$/.test(tel) ? tel : '', at: Date.now(), js: '', q: [] }); jobView();
+  }
+  function jobView(stay) {
+    const J = jobGet(); if (!J) return home(); if (stay === true) tkRead(); const y0 = stay === true ? view.scrollTop : 0; cur = jobView; callN = J.n; TK.n === J.n || tkNew(J.n); jobS = jobSig(J);
+    const at = J.p || J.ap, wa = w => `https://wa.me/${LIRI}?text=${encodeURIComponent(w)}`, fin = J.end || J.js === 'done' || J.js === 'self' || J.js === 'off', next = J.js === 'there' ? 'done' : J.js === 'out' ? 'there' : 'out', say = fin && !J.liri && JOBW[J.js] && !J.told;
+    view.innerHTML = backTo() + `<h2>${fin ? J.js === 'off' ? 'תודה שעדכנתם' : 'כל הכבוד, ותודה' : 'החילוץ שלכם'}</h2><p class="sub">קריאה ${J.n}${J.area ? ', ' + esc(J.area) : ''}</p>
+      ${say ? `<div class="note"><b>עוד צעד אחד: לספר ללירי.</b> כך הקריאה מתעדכנת אצל כולם.<a class="cta" data-act="jobtold" target="_blank" rel="noopener" href="${wa(`קריאה ${J.n}: ${JOBW[J.js]}`)}">לשלוח ללירי "${JOBW[J.js]}"</a></div>` : ''}
+      ${fin ? `${J.js === 'off' ? '' : `<p>צילמתם? סרטון קצר ללירי, עם הקול שלכם: מה קרה, ואיך יצאתם.</p><a class="btn2" target="_blank" rel="noopener" href="${wa(`סרטון מקריאה ${J.n}`)}">לשלוח סרטון ללירי</a>`}<button class="btn2" data-act="jobend">לסיים, ולמחוק את הפרטים מהטלפון</button>` : `
+      <div class="call taken">${[J.car, J.what].filter(Boolean).length ? `<p>${[J.car, J.what].filter(Boolean).map(x => esc(x)).join('. ')}</p>` : ''}${J.need ? `<p><b>מה צריך:</b> ${esc(J.need)}</p>` : ''}${J.p ? '<small>המיקום המדויק נשאר רק בטלפון הזה.</small>' : '<small>המיקום כאן בערך, בטווח של כשני ק"מ. המיקום המדויק בהודעה של לירי.</small>'}</div>
+      ${at ? `<div class="two"><button class="cta" data-act="jobgo">לנווט במסעי</button><a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${at[1]},${at[0]}&navigate=yes">ב-Waze</a></div>` : ''}${J.t ? `<a class="btn2" href="tel:${J.t}">להתקשר לפונה</a>` : ''}
+      <h3>איפה זה עומד</h3><ol class="jst">${['out', 'there', 'done'].map(k => `<li class="${(k === 'out' && J.js || k === 'there' && J.js === 'there') ? 'on' : ''}">${JOBW[k]}</li>`).join('')}</ol><button class="cta" data-act="jobst" data-v="${next}"${jobBusy ? ' disabled' : ''}>${JOBW[next]}</button>
+      <div class="tkw"><button class="opt" data-act="jobst" data-v="help">צריך עוד רכב</button><button class="opt" data-act="jobst" data-v="self">הפונה הסתדר לבד</button><button class="opt" data-act="jobst" data-v="off">לא אגיע</button></div>${(J.q || []).length ? '<p class="note">אין קליטה. העדכון שמור, ויישלח לבד.</p>' : ''}
+      <details class="votx" ${J.js === 'there' ? '' : 'open'}><summary>לפני שיוצאים</summary><ul class="plain"><li>מדברים עם הפונה, ומוודאים שעדיין צריך חילוץ, ושהוא אישר את תנאי החילוץ.</li><li>יוצאים רק לחילוץ שמתאים לרכב, לציוד ולניסיון. אתם מחליטים אם לצאת, ובאחריותכם.</li><li>אומרים למישהו בבית לאן נוסעים.</li></ul></details>
+      <details class="votx" ${J.js === 'there' ? 'open' : ''}><summary>ליד הרכב</summary><ul class="plain"><li><b>קודם אנשים.</b> פצוע או סכנה: 101 או 100.</li><li><b>לא עומדים בקו של רצועה או כבל כננת במתיחה.</b> גם לא הפונה והילדים.</li><li>מחלצים מהשטח לכביש. בדרכים סלולות יש גרר.</li><li>מצלמים סרטון קצר, כשבטוח.</li></ul>${/חול/.test(J.what || '') ? voBtn('sand') : ''}</details>
+      <h3>שיחה על הקריאה</h3><div id="tkBox" aria-live="polite">${tkList()}</div><div id="tkSay">${tkSayHTML()}</div>`}`;
+    if (stay !== true) { snap(wide() ? 'half' : 'full'); view.scrollTop = 0; } else view.scrollTop = y0; tkTick(true); jobTick(true);
+  }
+  function jobIn(j) { const o = jobGet(); if (!o || o.n !== j.n) return; jobSet({ st: j.st, js: (o.q || []).length ? o.js : j.js || (o.js === 'off' ? 'off' : ''), area: j.area, car: j.car, what: j.what, need: j.need, ap: j.p, liri: j.liri, end: j.st === 'done' ? 1 : 0 }); }
+  async function jobTick(now) {
+    clearTimeout(jobT); const J = jobGet(); if (!J || !SRV || REST.on) return; if (cur === jobView || (J.q || []).length) jobT = setTimeout(jobTick, 20000); if (jobBusy || navigator.onLine === false || J.js === 'off' && !(J.q || []).length) return; jobBusy = true;
+    try { let q = (jobGet().q || []).slice(); do { const r = await srvCall('/job', Object.assign({ n: J.n, k: J.k }, q.length ? { s: q[0] } : {})); if (q.length) { q.shift(); jobSet({ q }); } jobIn(r); } while (q.length); }
+    catch (e) { if (e.code === 403 || e.code === 404) { const o = jobGet(); if (o && !['done', 'self', 'off'].includes(o.js)) { LS.set('masei.job', null); if (cur === jobView) { home(); toast('הקריאה כבר לא אצלכם. הפרטים נמחקו מהטלפון.', 5200); } } else jobSet({ q: [] }); } }
+    finally { jobBusy = false; const o = jobGet(); if (cur === jobView && o && jobSig(o) !== jobS) jobView(true); }
+  }
+  function jobMark(s, t) {
+    const J = jobGet(); if (!J) return; if ((s === 'off' || s === 'self' || s === 'done') && !t.dataset.sure) { t.dataset.sure = 1; const w = t.textContent; t.textContent = 'לוחצים שוב: ' + JOBW[s]; setTimeout(() => { if (t.isConnected) { t.textContent = w; delete t.dataset.sure; } }, 5000); return; }
+    jobSet(Object.assign({ q: (J.q || []).concat(s) }, s === 'help' ? {} : { js: s })); if (s === 'help') toast('כתוב בשיחה: צריך כאן עוד רכב.', 3600); buzz(30); srvCount('job'); jobView(true); jobTick();
+  }
   async function tkLand(n, k) {                      // the link of the one who is stuck, or a notice that someone answered
     if (k) LS.set('masei.guest', { n, k, t: Date.now() }); for (let i = 0; i < 12 && !callsNow().a.some(c => c.n === n); i++) { if (i % 4 === 0) srvPull(true); await new Promise(r => setTimeout(r, 700)); } callOpen(n);
   }
@@ -3076,6 +3110,7 @@
     const du = /^#duel(?:=(\d{4}))?(?:&|$)/.exec(H); if (du) { if (!state.nav && !state.rec) { if (du[1]) duelOpen(du[1]); else duelView(); } return true; }
     if (/^#(?:.*&)?(?:id_token|error)=/.test(H) && /[#&]state=/.test(H)) { if (state.nav || state.rec) return false; gBack(H); return true; }
     if (/^#(?:rescues|news|back)(?:&|$)/.test(H)) { history.replaceState(null, '', location.pathname); if (!state.nav && !state.rec) { srvPull(true); /^#r/.test(H) ? rescuesView('') : /^#n/.test(H) ? newsView() : home(); } return true; }      // from a notice on the phone
+    const jl = /^#job=(\d{1,6})\.([0-9a-f]{32})(?:&p=([\d.]+,[\d.]+))?(?:&t=(\+?\d{9,13}))?(?:&|$)/.exec(H); if (jl) { try { history.replaceState(history.state, '', location.pathname + location.search); hashWas = ''; } catch (e) { /* the address stays */ } if (!state.nav && !state.rec) jobLand(+jl[1], jl[2], jl[3], jl[4]); return true; }
     const cl = /^#call=(\d{1,6})(?:\.([0-9a-f]{32}))?(?:&|$)/.exec(H); if (cl) { try { history.replaceState(history.state, '', location.pathname + location.search); hashWas = ''; } catch (e) { /* the address stays */ } if (!state.nav && !state.rec) tkLand(+cl[1], cl[2]); return true; }
     if (/^#near(?:&|$)/.test(H)) { if (!state.nav && !state.rec) nearView(); return true; }
     if (/^#reg(?:&|$)/.test(H)) { if (!state.nav && !state.rec) regOpen(home); return true; }                             // the one door for registration: the nonprofit's site and the game send here
@@ -5814,6 +5849,7 @@
       case 'stories': storiesView(); break;
       case 'rescues': rescuesView(''); break;
       case 'tkw': tkDo({ a: 'say', k: t.dataset.v }); break; case 'tksend': tkSend(); break; case 'tkdel': tkDo({ a: 'del', i: t.dataset.v }, 'נמחק.'); break; case 'tkrep': tkDo({ a: 'rep', i: t.dataset.v }, 'תודה. ההודעה הוסתרה, ומנהל יבדוק אותה.'); break; case 'tkreg': { const n = callN; regOpen(() => callOpen(n)); break; }
+      case 'job': jobView(); break; case 'jobst': jobMark(t.dataset.v, t); break; case 'jobend': LS.set('masei.job', null); toast('הפרטים נמחקו מהטלפון.'); home(); break; case 'jobtold': setTimeout(() => { jobSet({ told: 1 }); if (cur === jobView) jobView(true); }, 1500); break; case 'jobgo': { const J = jobGet(), p = J && (J.p || J.ap); if (p) openLink(`#p=${p[1]},${p[0]}&n=${encodeURIComponent('הרכב, קריאה ' + J.n)}`); break; }
       case 'callgo': stripSet(null); callOpen(t.dataset.v); break;
       case 'rswho': rescuesView(t.dataset.v); break;
       case 'rsmap': { const A = rsAll(), P = A.map(x => x.p); map.fitBounds([[Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1]))], [Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))]], { padding: wide() ? 60 : { top: 90, left: 40, right: 40, bottom: innerHeight * 0.5 }, duration: 900 }); snap('half'); rsPins(A.concat(callsNow().a.filter(c => c.st !== 'done'))); break; }
@@ -6054,7 +6090,7 @@
   } else map.once('load', () => { if (location.hash) setTimeout(() => { if (location.hash !== hashDone) openLink(); }, 400); });
   $('#topicBar').addEventListener('click', e => { if (e.target.closest('[data-topic]')) topicOff(); }); if (topicsOn().length) topicDraw();
   booted = true; if (state.bootErr) setTimeout(() => toast('חלק ממה ששמור במכשיר לא נטען הפעם. שום דבר לא נמחק: סוגרים את מסעי ופותחים שוב.', 9000), 1500);
-  if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); callDraw(); setInterval(() => { srvPull(); callDraw(); thTick(); if (state.nav && state.nav.gps || state.rec) callAhead(); }, 60000); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); cntOpen(); cntFlush(); rideFlush(); regTouch(); pushTouch(); }, 4000); window.addEventListener('online', () => setTimeout(srvPull, 1500));
+  if (state.bootErr || LS.get('masei.booterr', 0)) { LS.set('masei.booterr', 0); setTimeout(() => srvCount('err-boot'), 6000); } drawPts(); usrDraw(); callDraw(); setInterval(() => { srvPull(); callDraw(); thTick(); if (state.nav && state.nav.gps || state.rec) callAhead(); }, 60000); map.on('moveend', usrDraw); if (cur === home) nearAuto(); setTimeout(() => { srvPull(); cntOpen(); cntFlush(); rideFlush(); regTouch(); pushTouch(); }, 4000); window.addEventListener('online', () => { setTimeout(srvPull, 1500); setTimeout(jobTick, 2000); }); if (jobGet()) setTimeout(jobTick, 6000);
   { const b = $('#btnEmg'); if (b) b.onclick = () => { REST.emg = true; $('#rest').hidden = true; restView(); };
     restCheck(); setInterval(restCheck, 20000); if (CAR) { startWatch(); carHello(); } document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') restCheck(); });
     if (window.__masei) { window.__masei.rest = ms => { const r = restAt(new Date(ms)); return r ? [+r.end, r.sat] : null; }; window.__masei.redraw = () => { if (cur === home) home(); }; window.__masei.flip = () => setTheme(state.theme === 'day' ? 'night' : 'day'); window.__masei.hour = sunHour; window.__masei.backup = { put: backupIn, get: backupOut }; window.__masei.pic = crewPic; window.__masei.redrawCur = () => { if (cur) cur(); }; ensureSteep(); window.__masei.steep = steepLine; window.__masei.graph = i => (SNAP_OK ? graphBand(i) : Promise.resolve(false)); window.__masei.link = { pack: linkPack, unpack: linkUnpack, text: routeLinkText, line: linkLine }; window.__masei.addr = { find: findAddr, streets: () => STR, houses: () => HOU, home: getHome, load: () => ensureStreets().then(ensureHouses) }; window.__masei.restNext = ms => { const r = restNext(new Date(ms)); return r ? [+r.start, +r.end, r.sat] : null; }; } }
