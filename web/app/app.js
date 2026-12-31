@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.45';
+  const APP_V = '0.46';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -6068,11 +6068,12 @@
   function setOpt(k, v) { state.opts[k] = v; LS.set('masei.opts', state.opts); restyle(); }
   $('#btnAbout').onclick = () => { if (!state.nav && !document.body.classList.contains('rest')) aboutView(); };
   $('#emb').src = emblem();
-  const st = $('#status'); let loadT = null;
+  const st = $('#status'); let loadT = null; const tilesIn = () => { try { return Object.keys(map.getStyle().sources).every(k => /^(relief|contours)$/.test(k) || map.isSourceLoaded(k)); } catch (e) { return true; } };      // the relief is an extra: a piece of it that is late does not hold the word on the screen
   if (!manifest) { st.textContent = 'בלי שכבת מפה: מחכים לקובץ הנתונים'; st.hidden = false; } else {
     // a region's map file can take a few seconds the first time: say so instead of showing an empty map
-    map.on('dataloading', () => { if (!loadT) loadT = setTimeout(() => { if (!map.areTilesLoaded()) { st.textContent = 'טוען את מפת האזור…'; st.hidden = false; } }, 700); });
+    map.on('dataloading', () => { if (!loadT) loadT = setTimeout(() => { if (!tilesIn()) { st.textContent = 'טוען את מפת האזור…'; st.hidden = false; } }, 700); });
     map.on('idle', () => { clearTimeout(loadT); loadT = null; st.hidden = true; });
+    map.on('sourcedata', () => { if (!st.hidden && tilesIn()) { st.hidden = true; clearTimeout(loadT); loadT = null; } });      // a map that keeps moving is never idle: the word goes when the pieces are here
   }
   const hello = () => { /* the first-visit tips now sit on the home screen itself ("פעם ראשונה כאן?"), so nothing pops up over the map */ };
   if (LS.get('masei.terms', 0) !== TERMS_V) {
