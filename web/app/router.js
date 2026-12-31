@@ -211,6 +211,35 @@
     return out;
   }
 
+  // The same, for a line that did not come from the roads: a file or a recording. The junctions are the nodes of the network that the line passes;
+  // the road it came by and the road it left by are those that run along the line. Where no road does, nothing is said.
+  function along(ll, gap) {
+    const pts = ll, c = [0]; if (!meta || pts.length < 2) return { forks: [], outs: [] };
+    const len = (a, b) => { const dx = (b[0] - a[0]) * K * mx(b[1] * K), dy = (b[1] - a[1]) * K * MY; return Math.sqrt(dx * dx + dy * dy); };
+    for (let k = 1; k < pts.length; k++) c.push(c[k - 1] + len(pts[k - 1], pts[k])); const T = c[c.length - 1], G = 40, grid = new Map(), key = (x, y) => Math.floor(x / G) * 1e6 + Math.floor(y / G);
+    for (let k = 1; k < pts.length; k++) { if (gap && gap[k - 1]) continue; const n = Math.max(1, Math.ceil((c[k] - c[k - 1]) / 30)); let last = -1; for (let j = 0; j <= n; j++) { const f = j / n, g = key((pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f) * K, (pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f) * K); if (g === last) continue; last = g; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const h = g + u * 1e6 + v; let L = grid.get(h); if (!L) grid.set(h, L = []); if (L[L.length - 1] !== k) L.push(k); } } }
+    const to = (x, y, k) => { const a = pts[k - 1], b = pts[k], kx = mx(y), ax = (a[0] * K - x) * kx, ay = (a[1] * K - y) * MY, dx = (b[0] - a[0]) * K * kx, dy = (b[1] - a[1]) * K * MY, q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / q)) : 0; return [Math.hypot(ax + t * dx, ay + t * dy), c[k - 1] + (c[k] - c[k - 1]) * t]; };
+    const off = (p, a, z) => { let d = 1e9, lo = 0, hi = c.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= a) lo = m; else hi = m; } for (let k = lo + 1; k < c.length && c[k - 1] <= z; k++) { const q = to(p[0] * K, p[1] * K, k); if (q[1] >= a - 1 && q[1] <= z + 1 && q[0] < d) d = q[0]; } return d; };
+    const at = [];
+    for (const B of bands) {
+      if (!B) continue;
+      for (let li = 0; li < B.n; li++) {
+        const z0 = B.adjOff[li], z1 = B.adjOff[li + 1]; if (z1 - z0 < 3) continue; const S = grid.get(key(B.x[li], B.y[li])); if (!S) continue;
+        const hit = []; for (const k of S) { const q = to(B.x[li], B.y[li], k); if (q[0] < 16) hit.push(q); } hit.sort((a, b) => a[1] - b[1]);
+        for (let i = 0; i < hit.length;) {              // each time the line passes here, by its nearest point
+          let j = i, b = hit[i]; while (j + 1 < hit.length && hit[j + 1][1] - hit[j][1] < 60) { j++; if (hit[j][0] < b[0]) b = hit[j]; } i = j + 1; const s = b[1]; if (s < 5 || T - s < 20) continue;
+          let I = null, O = null; const R = [];
+          for (let a = z0; a < z1; a++) { const r = B.adj[a], e = r >> 1, x = Math.min(B.eLen[e], 80), L = r & 1 ? part(B, e, B.eLen[e], B.eLen[e] - x) : part(B, e, 0, x), q = L[L.length - 1], m = L[L.length >> 1]; if (x < 4) continue; R.push([e, Math.max(off(q, s - x * 1.6 - 12, s), L.length > 2 ? off(m, s - x * 1.6 - 12, s) : 0), Math.max(off(q, s, s + x * 1.6 + 12), L.length > 2 ? off(m, s, s + x * 1.6 + 12) : 0)]); }
+          for (const x of R) for (const y of R) if (x !== y && x[1] < 16 && y[2] < 16 && (!I || x[1] + y[2] < I[1] + O[2])) { I = x; O = y; }
+          if (I) at.push([s, 0, B.base + li, B, I[0], B, O[0]]);
+        }
+      }
+    }
+    at.sort((a, b) => a[0] - b[0]); const L = [pts[0]], A = []; let k = 1;
+    for (const x of at) { while (k < pts.length - 1 && c[k] <= x[0]) L.push(pts[k++]); const f = c[k] > c[k - 1] ? (x[0] - c[k - 1]) / (c[k] - c[k - 1]) : 0; L.push([pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * f, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * f]); A.push([L.length - 1].concat(x.slice(1))); }
+    while (k < pts.length) L.push(pts[k++]); const out = forks(L, A); return { forks: out.filter(x => x), outs: out.outs };
+  }
+
   // The dirt road that a point stands on, followed both ways until it ends: at an asphalt road, at a dead end, or at a fork with no way straight on.
   function road(A, opt) {
     const B0 = A && bands[A.b]; if (!B0 || (B0.eFlags[A.e] & 7) !== 0) return null;
@@ -245,6 +274,6 @@
     return out.length > 1 ? { pts: out, m: back.m + on.m, ends } : null;
   }
 
-  const api = { init, ready, has, need, add, drop, snap, route, road, _bands: bands, _line: line };
+  const api = { init, ready, has, need, add, drop, snap, route, road, along, _bands: bands, _line: line };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ROUTER = api;
 })(typeof window !== 'undefined' ? window : globalThis);

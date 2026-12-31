@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.32';
+  const APP_V = '0.33';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -182,7 +182,7 @@
       planned: false, imported: true, gapKm: +(gapM / 1000).toFixed(1), nGaps: gaps.length, parts: parts.map(p => p.map(q => [q[0], q[1]])), gaps, prof });
   }
   function findTurns(r) {
-    const out = [];
+    const out = [];                                    // on roads, a right and then a left a few metres later are two turns; on a line of which we know no road, one bend
     for (let i = 1; i < r.flat.length - 1; i++) {
       if (r.gapSeg[i - 1] || r.gapSeg[i]) continue;
       const s = r.cum[i], a = pointAt(r, s - 25).p, b = pointAt(r, s + 25).p;
@@ -190,7 +190,7 @@
       if (Math.abs(d) < 55) continue;
       const t = { s, d };
       const prev = out[out.length - 1];
-      if (prev && s - prev.s < 60) { if (Math.abs(d) > Math.abs(prev.d)) out[out.length - 1] = t; } else out.push(t);
+      if (prev && s - prev.s < 60 && !(r.fk && prev.d * d < 0 && s - prev.s > 12)) { if (Math.abs(d) > Math.abs(prev.d)) out[out.length - 1] = t; } else out.push(t);
     }
     // where the way leaves its road by a long slip lane or a fork, no corner is sharp: the router says where (31.12.2026, after a real drive in which a right turn was not told)
     for (const f of r.fk || []) { const at = pointAt(r, Math.max(0, f[1])).i, pr = project(r, f[0], at); if (pr.d > 20) continue; const s = pr.s, d = f[2]; if (!out.some(t => t.s > s - 45 && t.s < s + 175 && t.d * d > 0)) out.push({ s, d, fk: 1 }); }
@@ -4159,7 +4159,17 @@
   }
   const rideHTML = () => `<div id="ride" role="img" aria-label="הדרך בשני הקילומטרים הבאים: גובה, שיפוע ודירוג"><svg viewBox="0 0 320 62"></svg><div class="rideNums"><span id="rideAlt"></span><span id="rideSlope"></span><i id="rideGrade" class="bd"></i></div></div>`;
   const navPad = () => CAR ? carPad(true) : wide() ? { top: Math.min(120, Math.round(innerHeight * 0.3)), bottom: 30, left: 0, right: PW() + 28 } : { top: 230, bottom: 210, left: 0, right: 0 };
+  // A file or a recording did not come from the roads, so the junctions on it are looked for when it is opened for a drive (31.12.2026): from the network kept on the phone, or from the internet
+  async function jnFind(r) {
+    if (!SNAP_OK || !r || r.wk || r.fk || r.jn || r.jnT || r.cat === 'trail' || !r.flat || r.flat.length < 2) return; r.jnT = 1;
+    try {
+      let a = 90, z = -90; for (const p of r.flat) { if (p[1] < a) a = p[1]; if (p[1] > z) z = p[1]; }
+      const ok = await Promise.all(ROUTER.need(a, z, 0.002).map(graphBand)); if (ok.includes(false)) { r.jnT = 0; return; }
+      const w = ROUTER.along(r.flat, r.gapSeg); r.fk = w.forks; r.jn = w.outs; r.turns = findTurns(r);
+    } catch (e) { r.jnT = 0; }
+  }
   function navOpen(r, at) {                          // what a drive needs on screen, demo or real
+    jnFind(r);                          // what a drive needs on screen, demo or real
     r.turns = r.turns || findTurns(r);
     const d = document.createElement('div'); d.className = 'puck'; d.innerHTML = PUCK;
     puck = mark(d, at, 'הרכב', { rotationAlignment: 'map', pitchAlignment: 'viewport' });
@@ -4309,7 +4319,7 @@
   async function sipurView() {
     const r = selRoute(); if (!r) return home(); const me = cur = () => sipurView(), head = '<button class="back" data-act="route">› חזרה למסלול</button><h2>סיפור הדרך</h2>', big = r.cum[r.cum.length - 1];
     view.innerHTML = head + '<p class="sub">מכין…</p>'; snap(wide() ? 'half' : 'full');
-    const n = { r, pre: 1 }; await wayLoad(n); if (cur !== me) return; const turns = r.turns || findTurns(r), P = [{ s: 0, t: 'יוצאים' }];
+    const n = { r, pre: 1 }; await Promise.all([wayLoad(n), jnFind(r)]); if (cur !== me) return; const turns = r.turns || findTurns(r), P = [{ s: 0, t: 'יוצאים' }];
     for (const t of turns) if (t.s - P[P.length - 1].s > 250 && big - t.s > 250) P.push({ s: t.s, t: turnText(t) }); P.push({ s: big, t: 'סוף המסלול' });
     const seen = new Set(), way = (n.way || []).filter(o => { const k = wayName(o); return !seen.has(k) && seen.add(k); }).map(o => ({ s: o.s, o })), rows = [], km = x => fmtKm(x / 1000); let txt = 'סיפור הדרך: ' + r.name + '\n' + fmtKm(r.km) + ' ק"מ\n';
     P.forEach((a, i) => {
