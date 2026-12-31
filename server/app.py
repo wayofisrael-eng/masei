@@ -13,7 +13,7 @@ SNS, TOPIC, SITE = boto3.client('sns'), os.environ['TOPIC'], os.environ['SITE']
 REGION, BUCKET = os.environ.get('AWS_REGION', 'il-central-1'), os.environ['BUCKET']
 S3 = boto3.client('s3', region_name=REGION, endpoint_url=f'https://s3.{REGION}.amazonaws.com', config=Config(signature_version='s3v4', s3={'addressing_style': 'virtual'}))
 KM = json.load(open(os.path.join(os.path.dirname(__file__), 'routes_km.json')))
-KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link', 'grp', 'join', 'free', 'stop', 'stopgo', 'news', 'back', 'push')
+KINDS, VEH, EVENTS = 5, ('3', '4', '5'), ('open', 'drive', 'listen', 'err-boot', 'err-tap', 'err-run', 'new', 'week', 'month', 'inst', 'reg', 'maps', 'game', 'task', 'pic', 'share', 'sos', 'from-site', 'from-game', 'from-google', 'from-social', 'from-link', 'grp', 'join', 'free', 'stop', 'stopgo', 'news', 'back', 'push', 'talk')
 DAY_CAP = {'rate': 1500, 'fix': 200, 'time': 500, 'pt': 150, 'img': 200, 'vid': 25, 'trip': 40, 'rep': 300, 'repv': 600, 'tripme': 600, 'reg': 400, 'flag': 300, 'call': 2000, 'live': 20000, 'heart': 5000, 'near': 60000, 'nears': 400, 'hail': 1500, 'pass': 400, 'keep': 5000, 'ride': 2000, 'rides': 60, 'grpn': 200, 'grp': 150000, 'push': 800, 'talk': 2500, 'talkr': 60000}
 TYPES = {'image/jpeg': (0, 4), 'image/png': (0, 8), 'image/webp': (0, 4), 'video/mp4': (1, 60), 'video/quicktime': (1, 60), 'video/webm': (1, 60)}   # what may be uploaded, and up to how many megabytes
 IL = ZoneInfo('Asia/Jerusalem')
