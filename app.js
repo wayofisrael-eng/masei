@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.34';
+  const APP_V = '0.35';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -696,7 +696,7 @@
       ${INAPP ? '<p class="note"><b>מסעי נפתחה בתוך אפליקציה אחרת.</b> כדי לשמור מפות לנסיעה בלי קליטה ולהוסיף את מסעי למסך הבית, פותחים אותה בכרום או בספארי: שלוש הנקודות למעלה, ואז "פתיחה בדפדפן".</p>' : ''}${crewHome()}
       <div id="callBox">${callHome()}</div>${instCard()}
       ${(d => d ? `<div class="how" style="margin:0 0 10px"><b>הנסיעה נקטעה באמצע</b><p>${esc(d.name)}</p><div class="two"><button class="cta" data-act="navresume">ממשיכים לנסוע</button><button class="btn2" data-act="navdrop">סיימנו</button></div></div>` : '')(FRAMED ? null : navLeft())}${tour || `<div id="homeCard">${homeCard()}</div>`}
-      <div class="actions four">${act('routes', line(G.line), 'מסלולים')}${act('plan', I.plan, 'תכנון')}${SRV ? act('goboard', line('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.6 3-5.4 6-5.4s5.4 1.8 6 5.4M16 5.2a3.2 3.2 0 0 1 0 5.8M17.6 14c2 .7 3.1 2.4 3.4 5"/>'), 'טיולים') : act('climbs', line(G.hill), 'מעלות')}${act('rescue', I.sos, 'חילוץ', ' sos')}</div>${histHome()}<div id="verseCard">${verseCard()}</div></div>
+      ${gHome()}<div class="actions four">${act('routes', line(G.line), 'מסלולים')}${act('plan', I.plan, 'תכנון')}${SRV ? act('goboard', line('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.6 3-5.4 6-5.4s5.4 1.8 6 5.4M16 5.2a3.2 3.2 0 0 1 0 5.8M17.6 14c2 .7 3.1 2.4 3.4 5"/>'), 'טיולים') : act('climbs', line(G.hill), 'מעלות')}${act('rescue', I.sos, 'חילוץ', ' sos')}</div>${histHome()}<div id="verseCard">${verseCard()}</div></div>
       <div id="homeMore" tabindex="-1"><div class="mtabs" role="tablist" aria-label="מה יש במסעי">${MT.map(t => `<button role="tab" id="mt-${t[0]}" aria-controls="mp-${t[0]}" aria-selected="${mtab === t[0]}" class="${mtab === t[0] ? 'on' : ''}" data-act="mtab" data-v="${t[0]}"><svg viewBox="0 0 24 24">${G[t[2]]}</svg><span>${t[1]}</span></button>`).join('')}</div>
       ${mpane('go')}<ul class="list">${know('routes', 'line', 'כל המסלולים', 'שלנו, ומהמפה הפתוחה') + know('climbs', 'hill', 'מעלות וצירים', 'מי עבר, ובאיזה רכב') + know('me', 'point', 'מה מתאים לי', me ? meText(me) : 'לפי הרכב, הניסיון והזמן') + know('guide', 'check', 'לפני שיוצאים', 'רשימה קצרה: מסמנים ויוצאים') + (FRAMED ? '' : know('offline', 'down', 'מפות בלי קליטה', 'מורידים בבית, ונוסעים בלי רשת'))}</ul>
       ${(h => h && !FRAMED ? `<ul class="list"><li><button class="row" data-act="gohome"><i class="ki"><svg viewBox="0 0 24 24">${G.place}</svg></i><span><b>הביתה</b><small>${esc(h.name + (h.addr ? ', ' + h.addr.town : ''))}</small></span><span class="chev">‹</span></button></li></ul>` : '')(getHome())}
@@ -758,7 +758,7 @@
       ${r.zones && r.zones.mil >= 0.3 ? `<p class="milbox">${I.rep}<span><b>${fmtKm(r.zones.mil)} ק"מ מהמסלול בשטח צבאי,</b> לפי המפה. <button class="lnk" data-act="coord">עם מי מתאמים</button></span></p>` : ''}
       <div id="mudBox">${FRAMED ? '' : mudHTML(r)}</div><div id="rWarn">${r.temp ? '' : warnLine()}</div><div id="rKnown">${roadKnown(r.name)}</div>${tourNote(r)}<div id="spotBox">${spotHTML({ r })}</div><div id="passBox">${passHTML({ r })}</div>${fitHTML(fit(entryOf(r), state.me))}
       ${r.cat === 'trail' ? (FRAMED ? '' : `<button class="cta" data-act="go">${r.bike ? 'ניווט לאורך השביל' : 'הליכה לאורך השביל'}</button>`) : FRAMED ? '<button class="cta" data-act="demo">נסיעת הדגמה במסלול</button>' : '<button class="cta" data-act="go">יוצאים לדרך</button>'}
-      <div id="whoBox">${whoHTML(r)}</div>
+      <div id="whoBox">${grpCard(r)}</div>
       <div id="tourBox">${PH && ST && HER ? tourBtn(r) : ''}</div>
       ${FRAMED || r.cat === 'trail' || r.temp ? '' : `<div class="three"><button class="btn2" data-act="readymap">${tri('<path d="M12 4v11M8 11.500l4 4 4-4M5 20h14"/>')}הורדה</button><button class="btn2" data-act="edit">${tri('<path d="M4 20l1-4L16 5l3 3L8 19z"/>')}עריכה</button>${r.cat ? `<button class="btn2" data-act="catkeep">${tri(G.check)}שמירה</button>` : `<button class="btn2" data-act="tostops">${tri(G.point)}עצירות</button>`}</div>`}
       ${drivesHere(r)}${stopsHTML(r)}<details class="mmore rmore"${LS.get('masei.rmore', 0) ? ' open' : ''}><summary>עוד על המסלול: שיתוף, תחזית, מקומות ומידע</summary><div class="two" style="margin-top:8px">${r.dest ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(wazeTo(r.dest.p, r.dest.q))}">ליעד ב-Waze</a>` : `<a class="btn2" target="_blank" rel="noopener" href="https://waze.com/ul?ll=${s[1].toFixed(5)}%2C${s[0].toFixed(5)}&navigate=yes">${r.cat ? 'לכניסה ב-Waze' : 'להתחלה ב-Waze'}</a>`}${FRAMED || r.cat === 'trail' ? '<button class="btn2" data-act="guide">לפני שיוצאים</button>' : '<button class="btn2" data-act="demo">נסיעת הדגמה</button>'}</div>
@@ -800,7 +800,7 @@
     return `<h3 id="whoH">מי ברכב?</h3><div class="opts who" role="group" aria-labelledby="whoH">${WHO.map(x => `<button class="opt${w.includes(x[0]) ? ' on' : ''}" aria-pressed="${w.includes(x[0])}" data-act="who" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
       ${w.length ? `<div class="whoact">${w.includes('k') ? b('masa', 'המסע שלנו: לשלוח לילדים את המשחק') : ''}${!w.includes('a') && SRV ? b('duel', 'משחק ומשימות למי שלא נוהג') : ''}${w.includes('p') ? b('rlink', 'לשלוח את המסלול למי שמנווט') : ''}${w.includes('g') && SRV && !r.temp && r.cat !== 'road' && r.cat !== 'scenic' && r.cat !== 'tour' ? b('crewwith', 'קישור אחד לכל הרכבים') : ''}${w.includes('a') ? b('tellhome', 'להודיע בבית לאן, ועד מתי') : ''}${SRV ? b('live', l ? 'הבית רואה איפה אתם. לשינוי' : 'שהבית יראה איפה אנחנו') : ''}</div>` : ''}`;
   }
-  const whoPaint = () => { const b = $('#whoBox'), r = selRoute(); if (b && r) b.innerHTML = whoHTML(r); };
+  const whoPaint = () => { const b = $('#whoBox'), r = selRoute(); if (b && r) b.innerHTML = grpCard(r); };
   function whoSet(v) { let w = who(); w = w.includes(v) ? w.filter(x => x !== v) : v === 'a' ? ['a'] : w.filter(x => x !== 'a').concat(v); LS.set('masei.who', w); if (w[0] === 'a') resc.people = 1; whoPaint(); }
   function masaSend(live) {
     const r = selRoute(); if (!r) return;
@@ -1092,6 +1092,7 @@
     if (q.t === 'join') return `<span><b>${q.by === 'trail' ? 'חזרה בעקבות שלכם' : 'דרך חזרה למסלול'}: ${q.km < 1 ? Math.max(20, Math.round(q.km * 100) * 10) + " מ'" : fmtKm(q.km) + ' ק"מ'}.</b> מתחילים לכוון מיד</span><button class="mini" data-act="offgo">עכשיו</button><button class="mini" data-act="offno" aria-label="לא לכוון חזרה">לא</button>`;
     if (q.t === 'wild') return `<span><b>אפשר לחזור בעקבות שלכם:</b> ${q.km < 1 ? Math.max(20, Math.round(q.km * 100) * 10) + " מ'" : fmtKm(q.km) + ' ק"מ'}</span><button class="mini" data-act="wildback">לחזור</button><button class="mini" data-act="offno" aria-label="לא עכשיו">לא</button>`;
     if (q.t === 'byp') return `<span><b>${q.rep ? 'דיווח: ' + REP[q.rep][2] : 'קטע בדירוג ' + q.g}${q.d > 60 ? ', בעוד ' + fmtD(q.d / 1000) : ''}.</b> יש דרך עוקפת, ${q.more > 0.15 ? 'עוד ' + fmtKm(q.more) + ' ק"מ' : 'באותו אורך בערך'}</span><button class="mini" data-act="offgo">לעקוף</button><button class="mini" data-act="offno">לא</button>`;
+    if (q.t === 'grp') return `<span><b>${esc(q.w)}</b></span><button class="mini" data-act="grpin">לקבוצה</button>`;
     if (q.t === 'near') return `<span><b>${esc(q.w)}</b></span><button class="mini" data-act="near">${q.act ? 'לענות' : 'לראות'}</button>`;
     if (q.t === 'call') return `<span><b>${esc(q.w)}</b></span><button class="mini" data-act="callgo" data-v="${q.n}">פרטים</button>`;
     if (q.t === 'far') return `<span>המסלול במרחק ${fmtD(q.d / 1000)}</span><button class="mini" data-act="farto">דרך לשם</button><a class="mini" target="_blank" rel="noopener" href="${esc(wazeTo(q.p, ''))}">Waze</a>`;
@@ -2540,7 +2541,7 @@
       ${h.s ? `<p class="sub">בנקודה הזאת היום: ${esc(h.s)}.</p>` : ''}
       ${h.c === 0 ? '<p class="note"><b>למקום הזה יש יותר מהצעת זיהוי אחת.</b> כאן מסומנת ההצעה שמקבלת את הציון הגבוה ביותר במאגר, והיא לא ודאית. לכן השם מופיע במפה עם סימן שאלה.</p>' : ''}
       ${drive ? '' : `<div class="two"><a class="btn2" target="_blank" rel="noopener" href="https://www.sefaria.org.il/${encodeURI(h.q)}?lang=he">הפרק בספריא</a><button class="btn2" data-act="herpt">נקודת ציון ושיתוף</button></div>
-      <button class="btn2" data-act="hershare" style="margin-top:8px">שיתוף הפסוק בתמונה</button>${CAN_VOICE ? '<div id="voiceBox" class="voicebox"></div>' : ''}`}
+      ${h.wk ? `<a class="btn2" style="margin-top:8px" target="_blank" rel="noopener" href="https://he.wikipedia.org/wiki/${encodeURIComponent(h.wk.replace(/ /g, '_'))}">עוד על האתר בוויקיפדיה: ${esc(h.wk.replace(/ \([^)]*\)$/, ''))}</a>` : ''}<button class="btn2" data-act="hershare" style="margin-top:8px">שיתוף הפסוק בתמונה</button>${CAN_VOICE ? '<div id="voiceBox" class="voicebox"></div>' : ''}`}
       ${near.length && !drive ? `<h3>מסלולים שעוברים ליד</h3><ul class="list">${near.map(([r, d]) => `<li><button class="row" data-route="${esc(r.id)}"><span class="dot"></span><span><b>${esc(r.name)}</b><small>${fmtKm(r.km)} ק"מ · ${d < 150 ? 'עובר במקום' : fmtD(d / 1000) + ' מהמקום'}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>` : ''}
       ${h.w ? '<p class="sub">השורה שלפני הפסוק כתובה בידי העמותה, לפי הפרק עצמו.</p>' : ''}<p class="note">זיהוי של מקום מהמקרא הוא הצעה של חוקרים, ולא תמיד יש עליו הסכמה. המקום מוצג כאן לידיעה בלבד, ולא כהמלצה להגיע אליו. ${HER_SRC}</p>
       ${FRAMED || drive ? '' : '<button class="btn2 quiet" data-act="fixher">מצאתם טעות? הצעת תיקון</button>'}`;
@@ -2993,6 +2994,7 @@
     if (rg) { if (typeof text !== 'string') { try { history.replaceState(history.state, '', location.pathname + location.search); hashWas = location.hash; } catch (e) { /* the address stays */ } } regEnter(rg[1], rg[2]); return true; }
     const cm = /[#&]trip=([0-9a-f]{12})(?:&k=([0-9a-f]{32}))?(?:&|$)/.exec(H);
     if (cm) { if (cm[2] && typeof text !== 'string') { try { history.replaceState(history.state, '', location.pathname + location.search + '#trip=' + cm[1]); hashWas = location.hash; } catch (e) { /* the address stays */ } } crewOpen(cm[1], cm[2]); return true; }      // the organizer's key does not stay in the address bar
+    const gl = /^#g=([0-9a-f]{12})\.([0-9a-f]{8})(?:&|$)/.exec(H); if (gl) { if (!state.nav && !state.rec && !state.plan) grpLand(gl[1], gl[2]); return true; }
     const gm = /[#&]go=([0-9a-f]{10})(?:&|$)/.exec(H); if (gm) { goOpen(gm[1]); return true; }
     if (/^#trips(?:&|$)/.test(H)) { if (!state.nav && !state.rec && !state.plan) goBoard(); return true; }
     if (/^#start(?:&|$)/.test(H)) { if (!state.nav && !state.rec && !state.plan) howView(); return true; }
@@ -3597,6 +3599,211 @@
   }
   const crewHome = () => { const a = crews().filter(crewLive).sort((p, q) => p.trip.date < q.trip.date ? -1 : 1); return !SRV || !a.length ? '' : `<ul class="list crewh">${a.slice(0, 3).map(c => `<li><button class="row" data-act="crew" data-id="${c.id}"><i class="ki${c.me && c.me.ready ? ' on' : ''}"><svg viewBox="0 0 24 24">${c.me && c.me.ready ? G.check : G.line}</svg></i><span><b>${esc(c.trip.name)}</b><small>${crewWhen(c.trip)} · ${c.me && c.me.ready ? 'אתם מוכנים' : 'מתכוננים בבית'}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul>`; };
   const crewNow = () => crews().find(c => c.me && crewIn(c.trip) <= 0 && crewIn(c.trip) > -crewDays(c.trip));      // the trip that is on today
+
+  // ---------- one drive, one leader (0.35): everything the leader has to do for his group, in one place and in its order; and for each one he invites, a link of its own ----------
+  // The vehicles see each other's exact place, home and the children about where the leader is, and only between "setting out" and "we finished". The server keeps the last place and the last word alone.
+  const GST = ['הכול בסדר', 'ממשיכים', 'עוצרים רגע', 'חכו לנו', 'צריך עזרה', 'עצרנו לקפה', 'פנינו לא נכון', 'הגענו', 'האחרון סוגר את השער'], GROLE = {
+    car: ['הרכבים', 'קישור אחד לכל הרכבים', '<path d="M4 16v-4l2-5h9l3 5h2v4"/><circle cx="8" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'], nav: ['מי שמנווט', 'רואה את המסלול, את הרכבים ומה יש בדרך', '<circle cx="12" cy="12" r="8.5"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/>'],
+    kid: ['הילדים', 'משחק לאורך המסלול, בלי הרשמה', '<path d="M12 4l2.400 4.900 5.400.8-3.900 3.800.9 5.300-4.800-2.500-4.800 2.500.9-5.300L4.200 9.700l5.400-.8z"/>'], home: ['מי שבבית', 'רואה בערך איפה אתם, ומתי סיימתם', '<path d="M4 11l8-7 8 7M6 10v10h12V10"/>'] };
+  let GS = null, gBusy = false, gAt = 0, gOk = 0, gT = 0, gMk = new Map(), gHist = new Map(), gSaid = new Map(), gLand = null, gD = null, gOpenI = '', gNumT = 0;
+  const grp = () => { const g = LS.get('masei.grp', null); return SRV && g && typeof g === 'object' && /^[0-9a-f]{12}$/.test(g.id) && (/^[0-9a-f]{32}$/.test(g.key || '') || /^[0-9a-f]{8}$/.test(g.m || '')) && Date.now() - (+g.t || 0) < 14 * 864e5 ? g : null; };
+  const gKeep = ch => { const g = grp(); if (g) LS.set('masei.grp', Object.assign(g, ch)); return g; }, gLead = () => { const g = grp(); return !!(g && g.key); }, gAuth = g => g.key ? { id: g.id, key: g.key } : { id: g.id, m: g.m, tok: g.tok };
+  const gMe = () => { const g = grp(); return g ? g.key ? 'L' : g.m : ''; }, gDrive = () => !!(state.nav && state.nav.gps || state.rec), gNow = () => !!(GS && GS.on === 1), gName = x => x.r === 'lead' ? esc(x.n) + ', המוביל' : esc(x.n || (GROLE[x.r] || [''])[0]);
+  const gIcon = k => `<i class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${GROLE[k][2]}</svg></i>`, gUrl = (g, i, r) => (r === 'kid' || r === 'home' ? MASA_URL : APP_URL) + '#g=' + g.id + '.' + i;
+  const gWay = r => { const l = r ? crewL(r) : null; return { n: r ? r.name.slice(0, 60) : '', l: l && l.length < 2700 ? l : '', pk: r ? masaPack(r) : '', km: r ? Math.round(r.km * 10) / 10 : 0 }; };
+  const gCars = () => (GS && GS.m || []).filter(x => x.r === 'car' || x.r === 'lead'), gAgo = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 1 ? 'עכשיו' : m === 1 ? 'לפני דקה' : m < 60 ? `לפני ${m} דקות` : HM(new Date(t * 1000)); };
+  function gSet(j) {                                 // an answer of the server: kept, told aloud when there is something new, and drawn
+    gOk = Date.now(); const g = grp(); if (!g || !j || !Array.isArray(j.m)) return; const was = GS;
+    GS = { on: +j.on || 0, n: String(j.n || ''), by: String(j.by || ''), role: j.role, v: +j.v || 1, call: /^https:\/\/(call|chat)\.whatsapp\.com\//.test(j.call || '') ? j.call : '', cars: +j.cars || 0, sw: String(j.sw || ''), inv: Array.isArray(j.inv) ? j.inv : [],
+      m: j.m.filter(x => x && /^(L|[0-9a-f]{8})$/.test(x.id)).map(x => ({ id: x.id, r: x.r, n: String(x.n || '').slice(0, 30), v: String(x.v || ''), s: +x.s || 0, rd: x.rd ? 1 : 0, i: x.i, p: okP(x.p) ? x.p.map(Number) : null, pt: +x.pt || 0, st: GST[x.st] ? x.st : null, stt: +x.stt || 0, x: typeof x.x === 'string' ? x.x.slice(0, 80) : '', xt: +x.xt || 0 })) };
+    LS.set('masei.grpS', GS); if (g.key || GS.n !== g.n) gKeep({ n: GS.n });
+    const me = gMe(), old = new Map((was && was.m || []).map(x => [x.id, x]));
+    for (const x of GS.m) { if (x.id === me) continue; const o = old.get(x.id);
+      if (was && !o && g.key && (x.r === 'car' || x.r === 'nav')) { gTell(`${x.n || 'עוד מישהו'} הצטרף לקבוצה.`, 0); continue; }
+      if (x.st != null && x.stt > (o ? o.stt : 0) && Date.now() / 1000 - x.stt < 600) gTell(`${x.n}: ${GST[x.st]}.`, x.st === 3 || x.st === 4 ? 2 : 1, 1);
+      if (x.x && x.xt > (o ? o.xt : 0) && Date.now() / 1000 - x.xt < 600) gTell(`${x.n}: ${x.x}`, 1, 1); }
+    if (was && was.on !== GS.on && !g.key) { if (GS.on === 1) gTell(`${GS.by} יצא לדרך.`, 1); if (GS.on === 2) gTell('המוביל סיים את הנסיעה. כבר לא רואים זה את זה.', 1); }
+    if (was && was.sw !== GS.sw && GS.sw === me) gTell('אתם המאסף: הרכב האחרון בקבוצה.', 1);
+    if (was && was.v !== GS.v && !g.key) { gKeep({ got: 0 }); gTell('המוביל החליף מסלול. פותחים אותו מהמסך של הקבוצה.', 1); gFetchWay(); }
+    gWatch(); gDraw();
+  }
+  function gTell(w, lv, by) { if (cur !== grpIn && cur !== grpView && cur !== grpMe) { if (gDrive()) stripSet({ t: 'grp', w, by, at: Date.now() }, lv > 1 ? 40000 : by ? 25000 : 15000); else toast(w, 5000); } buzz(lv > 1 ? [80, 60, 80, 60, 80] : 50); if (lv && gDrive()) sayAfter(w, 3); }
+  // The order of the vehicles: along the route when all of them are on it, or else by how far each is from the leader
+  function gRow() {
+    const L = gCars().filter(x => x.p || x.id === gMe() && state.pos).map(x => ({ x, p: x.id === gMe() && state.pos && gDrive() ? state.pos : x.p })).filter(q => q.p), n = state.nav, r = n ? n.main || n.r : selRoute(); if (!L.length) return [];
+    const pr = r && r.flat ? L.map(q => project(r, q.p, null)) : [], on = pr.length && pr.every(q => q.d < 800), lead = L.find(q => q.x.id === 'L') || L[0];
+    L.forEach((q, i) => { q.s = on ? pr[i].s : -hav(lead.p, q.p); }); L.sort((a, b) => b.s - a.s); L.forEach((q, i) => { q.gap = i ? on ? L[i - 1].s - q.s : hav(L[i - 1].p, q.p) : 0; }); return L;
+  }
+  function gWatch() {                                // what a driver sees in the mirror: whether the one behind him is there. Each is told about the one right behind; the leader and the last vehicle about everyone
+    if (!gNow()) { gHist.clear(); return; } const g = grp(), me = gMe(), L = gRow(), now = Date.now(), at = L.findIndex(q => q.x.id === me), all = me === 'L' || GS.sw === me;
+    for (const q of L) { if (q.x.id === me) continue; const h = gHist.get(q.x.id); if (!h || hav(h.p, q.p) > 40) gHist.set(q.x.id, { p: q.p, t: now, my: state.pos, far: h ? h.far : 0 }); }
+    if (!g || !gDrive() || !state.pos) return; const q0 = state.strip, held = q0 && q0.t === 'grp' && q0.by && now - q0.at < 25000, once = (k, w) => { if (held || now - (gSaid.get(k) || 0) < 360000) return; gSaid.set(k, now); gTell(w, 2); };      // a word that someone just sent is not pushed away by a warning
+    L.forEach((q, i) => { if (q.x.id === me || !(all || i === at + 1)) return; const h = gHist.get(q.x.id), old = now / 1000 - q.x.pt, stop = q.x.st === 2 || q.x.st === 5 || q.x.st === 7;
+      if (old > 240) return once('old' + q.x.id, `אין עדכון מ${q.x.n} כבר ${Math.round(old / 60)} דקות. אולי אין שם קליטה. מסתכלים במראה.`);
+      if (!stop && h && now - h.t > 180000 && h.my && hav(h.my, state.pos) > 300) return once('stop' + q.x.id, `${q.x.n} עומד כבר ${Math.round((now - h.t) / 60000)} דקות, ${fmtD(hav(state.pos, q.p) / 1000)} מכם.`);
+      h && (h.far = i && q.gap > 700 ? (h.far || 0) + 1 : 0); if (h && h.far >= 3 && i > (at < 0 ? 0 : at)) once('far' + q.x.id, `${q.x.n} רחוק מאחור: ${fmtD(q.gap / 1000)}.`); });
+  }
+  function gLine() {                                 // the group in one line, over the figures of the drive
+    const g = grp(); if (!g || !GS) return ''; if (GS.on !== 1) return ''; if (navigator.onLine === false || gOk && Date.now() - gOk > 120000) return 'אין קליטה אצלכם. שומרים על הרכב שאחריכם במראה';
+    const L = gRow(), me = gMe(), at = L.findIndex(q => q.x.id === me), n = gCars().length; if (n < 2) return g.key ? 'הקבוצה פתוחה. עוד לא הצטרף רכב' : 'נוסעים עם ' + esc(GS.by); if (L.length < 2) return 'מחכים למיקום של שאר הרכבים';
+    const last = L[L.length - 1], nx = at >= 0 ? L[at + 1] : null; if (at === L.length - 1) return `אתם אחרונים. לפניכם: ${esc(L[at - 1].x.n)}, ${fmtD(L[at].gap / 1000)}`;
+    return nx ? `אחריכם: ${esc(nx.x.n)}, ${fmtD(nx.gap / 1000)}${last !== nx ? ` · האחרון: ${esc(last.x.n)}, ${fmtD((L[at].s - last.s) / 1000)}` : ''}` : `${n} רכבים · האחרון: ${esc(last.x.n)}`;
+  }
+  const gBar = () => { const g = grp(); return g && gDrive() ? `<button class="gbar" id="grpBar" data-act="grpin"${gLine() ? '' : ' hidden'}><span>${gLine()}</span><b>הקבוצה</b></button>` : ''; };
+  function gDraw() {
+    const b = $('#grpBar'); if (b) { const w = gLine(); b.hidden = !w; b.firstElementChild.innerHTML = w; }
+    if ((cur === grpView || cur === grpMe || cur === grpIn) && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && view.contains(document.activeElement))) { const y = view.scrollTop, f = cur; f(true); view.scrollTop = y; }
+    const box = $('#whoBox'), r = selRoute(); if (box && r) box.innerHTML = grpCard(r);
+    const me = gMe(), show = gNow() ? gCars().filter(x => x.p && x.id !== me) : [], ids = new Set(show.map(x => x.id)); for (const [k, m] of gMk) if (!ids.has(k)) { m.remove(); gMk.delete(k); }
+    for (const x of show) { let m = gMk.get(x.id); if (!m) { const d = document.createElement('button'); d.className = 'gcar'; d.addEventListener('click', e => { e.stopPropagation(); if (gDrive()) grpIn(); else gLead() ? grpView() : grpMe(); }); m = mark(d, x.p, 'רכב של הקבוצה: ' + x.n, {}); d.setAttribute('role', 'button'); gMk.set(x.id, m); } m.setLngLat(x.p); const e = m.getElement(); e.textContent = x.n; e.classList.toggle('lead', x.r === 'lead'); e.classList.toggle('sw', GS.sw === x.id); e.classList.toggle('old', Date.now() / 1000 - x.pt > 240); e.classList.toggle('help', x.st === 3 || x.st === 4); }
+  }
+  function gErr(e) { if (e.code === 404 || e.code === 410 || e.code === 403) { LS.set('masei.grp', null); LS.set('masei.grpS', null); GS = null; gDraw(); if (cur === grpView || cur === grpMe || cur === grpIn) gDrive() ? state.nav ? navBar() : recBar() : home(); toast(e.code === 410 ? 'המוביל סגר את הקישור שלכם. מבקשים ממנו קישור חדש.' : 'הקבוצה הזאת כבר סגורה.', 5000); return true; } return false; }
+  async function gCall(b) { const g = grp(); if (!g) throw new Error('none'); return srvCall('/grp', Object.assign(gAuth(g), b)); }
+  async function gTick(now) {                        // while driving: every 15 seconds. With the group on the screen: every 8. Otherwise once a minute, so that the leader hears who joined
+    const g = grp(); if (!g || gBusy || REST.on || navigator.onLine === false || document.visibilityState !== 'visible') return; if (g.go && g.key) { gKeep({ go: 0 }); if (gDrive()) return void gDo({ do: 'go' }); } const seen = cur === grpView || cur === grpMe || cur === grpIn, gap = gDrive() && gNow() ? 15000 : seen ? 8000 : 60000; if (!now && Date.now() - gAt < gap) return;
+    gBusy = true; gAt = Date.now(); const b = {}; if (gNow() && gDrive() && state.pos && state.acc < 200 && GS.role !== 'nav' && Date.now() - (state.fixT || 0) < 60000) b.p = state.pos.map(c => +(+c).toFixed(5));
+    try { const j = await gCall(b); gBusy = false; if (grp()) gSet(j); } catch (e) { gBusy = false; if (!gErr(e)) gDraw(); }
+  }
+  function gLoop() { if (!gT) gT = setInterval(() => { if (!grp()) { clearInterval(gT); gT = 0; return; } gTick(); }, 4000); }
+  async function gDo(b, ok) { try { const j = await gCall(b); gSet(j); if (ok) toast(ok, 3200); return j; } catch (e) { if (!gErr(e)) toast(e.code === 400 ? 'זה לא נשמר. בודקים את מה שנכתב.' : 'צריך קליטה בשביל זה.', 3600); return null; } }
+  // ---- the leader
+  function grpCard(r) {                              // on the screen of a route: one door, instead of a button for each thing
+    if (!SRV) return whoHTML(r); if (FRAMED || r.cat === 'trail') return ''; const g = grp();
+    if (g && !g.key) return `<button class="gdoor on" data-act="grpme">${gIcon('car')}<span><b>נוסעים עם ${esc(g.by || '')}</b><small>${GS && GS.on === 1 ? 'הקבוצה בדרך' : 'מי בא, ומה עוד לסדר'}</small></span><span class="chev">‹</span></button>`;
+    if (g) return g.rid === r.id ? `<button class="gdoor on" data-act="grp">${gIcon('car')}<span><b>הקבוצה שלי</b><small>${gSum()}</small></span><span class="chev">‹</span></button>` : `<button class="gdoor" data-act="grpmove">${gIcon('car')}<span><b>להעביר את הקבוצה למסלול הזה</b><small>עכשיו היא ב"${esc(g.n || '')}". מי שהצטרף יקבל את המסלול החדש</small></span><span class="chev">‹</span></button>`;
+    return `<button class="gdoor" data-act="grp">${gIcon('car')}<span><b>לא נוסעים לבד?</b><small>קישור לכל אחד: לרכבים, למי שמנווט, לילדים ולבית</small></span><span class="chev">‹</span></button>`;
+  }
+  function gSum() { if (!GS) return 'קישורים, מי הצטרף ומה הלאה'; const c = gCars().length - 1, o = GS.inv.filter(x => x.o).length, n = GS.inv.length, w = []; if (GS.on === 1) w.push('בדרך'); if (GS.cars || c > 0) w.push(GS.cars ? `${c} מתוך ${GS.cars} רכבים הצטרפו` : plural(c, 'רכב אחד הצטרף', 'רכבים הצטרפו')); if (n) w.push(`${o} מתוך ${n} קישורים נפתחו`); return w.join(' · ') || 'קישורים, מי הצטרף ומה הלאה'; }
+  const gHome = () => { if (!SRV || FRAMED) return ''; const g = grp(); return `<div class="gstart"><button class="cta" data-act="freego">נוסעים עכשיו, בלי מסלול</button>${g ? `<button class="gdoor on" data-act="${g.key ? 'grp' : 'grpme'}">${gIcon('car')}<span><b>${g.key ? 'הקבוצה שלי: ' : 'נוסעים עם ' + esc(g.by || '') + ': '}${esc(g.n || '')}</b><small>${g.key ? gSum() : GS && GS.on === 1 ? 'הקבוצה בדרך' : GS && GS.on === 2 ? 'הנסיעה הסתיימה' : 'מחכים ליציאה'}</small></span><span class="chev">‹</span></button>` : '<button class="btn2" data-act="grp">מובילים קבוצה, או רוצים שבבית יראו</button>'}</div>`; };
+  function gSt(x, g) {                               // one link: was it sent, was it opened, did they come in
+    const sent = (g.sent || {})[x.i], M = GS.m.filter(m => m.i === x.i), live = M.some(m => Date.now() / 1000 - m.s < 200);
+    if (x.r === 'car') { const c = gCars().length - 1; return c ? GS.cars ? c >= GS.cars ? `כולם הצטרפו: ${c}` : `${c} מתוך ${GS.cars} הצטרפו` : plural(c, 'רכב אחד הצטרף', 'רכבים הצטרפו') : x.o ? `נפתח ${gAgo(x.l || x.o)}, ועוד אף אחד לא הצטרף` : sent ? `נשלח ב-${HM(new Date(sent))}. עוד לא נפתח` : 'עוד לא נשלח'; }
+    return live ? 'רואים עכשיו' : M.length && x.r === 'nav' ? 'בפנים' : x.o ? `נפתח ${gAgo(x.o)}${x.l - x.o > 300 ? ', ושוב ' + gAgo(x.l) : ''}` : sent ? `נשלח ב-${HM(new Date(sent))}. עוד לא נפתח` : 'עוד לא נשלח';
+  }
+  const gGood = (x, g) => x.r === 'car' ? gCars().length - 1 >= Math.max(1, GS.cars) : x.o > 0;
+  function grpView() {
+    if (!SRV) return home(); const g = grp(); if (g && !g.key) return grpMe(); cur = grpView; const y0 = view.scrollTop, r = g ? state.routes.find(q => q.id === g.rid) : selRoute();
+    if (!g) {
+      if (gD && $('#gBy')) gD.by = $('#gBy').value; gD = gD || { by: regOk() ? REG().name : String(LS.get('masei.nick', '') || ''), veh: regOk() ? REG().veh || '' : state.me ? String(state.me.veh) : '', w: [] }; const W = [['car', 'עוד רכבים'], ['nav', 'מישהו מנווט לידי'], ['kid', 'ילדים ברכב'], ['home', 'מחכים לנו בבית']];
+      view.innerHTML = backTo() + `<h2>מי איתכם בנסיעה?</h2><p class="sub">${r ? esc(r.name) + ', ' + fmtKm(r.km) + ' ק"מ' : 'בלי מסלול קבוע. אפשר לבחור אחד גם אחר כך'}. אתם המובילים: מסמנים מי איתכם, ומסעי מכינה קישור לכל אחד.</p>
+        <div class="gpick" role="group" aria-label="מי איתכם">${W.map(q => `<button class="${gD.w.includes(q[0]) ? 'on' : ''}" aria-pressed="${gD.w.includes(q[0])}" data-act="grpw" data-v="${q[0]}">${gIcon(q[0])}<b>${q[1]}</b></button>`).join('')}</div>
+        <label class="lbl" for="gBy">השם שלכם, כדי שידעו ממי הקישור</label><input class="field" id="gBy" maxlength="30" autocomplete="given-name" value="${esc(gD.by)}">
+        <button class="cta" data-act="grpnew"${gBusy ? ' disabled' : ''}>להכין את הקישורים</button>
+        <p class="note">בין "יוצאים" ל"סיימנו" הרכבים של הקבוצה רואים זה את זה על המפה, ובבית רואים בערך איפה המוביל. נשמר רק המקום האחרון, והוא נמחק בסיום. שולחים רק למי שמכירים. לא פועל בשבת ובחג.</p>`;
+      snap(wide() ? 'half' : 'full'); view.scrollTop = 0; return;
+    }
+    if (!GS) { GS = LS.get('masei.grpS', null); if (!GS || !GS.m) { GS = null; view.innerHTML = backTo() + '<h2>הקבוצה שלי</h2><p class="sub">פותחים…</p>'; gAt = 0; gTick(true); snap(wide() ? 'half' : 'full'); return; } }
+    const row = x => { const ok = gGood(x, g), sent = (g.sent || {})[x.i], nm = x.r === 'home' && x.n ? 'בבית: ' + esc(x.n) : x.r === 'nav' && x.n ? 'מנווט: ' + esc(x.n) : GROLE[x.r][0], op = gOpenI === x.i;
+      return `<li class="grow${ok ? ' ok' : ''}"><div class="row">${gIcon(x.r)}<span><b>${nm}</b><small>${gSt(x, g)}</small></span><button class="${sent || ok ? 'mini' : 'mini hot'}" data-act="grpsend" data-v="${x.i}">${ok ? 'שוב' : sent ? 'תזכורת' : 'שליחה'}</button><button class="mini dots" data-act="grpmore" data-v="${x.i}" aria-expanded="${op}" aria-label="עוד על ${nm}">⋯</button></div>
+        ${op ? `<div class="gmore"><button data-act="grpcopy" data-v="${x.i}">העתקת הקישור</button><button data-act="grpfresh" data-v="${x.i}">קישור חדש במקומו</button><button data-act="grpdrop" data-v="${x.i}">ביטול הקישור</button></div>` : ''}
+        ${x.r === 'car' && (ok || GS.cars || op) || x.r === 'car' ? `<div class="gnum"><span>כמה רכבים חוץ ממכם?</span><button data-act="grpcars" data-v="-1" aria-label="פחות">−</button><b>${GS.cars || '?'}</b><button data-act="grpcars" data-v="1" aria-label="יותר">+</button></div>` : ''}</li>`; };
+    const cars = gCars().filter(x => x.r === 'car'), have = new Set(GS.inv.map(x => x.r)), ord = ['car', 'nav', 'kid', 'home'], inv = GS.inv.slice().sort((a, b) => ord.indexOf(a.r) - ord.indexOf(b.r) || a.t - b.t), left = inv.filter(x => !(g.sent || {})[x.i] && !x.o).length, wait = cars.filter(x => !x.rd).length;
+    const next = GS.on === 1 ? '' : left ? `${left === 1 ? 'נשאר קישור אחד' : `נשארו ${left} קישורים`} לשלוח.` : GS.cars && cars.length < GS.cars ? `חסרים ${GS.cars - cars.length} רכבים.` : wait && cars.length ? `${wait === 1 ? 'רכב אחד' : wait + ' רכבים'} עוד לא לחצו "אנחנו מוכנים".` : cars.length ? 'כולם כאן, וכולם מוכנים.' : '';
+    view.innerHTML = backTo() + `<h2>הקבוצה שלי</h2>
+      <button class="gway" data-act="${r ? 'grproute' : 'routes'}"><span><small>${GS.on === 1 ? 'בדרך' : 'לאן'}</small><b>${esc(GS.n)}</b></span><i>${r ? 'למסלול' : 'לבחור מסלול'}</i></button>
+      ${next ? `<p class="gnext" role="status">${next}</p>` : ''}
+      <ul class="list glist">${inv.map(row).join('')}</ul>
+      <div class="opts gadd">${ord.filter(k => k === 'home' || !have.has(k)).map(k => `<button class="opt" data-act="grpadd" data-v="${k}">+ ${have.has(k) ? 'עוד מישהו בבית' : { car: 'עוד רכבים', nav: 'מי שמנווט', kid: 'ילדים', home: 'מי שבבית' }[k]}</button>`).join('')}</div>
+      ${cars.length ? `<h3>הרכבים <small>בוחרים מי האחרון</small></h3><ul class="list">${cars.map(x => `<li><div class="row"><i class="ki${x.rd ? ' on' : ''}"><svg viewBox="0 0 24 24">${x.rd ? G.check : G.wheel || G.point}</svg></i><span><b>${esc(x.n)}</b><small>${[vehName(x.v), x.rd ? 'מוכן' : 'עוד לא מוכן', x.p ? 'עדכון ' + gAgo(x.pt) : ''].filter(Boolean).join(' · ')}</small></span><button class="mini${GS.sw === x.id ? ' sel' : ''}" aria-pressed="${GS.sw === x.id}" data-act="grpsw" data-v="${x.id}">מאסף</button><button class="mini dots" data-act="grpkick" data-v="${x.id}" aria-label="הוצאת ${esc(x.n)} מהקבוצה">×</button></div></li>`).join('')}</ul>${GS.sw ? '' : '<p class="note">המאסף הוא הרכב האחרון. הוא סוגר שערים, ומסעי מזהירה אותו ואתכם כשרכב נשאר מאחור.</p>'}` : ''}
+      ${GS.on === 1 ? (gDrive() ? '<button class="cta" data-act="grpdrive">חזרה לנסיעה</button>' : '<button class="cta" data-act="grpgo">ממשיכים לנסוע</button>') + '<button class="btn2" data-act="grpend">סיימנו: לעצור את השיתוף אצל כולם</button>' : `<button class="cta" data-act="grpgo">${GS.on === 2 ? 'יוצאים שוב' : 'יוצאים לדרך'}</button><p class="sub" style="margin-top:6px">בלחיצה הזאת הרכבים והבית מתחילים לראות איפה אתם.</p>`}
+      <details class="mmore"${gOpenI === 'more' ? ' open' : ''}><summary>עוד למובילים</summary>
+        <label class="lbl" for="gCall">שיחה קבוצתית: קישור לשיחה או לקבוצה בוואטסאפ</label><div class="gcall"><input class="field" id="gCall" dir="ltr" maxlength="120" placeholder="https://call.whatsapp.com/…" value="${esc(GS.call)}"><button class="mini" data-act="grpcall">שמירה</button></div><p class="note">בוואטסאפ: "שיחות", ואז "יצירת קישור לשיחה". אצל כל הרכבים יופיע כפתור "שיחה".</p>
+        <div class="two"><button class="btn2" data-act="duel">משחק בין הרכבים</button>${r ? '<button class="btn2" data-act="tellhome">להודיע עד מתי</button>' : '<button class="btn2" data-act="guide">לפני שיוצאים</button>'}</div>${r && !r.temp && !r.cat ? '<button class="btn2" data-act="crewwith" style="margin-top:8px">טיול לתאריך אחר, עם תוכנית וציוד</button>' : ''}
+        <button class="btn2 quiet" data-act="grpdel">סגירת הקבוצה ומחיקתה</button></details>`;
+    if (arguments[0] !== true) { snap(wide() ? 'half' : 'full'); view.scrollTop = 0; } else view.scrollTop = y0;
+  }
+  const gText = (g, x, again) => { const u = gUrl(g, x.i, x.r), w = GS.n + (g.km ? `, ${fmtKm(g.km)} ק"מ` : ''), h = again ? 'תזכורת: ' : ''; return x.r === 'car' ? `${h}נוסעים יחד: ${w}.\n\nהקישור לכל הרכבים בקבוצה שלנו. נכנסים, כותבים שם, ורואים על המפה את המסלול ואיפה כולם:\n${u}\n\nנכנסים לפני שיוצאים, כשיש קליטה. אין מה להתקין.`
+    : x.r === 'nav' ? `${h}הניווט אצלך: ${w}.\n\nכאן נפתחים המסלול שלנו, איפה כל הרכבים ומה יש בדרך:\n${u}` : x.r === 'kid' ? `${h}משחק לדרך, לטלפון של הילדים: ${w}.\nהמפה נחשפת כשנוסעים, ובכל תחנה מחכה משהו.\n${u}\n\nפותחים לפני שיוצאים. המסך אצל הנוסעים, לא אצל הנהג.` : `${h}${GS.on === 1 ? 'יצאנו' : 'יוצאים'} לדרך: ${w}.\n\nכאן רואים בערך איפה אנחנו, עד שנסיים:\n${u}\n\nאין עדכון כמה דקות? בשטח אין תמיד קליטה, וזה רגיל.`; };
+  function gSend(i, again) { const g = grp(), x = GS && GS.inv.find(q => q.i === i); if (!x) return; const s = Object.assign({}, g.sent || {}), first = !s[i]; s[i] = Date.now(); const t = gText(g, x, again && !first); gKeep({ sent: s }); sendText(GROLE[x.r][0], t); setTimeout(gDraw, 300); }
+  async function gNew() {
+    const by = ($('#gBy') || {}).value.trim().slice(0, 30); if (by.length < 2) return toast('כותבים שם, כדי שידעו ממי הקישור.'); if (!gD.w.length) return toast('מסמנים מי איתכם.'); if (REST.on || gBusy) return; if (navigator.onLine === false) return toast('כדי להכין קישורים צריך קליטה.'); gD.by = by; LS.set('masei.nick', by); gBusy = true;
+    const r = selRoute(), W = r && !r.temp && r.cat !== 'trail' ? r : null, b = view.querySelector('[data-act=grpnew]'); if (b) { b.disabled = true; b.textContent = 'מכין…'; }
+    try { let j = await srvCall('/grp', Object.assign({ new: 1, by, veh: gD.veh || '' }, gWay(W))); LS.set('masei.grp', { id: j.id, key: j.key, by, n: j.n, rid: W ? W.id : '', km: W ? W.km : 0, t: Date.now(), sent: {} }); GS = null; const k = { id: j.id, key: j.key };
+      for (const w of ['car', 'nav', 'kid', 'home'].filter(x => gD.w.includes(x))) j = await srvCall('/grp', Object.assign({ do: 'inv', r: w }, k)); gBusy = false; gD = null; srvCount('grp'); gSet(j); gLoop(); grpView(); }
+    catch (e) { gBusy = false; if (grp()) { grpView(); gTick(true); } else { if (b) { b.disabled = false; b.textContent = 'להכין את הקישורים'; } toast(e.code === 429 ? 'יש עומס כרגע. מנסים שוב עוד מעט.' : 'לא הצלחנו להכין עכשיו. צריך קליטה.', 4200); } }
+  }
+  async function gGo() {                             // setting out: the group first, and then the drive itself, along the route or without one
+    const g = grp(); if (!g) return; voicePrime(); const r = state.routes.find(q => q.id === g.rid); if (!GS || GS.on !== 1) { try { gSet(await gCall({ do: 'go' })); } catch (e) { if (gErr(e)) return; toast('אין קליטה: הנסיעה מתחילה, והקבוצה תראה אתכם כשתהיה.', 4600); gKeep({ go: 1 }); } }
+    if (gDrive()) return state.nav ? navBar() : recBar(); if (r) { state.sel = r.id; openRoute(r.id); startGpsNav(r); } else freeGo();
+  }
+  function freeGo() { if (REST.on) return; voicePrime(); LS.set('masei.recHow', 1); srvCount('free'); record(true); }
+  async function gStart(r) {                         // the leader pressed "setting out" on the route itself: the group sets out with him, without a second button
+    const g = grp(); if (!g || !g.key || !GS || GS.on === 1 || g.rid !== r.id && !(r.dest && !g.rid)) return; try { gSet(await gCall({ do: 'go' })); } catch (e) { gKeep({ go: 1 }); }
+  }
+  function gAfter(done) {                            // the drive stopped: at the end of the way the sharing stops with it; in the middle the leader is told that the group is still open
+    if (!gLead() || !gNow()) return void gDraw(); if (done) return void gEnd(); setTimeout(() => { if (!gDrive() && gNow()) toast('הקבוצה עוד פתוחה. סיימתם? "הקבוצה שלי", ואז "סיימנו".', 6000); }, 2600); gDraw();
+  }
+  async function gEnd() { const j = await gDo({ do: 'end' }); if (j) { toast('נעצר. אף אחד כבר לא רואה איפה אתם.', 4200); } }
+  // ---- whoever was invited to drive or to navigate
+  async function grpLand(id, i) {                    // the link was opened: who sent it, what for, and one button
+    if (!id) { if (!gLand) return home(); id = gLand.id; i = gLand.i; }
+    const g = grp(); if (g && g.id === id) return g.key ? grpView() : grpMe(); cur = grpLand; gLand = { id, i }; view.innerHTML = '<h2>פותחים את ההזמנה…</h2>'; snap(wide() ? 'half' : 'full');
+    let j; try { j = await srvCall('/grp', { id, i }); } catch (e) { if (cur === grpLand) view.innerHTML = `<button class="back" data-act="home">› למסעי</button><h2>${e.code === 404 || e.code === 410 ? 'הקישור הזה כבר סגור' : 'ההזמנה לא נפתחה'}</h2><p class="lead2">${e.code === 404 || e.code === 410 ? 'הנסיעה הסתיימה, או שהמוביל החליף קישור. מבקשים ממנו אחד חדש.' : 'כדי להצטרף צריך קליטה, פעם אחת.'}</p>${e.code === 404 || e.code === 410 ? '' : '<button class="cta" data-act="grpretry">לנסות שוב</button>'}`; return; }
+    if (j.role === 'kid' || j.role === 'home') { location.href = MASA_URL + '#g=' + id + '.' + i; return; }
+    gLand = Object.assign(j, { id, i, veh: regOk() ? REG().veh || '' : '', name: regOk() ? REG().name : String(LS.get('masei.nick', '') || '') }); if (cur === grpLand) gLandDraw();
+  }
+  function gLandDraw() {
+    cur = gLandDraw; const j = gLand, nb = $('#gBy'); if (!j) return home(); if (nb && nb.value) j.name = nb.value; const car = j.role === 'car', by = esc(j.by), had = grp();
+    view.innerHTML = `<p class="gfrom">${car ? 'הזמנה לנסיעה' : 'הניווט אצלכם'}</p><h2>${by} ${car ? 'מזמין אתכם לנסוע יחד' : 'מבקש שתנווטו'}</h2><p class="gwhere">${esc(j.n)}</p><p class="sub">${j.on === 1 ? 'הקבוצה כבר בדרך' : j.on === 2 ? 'הנסיעה הסתיימה' : 'עוד לא יצאו'}${j.in > 1 ? ` · ${j.in} רכבים בפנים` : ''}</p>
+      <ul class="facts ok">${car ? '<li>המסלול נפתח אצלכם, עם הניווט.</li><li>רואים על המפה את כל הרכבים של הקבוצה, ומסעי אומרת כשמישהו נשאר מאחור.</li><li>הודעות מוכנות בלחיצה: "חכו לנו", "עוצרים רגע", "צריך עזרה".</li>' : '<li>המסלול נפתח אצלכם, וגם איפה כל הרכבים.</li><li>רואים מה יש בדרך, ושולחים הודעות במקום הנהג.</li>'}</ul>
+      <label class="lbl" for="gBy">השם שלכם בקבוצה</label><input class="field" id="gBy" maxlength="30" autocomplete="given-name" value="${esc(j.name)}">${car ? `<h3>הרכב <small>לא חובה</small></h3><div class="seg wrap" role="radiogroup" aria-label="הרכב">${ME_Q.veh.map(o => `<button role="radio" aria-checked="${j.veh === o[0]}" class="${j.veh === o[0] ? 'on' : ''}" data-act="grpveh" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>` : ''}
+      ${INAPP ? '<p class="note warnbox"><b>נפתח בתוך אפליקציה אחרת.</b> כדי שהניווט יעבוד: שלוש הנקודות למעלה, "פתיחה בדפדפן", ואז מצטרפים.</p>' : ''}
+      ${had ? `<p class="note">אתם כבר בקבוצה אחרת, "${esc(had.n || '')}". ההצטרפות מחליפה אותה.</p>` : ''}<button class="cta" data-act="grpjoin">${car ? 'מצטרפים' : 'נכנסים'}</button>
+      <p class="note">${car ? 'המיקום שלכם נראה רק לרכבים של הקבוצה, ורק כשאתם נוסעים איתה. נשמר המקום האחרון בלבד, והוא נמחק בסיום. אפשר לצאת בכל רגע.' : 'המיקום שלכם לא נשלח.'}</p><button class="btn2 quiet" data-act="home">לא עכשיו</button>`;
+    snap(wide() ? 'half' : 'full'); view.scrollTop = 0;
+  }
+  async function gJoin() {
+    const j = gLand, n = ($('#gBy') || {}).value.trim().slice(0, 30); if (!j || gBusy) return; if (n.length < 2) return toast('כותבים שם, כדי שהמוביל ידע מי נכנס.'); j.name = n; LS.set('masei.nick', n); gBusy = true; const b = view.querySelector('[data-act=grpjoin]'); if (b) { b.disabled = true; b.textContent = 'נכנסים…'; }
+    const had = grp(); try { const a = await srvCall('/grp', { id: j.id, i: j.i, join: 1, n, veh: j.role === 'car' ? j.veh || '' : '' }); if (had && !had.key) srvCall('/grp', Object.assign(gAuth(had), { out: 1 })).catch(() => { /* it goes by itself */ }); LS.set('masei.grp', { id: j.id, m: a.m, tok: a.tok, role: j.role, by: a.by, n: a.n, t: Date.now() }); GS = null; gBusy = false; gLand = null; srvCount('join'); gSet(a); gLoop(); hashWas = location.hash; try { history.replaceState(history.state, '', location.pathname + location.search); hashWas = ''; } catch (e) { /* the address stays */ } await gFetchWay(); grpMe(); }
+    catch (e) { gBusy = false; if (b) { b.disabled = false; b.textContent = 'לנסות שוב'; } toast(e.code === 410 || e.code === 404 ? 'הקישור כבר סגור. מבקשים חדש.' : 'לא נכנסנו. צריך קליטה.', 4200); }
+  }
+  async function gFetchWay() { try { const w = await gCall({ way: 1 }); gKeep({ l: w.l || '', km: +w.km || 0, got: 1 }); if (cur === grpMe) grpMe(true); } catch (e) { /* asked again from the screen */ } }
+  const gRoute = g => g && g.l ? crewRoute(g.l.replace(/^ln=([\w-]+).*/, 'ln=$1')) || (g.l.startsWith('ln=') ? state.routes.find(r => r.id === g.l.slice(3).split('&')[0]) : null) : null;
+  function grpMe() {
+    const g = grp(); if (!g) return home(); if (g.key) return grpView(); cur = grpMe; const y0 = view.scrollTop; if (!GS) { GS = LS.get('masei.grpS', null); gAt = 0; gTick(true); } if (!GS) { view.innerHTML = backTo() + '<h2>פותחים…</h2>'; snap(wide() ? 'half' : 'full'); return; }
+    const me = GS.m.find(x => x.id === g.m) || {}, nav = g.role === 'nav', r = gRoute(g), L = gCars(), loc = geoPerm === 'granted' || !!state.pos, S = [];
+    S.push(r ? [1, 'המסלול אצלכם', `${fmtKm(r.km)} ק"מ`, 'grpopen', 'למסלול'] : g.l ? [0, 'המסלול עוד לא נפתח אצלכם', 'נוגעים פעם אחת, כשיש קליטה', 'grpopen', 'פתיחה'] : [1, g.km ? 'המסלול ארוך מדי לקישור' : 'נוסעים בלי מסלול קבוע', g.km ? 'את הרכבים רואים גם בלעדיו. למסלול עצמו מבקשים קובץ מהמוביל' : 'נוסעים אחרי המוביל, ורואים אותו על המפה']);
+    if (r && CAN_SAVE) { const miss = routePacks(r).filter(x => !packOk(x.id)); if (miss.length) S.push([0, 'המפה של האזור עוד לא בטלפון', 'בשטח אין תמיד קליטה', 'grpopen', 'הורדה']); else if (routePacks(r).length) S.push([1, 'המפה של האזור בטלפון', 'עובדת גם בלי קליטה']); }
+    if (!nav) S.push(loc ? [1, 'המיקום מאושר', 'הקבוצה תראה אתכם כשתיסעו'] : [0, 'המיקום עוד לא אושר', 'מאשרים עכשיו, ולא בשטח', 'grploc', 'אישור']);
+    view.innerHTML = backTo() + `<h2>נוסעים עם ${esc(GS.by)}</h2><p class="gwhere">${esc(GS.n)}</p>${GS.on === 2 ? '<p class="gnext">הנסיעה הסתיימה. כבר לא רואים זה את זה.</p>' : `<p class="gnext" role="status">${GS.on === 1 ? 'הקבוצה בדרך.' : 'מחכים שהמוביל ייצא. אפשר להתכונן בינתיים.'}${GS.sw === g.m ? ' <b>אתם המאסף:</b> אחרונים, וסוגרים שערים.' : ''}</p>`}
+      <ul class="list rdy">${S.map(x => `<li><div class="row"><i class="ki${x[0] ? ' on' : ''}"><svg viewBox="0 0 24 24">${x[0] ? G.check : '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16v.5"/>'}</svg></i><span><b>${x[1]}</b><small>${x[2]}</small></span>${x[3] ? `<button class="mini" data-act="${x[3]}">${x[4]}</button>` : ''}</div></li>`).join('')}</ul>
+      ${GS.on === 2 ? '' : nav ? `<button class="cta" data-act="${gNow() ? 'grpmap' : 'grpopen'}"${!gNow() && !g.l ? ' hidden' : ''}>${gNow() ? 'איפה כולם על המפה' : 'לראות את המסלול'}</button>` : gDrive() ? '<button class="cta" data-act="grpdrive">חזרה לנסיעה</button>' : `<button class="cta" data-act="grpride">יוצאים לדרך</button>`}${GS.on === 2 || nav ? '' : `<button class="btn2" data-act="grprd" aria-pressed="${!!me.rd}">${me.rd ? 'המוביל רואה שאתם מוכנים. לשינוי' : 'אנחנו מוכנים: להודיע למוביל'}</button>`}
+      ${gMsgs()}<h3>בקבוצה <small>${L.length === 1 ? 'רכב אחד' : L.length + ' רכבים'}</small></h3><ul class="list">${gList(L.map(x => ({ x })))}</ul>
+      <button class="btn2 quiet" data-act="grpout">יציאה מהקבוצה</button>`;
+    if (arguments[0] !== true) { snap(wide() ? 'half' : 'full'); view.scrollTop = 0; } else view.scrollTop = y0;
+  }
+  const gList = L => L.map(({ x, gap }, i) => `<li><div class="row"><i class="ki${x.r === 'lead' ? ' on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${GROLE.car[2]}</svg></i><span><b>${gName(x)}${GS.sw === x.id ? ', המאסף' : ''}${x.id === gMe() ? ' (אתם)' : ''}</b><small>${[gap ? fmtD(gap / 1000) + ' מאחורי הרכב שלפניו' : '', x.st != null && Date.now() / 1000 - x.stt < 3600 ? `"${GST[x.st]}", ${gAgo(x.stt)}` : '', x.x && Date.now() / 1000 - x.xt < 3600 ? `"${esc(x.x)}"` : '', x.id !== gMe() && x.pt && GS.on === 1 ? 'עדכון ' + gAgo(x.pt) : GS.on !== 1 ? (x.r === 'lead' ? '' : x.rd ? 'מוכן' : 'מתכונן') : ''].filter(Boolean).join(' · ')}</small></span></div></li>`).join('');
+  const gMsgs = () => gNow() ? `<h3>הודעה לכל הרכבים</h3><div class="ghail">${[3, 2, 1, 4, 5, 6, 8, 0].map(i => `<button class="btn2${i === 4 ? ' red' : ''}" data-act="grpst" data-v="${i}">${GST[i]}</button>`).join('')}</div>${gDrive() ? '' : '<div class="gcall"><input class="field" id="gX" maxlength="80" placeholder="או כמה מילים משלכם" aria-label="כמה מילים לקבוצה"><button class="mini" data-act="grpx">שליחה</button></div>'}${GS.call ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(GS.call)}">שיחה עם כולם בוואטסאפ</a>` : ''}` : '';
+  function grpIn() {                                 // inside the drive: the order of the vehicles and the ready words, and back to the road
+    const g = grp(); if (!g || !GS) return; cur = grpIn; const y0 = view.scrollTop, L = gRow(), rest = gCars().filter(x => !L.some(q => q.x.id === x.id)).map(x => ({ x }));
+    view.innerHTML = backTo() + `<h2>הקבוצה</h2>${gMsgs()}<h3>הרכבים <small>מהראשון לאחרון</small></h3><ul class="list">${gList(L.concat(rest))}</ul><p class="note">העדכון תלוי בקליטה. מי שלא רואה במראה את הרכב שאחריו עוצר, כמו תמיד.</p>${g.key ? '<button class="btn2" data-act="grp">קישורים וניהול הקבוצה</button>' : ''}`;
+    if (arguments[0] !== true) { snap(wide() ? 'half' : 'full'); view.scrollTop = 0; } else view.scrollTop = y0;
+  }
+  async function grpAct(a, t) {
+    const v = t.dataset.v, g = grp(), x = GS && GS.inv ? GS.inv.find(q => q.i === v) : null;
+    if (a === 'grp') { gOpenI = ''; grpView(); return void gTick(true); } if (a === 'grpme') { grpMe(); return void gTick(true); } if (a === 'grpin') { grpIn(); return void gTick(true); }
+    if (a === 'grpw') { gD.by = ($('#gBy') || {}).value || gD.by; gD.w = gD.w.includes(v) ? gD.w.filter(q => q !== v) : gD.w.concat(v); const y = view.scrollTop; grpView(); view.scrollTop = y; return; } if (a === 'grpnew') return gNew(); if (a === 'grpjoin') return gJoin(); if (a === 'grpretry') return grpLand(gLand.id, gLand.i);
+    if (a === 'grpveh') { gLand.name = ($('#gBy') || {}).value || ''; gLand.veh = gLand.veh === v ? '' : v; const y = view.scrollTop; gLandDraw(); view.scrollTop = y; return; } if (!g) return home();
+    if (a === 'grpsend') return gSend(v, x && !gGood(x, g)); if (a === 'grpmore') { gOpenI = gOpenI === v ? '' : v; const y = view.scrollTop; grpView(true); view.scrollTop = y; return; }
+    if (a === 'grpcopy') { try { await navigator.clipboard.writeText(gUrl(g, v, x.r)); const s = Object.assign({}, g.sent || {}); s[v] = Date.now(); gKeep({ sent: s }); toast('הקישור הועתק.'); gDraw(); } catch (e) { toast('ההעתקה לא עבדה. אפשר לשלוח אותו בכפתור.'); } return; }
+    if (a === 'grpadd') { let n = ''; if (v === 'home' && GS.inv.some(q => q.r === 'home')) { n = ['עוד מישהו'][0] + ' ' + GS.inv.filter(q => q.r === 'home').length; } const j = await gDo({ do: 'inv', r: v, n }); if (j && j.i) gSend(j.i); return; }
+    if (a === 'grpfresh') { const j = await gDo({ do: 'inv', r: x.r, n: x.n }); if (j) { await gDo({ do: 'drop', i: v }); gOpenI = ''; gDraw(); toast('יש קישור חדש. הקודם כבר לא עובד. שולחים את החדש.', 4600); } return; }
+    if (a === 'grpdrop' || a === 'grpkick') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'בטוח?'; return; } gOpenI = ''; return void gDo(a === 'grpdrop' ? { do: 'drop', i: v } : { do: 'drop', m: v }); }
+    if (a === 'grpcars') { const n = Math.max(0, Math.min(30, (GS.cars || 0) + +v)); GS.cars = n; const y = view.scrollTop; grpView(true); view.scrollTop = y; clearTimeout(gNumT); gNumT = setTimeout(() => gDo({ do: 'set', cars: n }), 700); return; }
+    if (a === 'grpsw') return void gDo({ do: 'sweep', m: GS.sw === v ? '' : v }); if (a === 'grpcall') { const c = $('#gCall').value.trim(); gOpenI = 'more'; $('#gCall').blur(); return void gDo({ do: 'set', call: c }, c ? 'נשמר. הכפתור "שיחה" מופיע אצל כל הרכבים.' : 'הקישור הוסר.'); }
+    if (a === 'grpgo') return gGo(); if (a === 'grpend') return gEnd(); if (a === 'grpdel') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי לסגור אצל כולם'; return; } try { await gCall({ do: 'del' }); } catch (e) { if (!e.code) return toast('צריך קליטה בשביל זה.'); } LS.set('masei.grp', null); LS.set('masei.grpS', null); GS = null; gDraw(); toast('הקבוצה נסגרה ונמחקה.'); return gDrive() ? state.nav ? navBar() : recBar() : home(); }
+    if (a === 'grpmove') { const r = selRoute(); if (!r) return; const j = await gDo(Object.assign({ do: 'set' }, gWay(r)), 'הקבוצה עברה למסלול הזה.'); if (j) { gKeep({ rid: r.id, km: r.km, n: j.n }); gDraw(); } return; }
+    if (a === 'grproute') { const r = state.routes.find(q => q.id === g.rid); return r && !gDrive() ? openRoute(r.id) : undefined; } if (a === 'grpdrive') return state.nav ? navBar() : state.rec ? recBar() : home();
+    if (a === 'grpopen') { const r = gRoute(g); if (r) return openRoute(r.id); if (!g.l) { await gFetchWay(); return; } if (!openLink('#' + g.l)) toast('המסלול לא נפתח. מנסים שוב כשיש קליטה.'); return; }
+    if (a === 'grpride') { const r = gRoute(g); voicePrime(); if (r) { openRoute(r.id); return startGpsNav(r); } return freeGo(); } if (a === 'grploc') return startWatch(() => { geoPerm = 'granted'; grpMe(true); }, true);
+    if (a === 'grprd') { const me = GS.m.find(q => q.id === g.m); return void gDo({ rd: me && me.rd ? 0 : 1 }, me && me.rd ? '' : 'המוביל רואה שאתם מוכנים.'); } if (a === 'grpst') { t.disabled = true; const j = await gDo({ st: +v }, 'נשלח לכל הרכבים.'); if (j && gDrive()) state.nav ? navBar() : recBar(); return; }
+    if (a === 'grpx') { const w = $('#gX').value.trim(); if (!w) return; $('#gX').blur(); return void gDo({ x: w }, 'נשלח לכל הרכבים.'); } if (a === 'grpmap') { const P = gCars().filter(q => q.p).map(q => q.p); if (!P.length) return toast('עוד אין מיקום מהרכבים.'); const X = P.map(p => p[0]), Y = P.map(p => p[1]); map.fitBounds([[Math.min(...X) - .003, Math.min(...Y) - .003], [Math.max(...X) + .003, Math.max(...Y) + .003]], { padding: pad(), maxZoom: 15 }); return snap('peek'); }
+    if (a === 'grpout') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי לצאת'; return; } try { await gCall({ out: 1 }); } catch (e) { /* the leader sees that nothing comes any more */ } LS.set('masei.grp', null); LS.set('masei.grpS', null); GS = null; gDraw(); toast('יצאתם מהקבוצה.'); return home(); }
+  }
+  async function gGate() {                           // a first visit from an invitation: whoever sent it is told above the terms, so that it is clear why this opened
+    const m = /^#g=([0-9a-f]{12})\.([0-9a-f]{8})/.exec(location.hash), c = $('#first .card'); if (!m || !c || !SRV) return; const p = document.createElement('p'); p.className = 'ggate'; p.textContent = 'קיבלתם הזמנה לנסיעה. מאשרים כאן פעם אחת, ונכנסים ישר אליה.'; c.prepend(p); try { const j = await srvCall('/grp', { id: m[1], i: m[2] }); if (j.role === 'kid' || j.role === 'home') return void (location.href = MASA_URL + location.hash); p.innerHTML = `<b>${esc(j.by)} ${j.role === 'car' ? 'מזמין אתכם לנסוע יחד' : 'מבקש שתנווטו'}</b>${esc(j.n)}. מאשרים כאן פעם אחת, ונכנסים ישר.`; } catch (e) { /* the first words are enough */ }
+  }
+  if (grp()) setTimeout(() => { GS = GS || LS.get('masei.grpS', null); gLoop(); gTick(true); }, 3000);
 
   // ---------- a trip that is open to others (0.14): a public page without names or the meeting point, a board that the administrator approves, and a picture for a post ----------
   const okGo = g => g && /^[0-9a-f]{10}$/.test(g.id) && typeof g.name === 'string' && /^\d{4}-\d\d-\d\d$/.test(g.date), okJoin = u => /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/.test(u || ''), okSite = u => /^https:\/\/www\.wayofisrael\.co\.il\//.test(u || '');
@@ -4560,7 +4767,7 @@
       awake(true);
       toast(pr.d > 500 ? `דרך צלחה. המסלול רחוק מכאן ${fmtD(pr.d / 1000)}.` : who().includes('g') ? 'דרך צלחה לכל השיירה.' : who().includes('k') ? 'דרך צלחה, לכל המשפחה.' : 'דרך צלחה.', 3200); state.strip = null; if (pr.d > 800 && !r.dest && r.cat !== 'trail') stripSet({ t: 'far', d: hav(state.pos, r.flat[0]), p: r.flat[0] }, 40000);
       say('דרך צלחה. ' + mSay(r.cum[r.cum.length - 1] - pr.s) + (main ? ' עד תחילת המסלול.' : ' עד סוף המסלול.'), false, 'start');
-      navBar(); navFix(); srvCount('drive');
+      navBar(); navFix(); srvCount('drive'); gStart(main || r); gTick(true);
     });
   }
   // How the guidance did in this drive: numbers, and on the phone only, where each thing happened (0.34)
@@ -4713,7 +4920,7 @@
   function navBar() {
     const n = state.nav; if (!n) return;
     cur = navBar;
-    view.innerHTML = `${n.gps && liveOn() ? '<div class="livebar"><span>הבית רואה איפה אתם</span><button data-act="livestop">להפסיק</button></div>' : ''}<div id="navStrip" class="navstrip" hidden></div><div id="navHer" class="navher" hidden></div>${n.main && n.back ? `<div class="stage to"><b>${n.back === 'pt' ? 'אל הנקודה שסימנתם' : n.back === 'join' ? 'חזרה למסלול' : 'מעקף'}</b><span>ומשם ממשיכים: ${esc(n.main.name)}</span></div>` : n.main ? `<div class="stage to"><b>שלב 1 מתוך 2: אל המסלול</b><span>אחר כך: ${esc(n.main.name)}, ${fmtKm(n.main.km)} ק"מ</span></div>` : n.two ? `<div class="stage"><b>שלב 2 מתוך 2: המסלול</b><span>${esc(n.r.name)}</span></div>` : ''}<div class="navbar">${n.gps ? `<div class="eta"><div class="num" id="navEta">–</div><small id="navMin">הגעה</small></div>` : `<div><div class="num">פי 6</div><small>הדגמה מואצת</small></div>`}<div><div class="num" id="navLeft">${fmtKm((n.r.cum[n.r.cum.length - 1] - n.s) / 1000)}</div><small>${n.main ? 'ק"מ להתחלה' : 'ק"מ נשארו'}</small></div>
+    view.innerHTML = `${n.gps && liveOn() ? '<div class="livebar"><span>הבית רואה איפה אתם</span><button data-act="livestop">להפסיק</button></div>' : ''}${gBar()}<div id="navStrip" class="navstrip" hidden></div><div id="navHer" class="navher" hidden></div>${n.main && n.back ? `<div class="stage to"><b>${n.back === 'pt' ? 'אל הנקודה שסימנתם' : n.back === 'join' ? 'חזרה למסלול' : 'מעקף'}</b><span>ומשם ממשיכים: ${esc(n.main.name)}</span></div>` : n.main ? `<div class="stage to"><b>שלב 1 מתוך 2: אל המסלול</b><span>אחר כך: ${esc(n.main.name)}, ${fmtKm(n.main.km)} ק"מ</span></div>` : n.two ? `<div class="stage"><b>שלב 2 מתוך 2: המסלול</b><span>${esc(n.r.name)}</span></div>` : ''}<div class="navbar">${n.gps ? `<div class="eta"><div class="num" id="navEta">–</div><small id="navMin">הגעה</small></div>` : `<div><div class="num">פי 6</div><small>הדגמה מואצת</small></div>`}<div><div class="num" id="navLeft">${fmtKm((n.r.cum[n.r.cum.length - 1] - n.s) / 1000)}</div><small>${n.main ? 'ק"מ להתחלה' : 'ק"מ נשארו'}</small></div>
       <div id="altBox"${n.r.prof.some(p => p[1] != null) ? '' : ' hidden'}><div class="num" id="navAlt">–</div><small>מ' גובה</small></div></div>
       <div class="navacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="nsos" data-act="rescue">${I.sos}<span>חילוץ</span></button><button class="stop" data-act="stop" aria-label="עצור: סיום הנסיעה">${XI}</button></div>
       ${n.gps && n.r.dest && !FRAMED ? `<a id="navWaze" class="btn2 navwaze" target="_blank" rel="noopener" href="${esc(wazeTo(n.r.dest.p, n.r.dest.q))}"${n.exitSaid ? '' : ' hidden'}>הגעתם לכביש: ממשיכים ב-Waze</a>` : ''}${rideHTML()}${n.gps && n.r.dest && !n.main && !FRAMED ? '<button class="btn2" data-act="altsnav" style="margin-top:12px">דרכים נוספות</button>' : ''}${n.gps ? '<div class="two" style="margin-top:12px"><button class="btn2" data-act="goback">חזרה באותה דרך</button><button class="btn2" data-act="here">איפה אני: נ"צ ושיתוף</button></div>' + (SRV && !CAR && !misAlone() ? '<button class="btn2" data-act="duel" style="margin-top:8px">למי שלא נוהג: משחק ומשימות</button>' : '') : ''}`;
@@ -4739,7 +4946,7 @@
     a.textContent = HM(new Date(Date.now() + m * 60000)); b.textContent = 'הגעה, עוד ' + (m < 1.5 ? 'דקה' : m < 60 ? Math.round(m) + " דק'" : durHM(m / 60) + " שע'");
   }
   function stopNav(done) {
-    const n = state.nav; if (!n) return; n.fin = !!done; camClose(); state.nav = null; if (CAR) carEnd(!!done); if (n.gps && liveOn()) { state.wasLive = 1; liveStop(); } state.noAuto = (n.main || n.r).id; LS.set('masei.navdraft', null); const inLeg = !!n.main; if (inLeg) { n.r = n.main; n.main = null; } setLeg(null); wayDraw(null); tipHide(); { const g = (n.trAll || []).concat(n.tr || []); state.trail = n.gps && g.length > 5 ? { id: 't' + n.t0, pts: g } : null; } setTimeout(restCheck, 400); stripSet(null); doneDraw(null); navFabs();
+    const n = state.nav; if (!n) return; n.fin = !!done; camClose(); state.nav = null; if (CAR) carEnd(!!done); if (n.gps && liveOn()) { state.wasLive = 1; liveStop(); } state.noAuto = (n.main || n.r).id; LS.set('masei.navdraft', null); const inLeg = !!n.main; if (inLeg) { n.r = n.main; n.main = null; } setLeg(null); wayDraw(null); tipHide(); { const g = (n.trAll || []).concat(n.tr || []); state.trail = n.gps && g.length > 5 ? { id: 't' + n.t0, pts: g } : null; } setTimeout(restCheck, 400); stripSet(null); doneDraw(null); navFabs(); if (n.gps) gAfter(!!done);
     if (n.lost) clearInterval(n.lost);
     if (puck) puck.remove(); $('#navTop').hidden = true; $('#navTop').classList.remove('off'); $('#fabs').hidden = false; document.body.classList.remove('driving');
     if (!state.rec) awake(false);
@@ -4929,8 +5136,8 @@
   function recBar() {
     const rec = state.rec; if (!rec) return;
     cur = recBar;
-    view.innerHTML = `<div id="navStrip" class="navstrip" hidden></div><div class="navbar"><div><div class="num" id="recKm">${rec.km.toFixed(1)}</div><small>ק"מ בהקלטה</small></div><div><div class="num" id="recT">${recTime()}</div><small id="recTs">${rec.off ? 'מושהית' : 'שעות'}</small></div></div>
-      <div class="navacts recacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="stop" data-act="recstop"><span>סיום ושמירה</span></button><button class="rep" data-act="recpause" aria-label="${rec.off ? 'המשך ההקלטה' : 'השהיית ההקלטה'}" aria-pressed="${!!rec.off}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${rec.off ? 'M8 5l11 7-11 7z' : 'M8 5v14M16 5v14'}"/></svg></button></div>
+    view.innerHTML = `${gBar()}<div id="navStrip" class="navstrip" hidden></div><div class="navbar">${rec.free ? '<div><div class="num" id="recSpd">0</div><small>קמ"ש</small></div>' : ''}<div><div class="num" id="recKm">${rec.km.toFixed(1)}</div><small>${rec.free ? 'ק"מ' : 'ק"מ בהקלטה'}</small></div><div><div class="num" id="recT">${recTime()}</div><small id="recTs">${rec.off ? 'מושהית' : 'שעות'}</small></div></div>
+      <div class="navacts recacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="stop" data-act="recstop"><span>${rec.free ? 'סיום' : 'סיום ושמירה'}</span></button><button class="rep" data-act="recpause" aria-label="${rec.off ? 'המשך ההקלטה' : 'השהיית ההקלטה'}" aria-pressed="${!!rec.off}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${rec.off ? 'M8 5l11 7-11 7z' : 'M8 5v14M16 5v14'}"/></svg></button></div>
       <div class="two" style="margin-top:12px"><button class="btn2" data-act="goback">חזרה באותה דרך</button>${CAN_CAM ? '<button class="btn2" data-act="cam">צילום מהדרך</button>' : '<button class="btn2" data-act="here">איפה אני: נ"צ ושיתוף</button>'}</div>
       <p class="sub" style="margin:10px 0 0">המסך נשאר דולק בזמן ההקלטה. אם נועלים את הטלפון או עוברים לאפליקציה אחרת, ההקלטה נעצרת עד שחוזרים.</p><button class="btn2 quiet" data-act="recdrop">מחיקת ההקלטה בלי לשמור</button>`;
     snap('peek'); stripDraw();
@@ -4943,17 +5150,17 @@
       <button class="cta" data-act="recgo">מתחילים להקליט</button>`;
     snap('half');
   }
-  function record() {
+  function record(free) {                            // free: simply driving, with no route. The way is kept by itself, and can be driven again
     if (state.rec) return recBar();
     startWatch(() => {
-      state.rec = { pts: [], km: 0, t0: Date.now(), tick: setInterval(() => { const el = $('#recT'); if (el && state.rec) el.textContent = recTime(); }, 20000) };
+      state.rec = { free: free === true, pts: [], km: 0, t0: Date.now(), tick: setInterval(() => { const el = $('#recT'); if (el && state.rec) el.textContent = recTime(); }, 20000) };
       follow = true; $('#btnLocate').classList.add('on');
       awake(true); recFix(); recBar(); refreshData();
-      toast('מקליטים. דרך צלחה.', 2600);
+      toast(free === true ? 'נוסעים. הדרך נשמרת לבד. דרך צלחה.' : 'מקליטים. דרך צלחה.', 3200); if (free === true) map.easeTo({ center: state.pos, zoom: Math.max(14.5, map.getZoom()), duration: 900 }); gTick(true);
     });
   }
   function recFix() {                                // a point goes in when it is good enough and far enough from the last one
-    const rec = state.rec, p = state.pos; if (!rec || !p || rec.off) return;
+    const rec = state.rec, p = state.pos; if (rec && p) { const e = $('#recSpd'); if (e) e.textContent = Math.round((state.spd || 0) * 3.6); } if (!rec || !p || rec.off) return;
     if (state.acc != null && state.acc > 60) return;
     const last = rec.pts[rec.pts.length - 1], d = last ? hav(last, p) : 0;
     if (last && d < 5) return;
@@ -4964,12 +5171,12 @@
   }
   function recStop() {
     const rec = state.rec; if (!rec) return; state.rec = null; clearInterval(rec.tick); LS.set('masei.recdraft', null);
-    if (!(state.nav && state.nav.gps)) awake(false);
+    if (!(state.nav && state.nav.gps)) { awake(false); gAfter(false); }
     refreshData();
     const mine = state.pts.filter(x => x.rid === 'rec:' + rec.t0);
     if (rec.pts.length < 2) { if (mine.length) { mine.forEach(x => { delete x.rid; }); savePts(); } toast('לא נקלטו מספיק נקודות.'); return state.nav ? navBar() : home(); }
     if (makeRoute('x', 'x', rec.pts).km < 0.1 && !mine.length) { toast('ההקלטה קצרה מ-100 מטר, ולכן לא נשמרה.', 4200); return state.nav ? navBar() : home(); }
-    const r = makeRoute('rec' + Date.now(), 'הקלטה ' + new Date().toLocaleDateString('he-IL', { timeZone: TZ }), rec.pts);
+    const r = makeRoute('rec' + Date.now(), (rec.free ? 'נסיעה ' : 'הקלטה ') + new Date().toLocaleDateString('he-IL', { timeZone: TZ }), rec.pts);
     if (mine.length) { mine.forEach(x => { x.rid = r.id; }); savePts(); }
     const kept = addMine(r, rec.pts, true); refreshData();
     if (state.nav) return navBar();
@@ -5136,6 +5343,7 @@
     if (t.dataset.act && /^(goboard|go1|gopost|op(view|board|save|off)|crewpost|trippost|post(back|send|save|copy))$/.test(t.dataset.act)) return goAct(t.dataset.act, t);
     if (t.dataset.act && /^duel./.test(t.dataset.act)) return duelAct(t.dataset.act, t);
     if (t.dataset.act && /^crew/.test(t.dataset.act)) return crewAct(t.dataset.act, t);
+    if (t.dataset.act && /^grp/.test(t.dataset.act)) return grpAct(t.dataset.act, t); if (t.dataset.act === 'freego') return freeGo();
     if (t.classList.contains('check')) return t.classList.toggle('on');
     if (t.dataset.route) { setSpot(null); return openRoute(t.dataset.route); }
     if (t.dataset.go) return go(results[+t.dataset.go]);
@@ -5626,7 +5834,7 @@
   }
   const hello = () => { /* the first-visit tips now sit on the home screen itself ("פעם ראשונה כאן?"), so nothing pops up over the map */ };
   if (LS.get('masei.terms', 0) !== TERMS_V) {
-    $('#first').hidden = false;
+    $('#first').hidden = false; gGate();
     $('#btnTerms').onclick = () => { const box = $('#termsFull'), open = box.hidden; if (open && !box.innerHTML) box.innerHTML = termsHTML(); box.hidden = !open; $('#btnTerms').setAttribute('aria-expanded', String(open)); $('#btnTerms').textContent = open ? 'סגירת התקנון המלא' : 'לתקנון המלא'; if (open) box.focus(); };
     $('#btnAgree').onclick = () => { LS.set('masei.terms', TERMS_V); LS.set('masei.termsAt', new Date().toISOString()); $('#first').hidden = true; hello(); if (location.hash) setTimeout(openLink, 300); };
   } else setTimeout(hello, 1800);
