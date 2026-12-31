@@ -172,10 +172,11 @@
       if (r < 0) { first = r; break; }
       const P = bands[B.pband[li]], e = r >> 1, dir = r & 1; chain.push([P, e, dir]); v = dir ? P.eTo[e] : P.base + P.eFrom[e];
     }
-    const pts = part(BA, A.e, A.along, first === -1 ? 0 : A.len);
+    const pts = part(BA, A.e, A.along, first === -1 ? 0 : A.len), at = [];           // at: where in the line each junction of the way stands, and the roads that come to it and leave it
     const join = seg => { for (let k = 1; k < seg.length; k++) pts.push(seg[k]); };
-    for (let k = chain.length - 1; k >= 0; k--) { const [P, e, dir] = chain[k]; join(dir ? part(P, e, P.eLen[e], 0) : part(P, e, 0, P.eLen[e])); }
+    { let P0 = BA, e0 = A.e; for (let k = chain.length - 1; k >= 0; k--) { const [P, e, dir] = chain[k]; at.push([pts.length - 1, 0, dir ? P.eTo[e] : P.base + P.eFrom[e], P0, e0, P, e]); join(dir ? part(P, e, P.eLen[e], 0) : part(P, e, 0, P.eLen[e])); P0 = P; e0 = e; } at.push([pts.length - 1, 0, end, P0, e0, BB, Bq.e]); }
     join(how === 'u' ? part(BB, Bq.e, 0, Bq.along) : part(BB, Bq.e, Bq.len, Bq.along));
+    const fk = forks(pts, at), outs = fk.outs;
     const out = []; for (const q of pts) { const c = [+q[0].toFixed(6), +q[1].toFixed(6)], l = out[out.length - 1]; if (!l || l[0] !== c[0] || l[1] !== c[1]) out.push(c); }
     if (out.length === 1) out.push(out[0].slice());
     const parts = [[first === -1 ? A.along : A.len - A.along].concat(cg(BA)(A.e))];
@@ -183,7 +184,31 @@
     parts.push([how === 'u' ? Bq.along : Bq.len - Bq.along].concat(cg(BB)(Bq.e)));
     const keys = [A.b * 8388608 + A.e]; for (let k = chain.length - 1; k >= 0; k--) keys.push(chain[k][0].i * 8388608 + chain[k][1]); keys.push(Bq.b * 8388608 + Bq.e);
     if (mul && T) { best = parts[0][0] * fA + parts[parts.length - 1][0] * fB; for (const [P, e] of chain) best += P.eLen[e] * factor(P.eFlags[e]); }      // the true time, without what was added
-    return { pts: out, keys, m: T ? parts.reduce((a, x) => a + x[0], 0) : best, cost: best, parts, edges: chain.length + 2, pops };
+    return { pts: out, keys, m: T ? parts.reduce((a, x) => a + x[0], 0) : best, cost: best, parts, forks: fk, outs, edges: chain.length + 2, pops };
+  }
+
+  // Junctions where the way leaves the road it was on, although no corner of the line is sharp (31.12.2026: a right turn by a long slip lane was not told).
+  // The way has turned a good deal within 140 m of the junction, and another road that may be driven goes on much straighter. A minor road beside the main one that bends is no such junction.
+  function forks(pts, at) {
+    const c = [0]; for (let k = 1; k < pts.length; k++) { const dx = (pts[k][0] - pts[k - 1][0]) * K * mx(pts[k][1] * K), dy = (pts[k][1] - pts[k - 1][1]) * K * MY; c.push(c[k - 1] + Math.sqrt(dx * dx + dy * dy)); }
+    const T = c[c.length - 1], P = (L, C, s) => { s = Math.max(0, Math.min(C[C.length - 1], s)); let a = 0, b = C.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (C[m] <= s) a = m; else b = m; } const f = C[b] > C[a] ? (s - C[a]) / (C[b] - C[a]) : 0; return [L[a][0] + (L[b][0] - L[a][0]) * f, L[a][1] + (L[b][1] - L[a][1]) * f]; };
+    const brg = (a, b) => Math.atan2((b[0] - a[0]) * mx(a[1] * K), (b[1] - a[1]) * MY) * 180 / Math.PI, dif = (a, b) => ((b - a + 540) % 360) - 180, out = [], outs = out.outs = [];
+    for (const [i, , gid, P0, e0, P1, e1] of at) {
+      const s = c[i]; const B = bandOf(gid); if (!B) continue; const li = gid - B.base, z0 = B.adjOff[li], z1 = B.adjOff[li + 1]; if (z1 - z0 < 3) continue;
+      for (let a = z0; a < z1; a++) { const r = B.adj[a], e = r >> 1, one = B.eFlags[e] >> 6; if (B === P0 && e === e0 || B === P1 && e === e1 || (r & 1 ? one === 1 : one === 2)) continue; outs.push([[+pts[i][0].toFixed(6), +pts[i][1].toFixed(6)], Math.round(s), 0]); break; }      // another way out stands here: exits of a roundabout are counted by these
+      if (s < 20 || T - s < 45) continue;
+      const h0 = brg(P(pts, c, s - 30), P(pts, c, s - 2)); let d = 0; for (const x of [40, 70, 100, 140]) { if (s + x > T) break; const q = dif(h0, brg(P(pts, c, s + x - 14), P(pts, c, s + x))); if (Math.abs(q) > Math.abs(d)) d = q; }
+      // a long slip lane runs beside the road and bends only at its end: the turn stands where it begins to bend, on that same lane
+      let sT = s, long = false; if (Math.abs(d) < 42) { const z = Math.min(T, s + Math.min(450, P1.eLen[e1])); let x0 = 0; for (let x = s + 150; x <= z; x += 20) { const w = dif(h0, brg(P(pts, c, x - 14), P(pts, c, x))); if (Math.abs(w) > Math.abs(d)) d = w; } if (Math.abs(d) < 50) continue; for (let x = s + 20; x <= z; x += 5) if (Math.abs(dif(h0, brg(P(pts, c, x - 10), P(pts, c, x)))) > 18) { x0 = x - 12; break; } if (!x0) continue; long = true; sT = x0; }
+      const c0 = P0.eFlags[e0] & 7, c1 = P1.eFlags[e1] & 7; let alt = null;
+      for (let a = z0; a < z1; a++) {
+        const r = B.adj[a], e = r >> 1, dir = r & 1, fl = B.eFlags[e], one = fl >> 6, cl = fl & 7; if (B === P0 && e === e0 || B === P1 && e === e1 || (dir ? one === 1 : one === 2)) continue;
+        const L = dir ? part(B, e, B.eLen[e], 0) : part(B, e, 0, B.eLen[e]), C = [0]; for (let k = 1; k < L.length; k++) { const dx = (L[k][0] - L[k - 1][0]) * K * mx(L[k][1] * K), dy = (L[k][1] - L[k - 1][1]) * K * MY; C.push(C[k - 1] + Math.sqrt(dx * dx + dy * dy)); }
+        const E = Math.min(C[C.length - 1], 80); if (E < 4) continue; if (cl < (long ? Math.max(c0, c1) : Math.min(c0, c1)) || cl === 0 && c1 > 0) continue; const q = Math.abs(dif(h0, brg(P(L, C, Math.max(0, E - 25)), P(L, C, E)))); if (q > (long ? 20 : 60) || q > Math.abs(d) - 25) continue; if (alt == null || q < alt) alt = q;
+      }
+      if (alt == null) continue; const l = out[out.length - 1]; if (l && sT - l[1] < 60 && l[2] * d > 0) continue; const w = P(pts, c, sT); out.push([[+w[0].toFixed(6), +w[1].toFixed(6)], Math.round(sT), Math.round(d)]);
+    }
+    return out;
   }
 
   // The dirt road that a point stands on, followed both ways until it ends: at an asphalt road, at a dead end, or at a fork with no way straight on.
