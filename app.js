@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.36';
+  const APP_V = '0.37';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -1111,7 +1111,7 @@
     cur = rescueView;
     view.innerHTML = `${backTo()}<h2>חילוץ</h2>
       <h3>פצועים או סכנה מיידית? קודם מתקשרים</h3><div class="tel"><a href="tel:100">100<span>משטרה</span></a><a href="tel:101">101<span>מד"א</span></a><a href="tel:102">102<span>כיבוי והצלה</span></a></div>
-      <button class="btn2" data-act="rescuego" style="margin-top:10px">כבר ניסינו לצאת: ישר לבקשת החילוץ</button>
+      <button class="btn2" data-act="rescuego" style="margin-top:10px">כבר ניסינו לצאת: ישר לבקשת החילוץ</button>${gHelp()}
       <h3>לפני שמבקשים חילוץ</h3>${voBtn('sand')}${voBtn('help')}<ol class="steps"><li>עוצרים. גלגל שמסתחרר רק מעמיק את השקיעה.</li><li>מורידים לחץ אוויר בגלגלים, בחול ל-15 עד 18 PSI. לפני הכביש מנפחים חזרה.</li>
       <li>חופרים לפני הגלגלים ומתחת לגחון, ומפנים את מה שהרכב יושב עליו.</li><li>מניחים משטחי חילוץ, אבנים שטוחות או ענפים לפני הגלגלים המניעים.</li>
       <li>משלבים הילוך כוח ונעילות, אם יש, ויוצאים לאט ובקו ישר.</li><li>מושכים ברצועה רק מנקודת גרירה ייעודית, ואף פעם לא מוו הגרירה. אף אחד לא עומד ליד הרצועה או בקו שלה.</li></ol>
@@ -3773,6 +3773,8 @@
     if (arguments[0] !== true) { snap(wide() ? 'half' : 'full'); view.scrollTop = 0; } else view.scrollTop = y0;
   }
   const gList = L => L.map(({ x, gap }, i) => `<li><div class="row"><i class="ki${x.r === 'lead' ? ' on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor">${GROLE.car[2]}</svg></i><span><b>${gName(x)}${GS.sw === x.id ? ', המאסף' : ''}${x.id === gMe() ? ' (אתם)' : ''}</b><small>${[gap ? fmtD(gap / 1000) + ' מאחורי הרכב שלפניו' : '', x.st != null && Date.now() / 1000 - x.stt < 3600 ? `"${GST[x.st]}", ${gAgo(x.stt)}` : '', x.x && Date.now() / 1000 - x.xt < 3600 ? `"${esc(x.x)}"` : '', x.id !== gMe() && x.pt && GS.on === 1 ? 'עדכון ' + gAgo(x.pt) : GS.on !== 1 ? (x.r === 'lead' ? '' : x.rd ? 'מוכן' : 'מתכונן') : ''].filter(Boolean).join(' · ')}</small></span></div></li>`).join('');
+  // On the rescue screen: the vehicles of the group are nearer than any volunteer, so they are told first (0.37). It does not replace the request to Liri
+  const gHelp = () => { const g = grp(), o = gCars().filter(x => x.id !== gMe()).length; return g && gNow() && (g.key || g.role === 'car' || g.role === 'nav') && o ? `<h3>הקבוצה שלכם קרובה יותר</h3><button class="btn2 red" data-act="grphelp">"צריך עזרה" לכל הרכבים שאיתכם</button><p class="sub">ההודעה מופיעה אצלם במסך הנסיעה${g.role === 'nav' ? '' : ', עם המיקום שלכם במפה'}. היא תלויה בקליטה.</p>` : ''; };
   const gMsgs = () => gNow() ? `<h3>הודעה לכל הרכבים</h3><div class="ghail">${[3, 2, 1, 4, 5, 6, 8, 0].map(i => `<button class="btn2${i === 4 ? ' red' : ''}" data-act="grpst" data-v="${i}">${GST[i]}</button>`).join('')}</div>${gDrive() ? '' : '<div class="gcall"><input class="field" id="gX" maxlength="80" placeholder="או כמה מילים משלכם" aria-label="כמה מילים לקבוצה"><button class="mini" data-act="grpx">שליחה</button></div>'}${GS.call ? `<a class="btn2" target="_blank" rel="noopener" href="${esc(GS.call)}">שיחה עם כולם בוואטסאפ</a>` : ''}` : '';
   function grpIn() {                                 // inside the drive: the order of the vehicles and the ready words, and back to the road
     const g = grp(); if (!g || !GS) return; cur = grpIn; const y0 = view.scrollTop, L = gRow(), rest = gCars().filter(x => !L.some(q => q.x.id === x.id)).map(x => ({ x }));
@@ -3796,6 +3798,7 @@
     if (a === 'grproute') { const r = state.routes.find(q => q.id === g.rid); return r && !gDrive() ? openRoute(r.id) : undefined; } if (a === 'grpdrive') return state.nav ? navBar() : state.rec ? recBar() : home();
     if (a === 'grpopen') { const r = gRoute(g); if (r) return openRoute(r.id); if (!g.l) { await gFetchWay(); return; } if (!openLink('#' + g.l)) toast('המסלול לא נפתח. מנסים שוב כשיש קליטה.'); return; }
     if (a === 'grpride') { const r = gRoute(g); voicePrime(); if (r) { openRoute(r.id); return startGpsNav(r); } return freeGo(); } if (a === 'grploc') return startWatch(() => { geoPerm = 'granted'; grpMe(true); }, true);
+    if (a === 'grphelp') { t.disabled = true; const j = await gDo({ st: 4 }, 'נשלח לכל הרכבים.'); if (j) t.textContent = 'נשלח לכל הרכבים'; else t.disabled = false; return; }
     if (a === 'grprd') { const me = GS.m.find(q => q.id === g.m); return void gDo({ rd: me && me.rd ? 0 : 1 }, me && me.rd ? '' : 'המוביל רואה שאתם מוכנים.'); } if (a === 'grpst') { t.disabled = true; const j = await gDo({ st: +v }, 'נשלח לכל הרכבים.'); if (j && gDrive()) state.nav ? navBar() : recBar(); return; }
     if (a === 'grpx') { const w = $('#gX').value.trim(); if (!w) return; $('#gX').blur(); return void gDo({ x: w }, 'נשלח לכל הרכבים.'); } if (a === 'grpmap') { const P = gCars().filter(q => q.p).map(q => q.p); if (!P.length) return toast('עוד אין מיקום מהרכבים.'); const X = P.map(p => p[0]), Y = P.map(p => p[1]); map.fitBounds([[Math.min(...X) - .003, Math.min(...Y) - .003], [Math.max(...X) + .003, Math.max(...Y) + .003]], { padding: pad(), maxZoom: 15 }); return snap('peek'); }
     if (a === 'grpout') { if (!t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'לוחצים שוב כדי לצאת'; return; } try { await gCall({ out: 1 }); } catch (e) { /* the leader sees that nothing comes any more */ } LS.set('masei.grp', null); LS.set('masei.grpS', null); GS = null; gDraw(); toast('יצאתם מהקבוצה.'); return home(); }
