@@ -61,7 +61,7 @@ def body(host):
 <div class="add"><input id="r" maxlength="20" aria-label="שם פרטי של משתתף" placeholder="שם פרטי, למשל: דנה"><button type="button" id="ra">להוסיף</button></div><div class="ppl" id="rs"></div>
 <ul class="who" id="wh"></ul>
 <div class="g2"><label>תאריך<input id="d" type="date"></label><label>שעה<input id="h" type="time"></label><label class="w">איפה נפגשים<input id="w" maxlength="60" placeholder="למשל: בית העלמין ירקון, שער 2"></label></div><p id="dw" role="status"></p>
-<div class="row"><a class="btn go" id="iv" target="_blank" rel="noopener">לשלוח למשפחה בוואטסאפ</a></div><p class="src">השמות נמצאים רק בקישור ובטלפון שלכם. הם לא נשמרים אצלנו. מי שיש לו הקישור רואה אותם.</p></details></form>
+<div class="row"><a class="btn go" id="iv" target="_blank" rel="noopener">לשלוח למשפחה בוואטסאפ</a><button type="button" class="q" id="ic">להעתיק את הקישור</button></div><p class="src">השמות נמצאים רק בקישור ובטלפון שלכם. הם לא נשמרים אצלנו. מי שיש לו הקישור רואה אותם.</p></details></form>
 <div id="sd"></div>
 <div class="noprint"><div class="lt"><h2>הסדר בקצרה</h2><ol class="stq">{short}</ol></div>
 <h2>שאלות שכולם שואלים</h2>{''.join(f'<details><summary>{q}</summary>{a}</details>' for q,a in FAQ)}
