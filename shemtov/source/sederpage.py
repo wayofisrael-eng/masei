@@ -55,7 +55,7 @@ def body(host):
 <label class="w"><span id="pl">שם האם</span><input id="p" maxlength="30" placeholder="אפשר להשאיר ריק"></label>
 <label>יש עשרה גברים?<select id="m"><option value="1">כן</option><option value="0">לא, או לא בטוח</option></select></label><label>כמה זמן יש<select id="l"><option value="1">הסדר המלא</option><option value="0">קצר: אותיות השם</option></select></label></div>
 <p class="src" id="tm" role="status"></p>
-<div class="row"><button type="button" class="go" id="go">לסדר המלא, לפי השם</button></div>
+<div class="row"><button type="button" class="go" id="go">לסדר המלא, לפי השם</button><button type="button" class="q" id="nw">אזכרה של מישהו אחר</button></div>
 <details id="fam"><summary>להזמין את המשפחה, עם חלק לכל אחד</summary>
 <span class="nk">הצעה שלנו, לא חלק מהסדר</span><p>כותבים מי משתתף, גם מי שרחוק ויקרא מהבית. כל אחד מקבל חלק, ובקישור הוא רואה מה שלו.</p>
 <div class="add"><input id="r" maxlength="20" aria-label="שם פרטי של משתתף" placeholder="שם פרטי, למשל: דנה"><button type="button" id="ra">להוסיף</button></div><div class="ppl" id="rs"></div>
