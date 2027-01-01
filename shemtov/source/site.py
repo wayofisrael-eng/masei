@@ -32,7 +32,7 @@ T={'bayit':('שם טוב: לומדים ביחד מרחוק, פסוק לשם, ת�
 'kohelet':('ספר קהלת המלא, מנוקד, עם רש״י ומפרשים','כל 12 הפרקים, 222 פסוקים מנוקדים, עם רש״י, אבן עזרא, מצודת דוד וקהלת רבה. לבד, או עם חבר בחדר לימוד.')}
 titles={v:t[0]+' | שם טוב' for v,t in T.items()}
 data='self.PATHS=1;self.TT='+json.dumps(titles,ensure_ascii=False)+';'+data
-fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"],a[href^="/sipurim"],a[href^="/nachman"],a[href^="/hatchala"]\'))a.target="_blank"}\n'
+fill='{const O='+json.dumps(secs)+',Q='+json.dumps(SEC,ensure_ascii=False).replace('</','<\\/')+',M=document.querySelector("main");let p=null;for(const n of O){let e=document.getElementById("s-"+n);if(!e){const t=document.createElement("template");t.innerHTML=Q[n];e=t.content.firstChild;p?p.after(e):M.prepend(e)}p=e}if(self!==top)for(const a of document.querySelectorAll(\'a[href^="/heder"],a[href^="/halom/"],a[href^="/sipurim"],a[href^="/nachman"],a[href^="/hatchala"],a[href^="/seder-azkara"]\'))a.target="_blank"}\n'
 djs=put('data.js',data+'\n'+fill);ajs=put('app.js',app)
 # לכל דף תמונה משלו (imgst.py), עם המידות: בלעדיהן וואטסאפ ופייסבוק עלולים להציג את השליחה הראשונה בלי תמונה
 OGI=lambda u:'og2/'+({'':'home','kohelet':'kohelet-sefer'}.get(u.strip('/'),u.strip('/').replace('/','-')))+'.jpg'
@@ -76,8 +76,8 @@ for x in SP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'
 for x in NP.I: hpage(x['id'],f'{x["t"]}: לומדים ביחד | שם טוב',f'{x["q"]} נכנסים מהקישור, בלי הרשמה, והמסך מוביל צעד אחר צעד.',f'עשר דקות ביחד? ״{x["t"]}״',f'/nachman/{x["id"]}/',x['t'],[x['q'],x['src']],[(f'/nachman/{x["id"]}/','הסיפור המלא'),('/nachman/','סיפורי רבי נחמן'),LK[0]])
 for i_,n_,d_,_ in SP.BOOKS: hpage(i_,f'{n_}: לומדים ביחד, מרחוק | שם טוב',f'{d_}. נכנסים מהקישור, בלי הרשמה, ולומדים מאותו דף תוך כדי שיחה.',f'לומדים ביחד: {n_}','/heder/',f'לומדים ביחד: {n_}',[d_+'.'],LK[:2]+LK[3:])
 assert os.path.isdir('img/og2'),'python3 imgst.py';shutil.copytree('img/og2',OUT+'/og2');shutil.copytree('img/ph',OUT+'/ph1')
-import guide as GP,scene as SCN,pics as PC
-scss=put('story.css',SP.CSS+XP.CSS+XP.ACSS+NP.CSS+GP.CSS)
+import guide as GP,scene as SCN,pics as PC,sederpage as AZ
+scss=put('story.css',SP.CSS+XP.CSS+XP.ACSS+NP.CSS+GP.CSS+AZ.CSS)
 # דפי החלומות
 PC2=PC
 dcss=put('dream.css','''.cvr{border-radius:24px;overflow:hidden;line-height:0;margin:6px 0 18px;box-shadow:0 12px 34px #0006}.pic{display:block;width:100%;height:auto}.dp{max-width:720px;margin:auto;padding:26px max(5vw,16px) 50px}.dp h1{font-size:clamp(36px,10vw,56px);font-weight:900}.dp h2{font-size:clamp(25px,6.4vw,31px);margin:34px 0 8px}.dp .lead{font-size:19px;margin-top:12px}.dp blockquote{margin:12px 0;background:var(--klaf);color:var(--ink);border-radius:16px;padding:16px 18px}.dp blockquote p{font:500 clamp(22px,5.8vw,27px)/1.65 "Frank Ruhl Libre",David,serif;margin:0 0 6px}.dp cite{font-style:normal;font-size:15px}.dp cite a{color:#53607a}.dp .row{margin-top:14px}.chip a{min-height:44px;padding:8px 16px;border-radius:99px;font-weight:400}nav a{flex:1 1 auto;max-width:170px;text-align:center;padding:14px 4px;color:var(--moon);text-decoration:none;font-size:17px}''')
@@ -96,6 +96,8 @@ LV=f'<template id="lvs"><div class="off">{SCN.scene()}</div></template>';PB=lamb
 ART=lambda v,n=0:f'<div class="art{" scn" if n else ""}">{SCN.far() if n else ""}{v}</div>'
 page('/sipurim/','סיפורי חז״ל: 40 אגדות מהגמרא ומהמדרש, עם ביאור בעברית | שם טוב','ארבעים סיפורים מהגמרא ומהמדרש, כלשונם, עם תרגום וביאור: הלל והגוי, חוני המעגל, קמצא ובר קמצא, רבי עקיבא ועוד. לבד או עם חבר.',PB('t-stories')+SP.index(),'stories','og2/sipurim.jpg',' wide')
 page('/madrich/','איך לומדים עם חבר מרחוק: מדריך קצר | שם טוב','לפתוח חדר, להזמין חבר, לקבוע מועד ולקבל תזכורת לטלפון, באנדרואיד ובאייפון. צעד אחר צעד, בלי הרשמה.',ART(SCN.scene(),1)+GP.body(HOST),'guide','og2/madrich.jpg')
+zjs=put('seder.js',open('src2/seder.js').read())
+page('/seder-azkara/','אזכרה, שלב אחרי שלב: מה אומרים ומה קוראים לפי השם | שם טוב','הולכים לאזכרה ולא יודעים מה עושים? כותבים את השם, ומקבלים את הסדר המלא: תהילים, אותיות השם, קדיש והשכבה. עם חלק לכל אחד במשפחה.',PB('t-azkara')+AZ.body(HOST),'seder_azkara','og2/seder-azkara.jpg',js=f'<script src="{zjs}"></script>')
 page('/hatchala/','לימוד תורה למתחילים: אף פעם לא למדתי, מאיפה מתחילים? | שם טוב','סיפור אחד, עשר דקות, עם חבר. צעד אחר צעד, בלי רקע, בלי ארמית ובלי להתחייב. מה קורה בלימוד ראשון, ומילון קצר.',ART(SCN.scene(),1)+SP.start(),'start','og2/hatchala.jpg')
 for n,x in enumerate(SP.I): page(f'/sipurim/{x["id"]}/',*SP.smeta(x),SP.story(n,HOST),'story_'+x['id'],f'og2/{x["id"]}.jpg',js=LV+f'<script>self.LV={SP.solo(n,sf[x["id"]])};'+ZJS+f'</script><script src="{ljs}"></script>')
 page('/nachman/','סיפורי רבי נחמן מברסלב: כל סיפורי המעשיות, מנוקדים | שם טוב','כל 13 סיפורי המעשיות של רבי נחמן מברסלב, מנוקדים וכלשונם, ו-9 משלים קצרים: תרנגול ההודו, האוצר שמתחת לגשר, שבעת הקבצנים. לבד או עם חבר.',PB('t-nachman')+NP.index(),'nachman','og2/sipurei-nachman.jpg',' wide')

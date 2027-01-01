@@ -21,7 +21,7 @@ if __name__=='__main__':
                 def look(n):
                     g.wait_for_timeout(120)
                     for x in g.evaluate(JS): bad.append((sch,w,n,*x))
-                for u in ('/','/shem/','/bohrim/','/mishpacha/','/bracha/','/halom/','/azkara/','/kohelet/','/shemot/','/halom/shinayim/','/sipurim/','/sipurim/regel/','/sipurim/even/','/hatchala/','/madrich/','/hipus/','/hipus/#q=%D7%9C%D7%91%20%D7%98%D7%95%D7%91','/odot/','/heder/','/heder/regel/','/404.html'):
+                for u in ('/','/shem/','/bohrim/','/mishpacha/','/bracha/','/halom/','/azkara/','/seder-azkara/','/kohelet/','/shemot/','/halom/shinayim/','/sipurim/','/sipurim/regel/','/sipurim/even/','/hatchala/','/madrich/','/hipus/','/hipus/#q=%D7%9C%D7%91%20%D7%98%D7%95%D7%91','/odot/','/heder/','/heder/regel/','/404.html'):
                     g.goto(U+u);g.wait_for_timeout(250);look(u)
                     for i in g.query_selector_all('details'): i.evaluate('e=>e.open=true')
                     for i in g.query_selector_all('input,textarea'):

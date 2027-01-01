@@ -1,0 +1,32 @@
+# אזכרה, שלב אחרי שלב: מהשם ועד המשפחה
+import srv,json,re,urllib.parse
+from playwright.sync_api import sync_playwright
+srv.start(8131);U='http://localhost:8131/seder-azkara/';bad=[]
+def ok(n,c,x=''): print('PASS' if c else 'FAIL',n,'' if c else x);c or bad.append(n)
+W=lambda g,s:urllib.parse.parse_qs(urllib.parse.urlparse(g.get_attribute(s,'href')).query)['text'][0]
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    for w in (320,390,1300):
+        g=b.new_page(viewport={'width':w,'height':844});er=[];g.on('pageerror',lambda e:er.append(str(e)));g.on('response',lambda r:r.status>=400 and er.append(r.url))
+        g.goto(U);ok(f'{w} form',g.locator('#fm').is_visible());g.click('#go');ok(f'{w} asks for a name','קודם' in g.inner_text('#tm'))
+        g.select_option('#rl','סבא');g.fill('#n','אברהם');g.fill('#p','שרה');ok(f'{w} minutes','דקות' in g.inner_text('#tm'));g.click('#go');H=g.locator('#sd h3').all_inner_texts()
+        ok(f'{w} order',H[4:11]==['תהילים '+x for x in ('ל״ג','ט״ז','י״ז','ע״ב','צ״א','ק״ד','ק״ל')] and H[11:16]==[f'האות {c} מהשם' for c in 'אברהם'] and H[16:20]==[f'האות {c} מ״נשמה״' for c in 'נשמה'] and H[20]=='קדיש' and H[21]=='השכבה',H)
+        ok(f'{w} personal',H[0]=='סבא אברהם ז״ל',H[0]);H=H[1:];g.click('#sd .ppl >> text=כואב היום');ok(f'{w} comfort','1201' in g.inner_text('#sd .hi2'));t=g.inner_text('#sd');ok(f'{w} final letter and name','אהבתי תורתך' in re.sub('[\u0591-\u05bd\u05bf-\u05c7]','',t) and 'אברהם בן שרה' in t and 'תְּנִיחֶנּוּ' in t)
+        g.select_option('#u','a');g.select_option('#g','n');g.select_option('#m','0');t=g.inner_text('#sd');ok(f'{w} woman, Ashkenaz, no ten','אברהם בת שרה' in t and 'שֶׁהָלְכָה' in t and 'יִתְגַּדַּל' not in t and 'בלי קדיש' in t)
+        g.select_option('#u','x');g.select_option('#m','1');ok(f'{w} unknown custom',g.locator('#sd summary').count()>=7)
+        g.select_option('#l','0');ok(f'{w} short',not any('תהילים' in x for x in g.locator('#sd h3').all_inner_texts()));g.select_option('#l','1');g.select_option('#g','z');g.select_option('#u','m')
+        g.click('#fam summary');g.fill('#r','אמא, דנה');g.click('#ra');g.fill('#r','יונתן');g.press('#r','Enter');ok(f'{w} readers',g.locator('#rs button').count()==3 and g.locator('#wh li').count()==16)
+        g.locator('#wh select').nth(0).select_option('2');g.fill('#d','2027-02-06');ok(f'{w} Shabbat note','בשבת' in g.inner_text('#dw'));g.fill('#d','2027-02-05');g.fill('#h','11:00');g.fill('#w','ירקון');ok(f'{w} no note',g.inner_text('#dw')=='')
+        m=W(g,'#iv');L=re.search(r'https://\S+',m)[0];ok(f'{w} invite','יום שישי 5.2.2027, בשעה 11:00, ירקון' in m and 'דנה' not in m.split('https')[0],m)
+        s=g.evaluate('[document.documentElement.scrollWidth,innerWidth]');ok(f'{w} width',s[0]<=s[1],s);g.screenshot(path=f's_seder_{w}.png',full_page=True)
+        c=b.new_context(viewport={'width':w,'height':844});h=c.new_page();h.on('pageerror',lambda e:er.append(str(e)));h.goto(U+'#'+L.split('#')[1]);ok(f'{w} guest',h.locator('#inv').is_visible() and not h.locator('#fm').is_visible() and h.locator('#inv .ppl button').count()==3)
+        h.click('#inv .ppl >> text=יונתן');ok(f'{w} my part','תהילים ל״ג' in h.inner_text('.hi2') and h.locator('#sd .me').count()>=4,h.inner_text('.hi2'));a=W(h,'#sd .me .btn.q');ok(f'{w} read from far','קראתי את תהילים ל״ג לעילוי נשמת אברהם בן שרה' in a,a)
+        h.screenshot(path=f's_guest_{w}.png');h.reload();ok(f'{w} remembers me',h.locator('#sd .me').count()>=4)
+        for i in range(1,h.locator('#sd .s').count()-1): h.locator('#sd .s').nth(i).locator('> .row').last.locator('> button').first.click()
+        ok(f'{w} progress',h.evaluate("(p=>p.value===p.max)(document.querySelector('#sd progress'))"))
+        ok(f'{w} the end',h.locator('#sdz').is_visible());h.fill('#lt','השנה נולד לנו נין');h.wait_for_timeout(600);ok(f'{w} letter saved','נין' in h.evaluate("localStorage.sdl"));h.evaluate("localStorage.sdl=localStorage.sdl.replace(String(new Date().getFullYear()),'2025')");h.reload();ok(f'{w} last year letter','מה שכתבתם ב-2025' in h.inner_text('#sd'));h.fill('#bt','דנה');h.fill('#bx','הסבלנות שלו');z=W(h,'#sd a.btn:has-text("לשלוח את הברכה")');ok(f'{w} blessing','דנה, ביום האזכרה' in z and 'הסבלנות שלו' in z,z)
+        h.click('.qs button >> nth=0');ok(f'{w} deed','לזכרו של אברהם בחרתי' in W(h,'#sd a:has-text("לספר לקבוצה")'));h.fill('#ct','תמיד היה לו זמן בשבילנו, גם כשלא היה לו');h.set_input_files('#cf','img/ph/dama.jpg');h.wait_for_timeout(700);h.locator('#sd canvas').screenshot(path=f's_card_{w}.png')
+        ok(f'{w} no errors',not er,er[:3]);c.close();g.close()
+    g=b.new_page(viewport={'width':390,'height':844});g.goto('http://localhost:8131/azkara/');g.fill('#azn','אברהם');g.fill('#azg','2021-02-05');g.wait_for_timeout(200);g.click('#azsd a');g.wait_for_timeout(300);ok('from the date tool',g.input_value('#n')=='אברהם' and g.input_value('#d')>'2026',g.url)
+    g.click('#go');g.emulate_media(media='print');g.pdf(path='s_seder.pdf',format='A4');b.close()
+print('RESULT',bad or 'all passed')

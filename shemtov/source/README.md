@@ -5,3 +5,6 @@
 `t_now.py`: מסך ההמתנה ו״אפשר עכשיו?״, גם כשהטלפון עובר לוואטסאפ והדף נעצר באותו רגע.
 הבדיקות צריכות `pip install 'moto[dynamodb]' boto3 playwright` ואת `tanakh.json`, שלא נמצא כאן. בונים אותו מהחבילה morphhb: `node -e "const b=require('morphhb'),o={};for(const k in b)o[k]=b[k].map(c=>c.map(v=>v.map(w=>w[0].replace(/\//g,'')).join(' ')));require('fs').writeFileSync('tanakh.json',JSON.stringify(o))"`.
 עוד בדיקות: `t_full.py` (חיפוש, אודות, חזרה, קישור חדש לחדר, שעון בחו״ל), `t_base.py` (נגישות axe, גודל שדות ולחיצה, בלי JavaScript, טלפון שוכב), `t_refs.py` (כל מראה מקום מול הטקסט).
+
+## `/seder-azkara/`: סדר האזכרה
+`seder_data.py` בונה את `seder.json` (תהילים, קי״ט לפי אותיות, קדיש, השכבה, ברכות). `sederpage.py` הוא הדף, הטופס, השאלות והמקורות. `src2/seder.js` בונה את הסדר בטלפון. השם נמצא רק אחרי `#` בקישור. הקרבה, המכתב והתמונה נשארים בטלפון ולא נכנסים לקישור. בדיקה: `python3 t_seder.py`. מה ששלנו מסומן בדף "הצעה שלנו".

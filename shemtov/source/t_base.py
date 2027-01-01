@@ -2,7 +2,7 @@
 import srv,json,sys
 from playwright.sync_api import sync_playwright
 exec(open('tm.py').read().split("words=")[0])
-PG=('/','/shem/','/bohrim/','/mishpacha/','/bracha/','/halom/','/azkara/','/kohelet/','/shemot/','/halom/shinayim/','/sipurim/','/sipurim/regel/','/hatchala/','/heder/','/heder/regel/','/404.html')+tuple(sys.argv[1:])
+PG=('/','/shem/','/bohrim/','/mishpacha/','/bracha/','/halom/','/azkara/','/seder-azkara/','/kohelet/','/shemot/','/halom/shinayim/','/sipurim/','/sipurim/regel/','/hatchala/','/heder/','/heder/regel/','/404.html')+tuple(sys.argv[1:])
 AX=open('node_modules/axe-core/axe.min.js').read()
 JS='''()=>{const o=[];for(const e of document.querySelectorAll('input,select,textarea')){const s=getComputedStyle(e);if(e.checkVisibility()&&parseFloat(s.fontSize)<16&&!['checkbox','radio','range'].includes(e.type))o.push('small field '+e.id+' '+s.fontSize)}
 for(const e of document.querySelectorAll('a,button,input,select,summary,[role=button]')){if(!e.checkVisibility())continue;const r=e.getBoundingClientRect(),d=getComputedStyle(e).display;if(!r.width||d==='inline')continue;if(r.height<32||r.width<24)o.push('small target '+e.tagName+' '+(e.textContent||e.id).trim().slice(0,24)+' '+Math.round(r.width)+'x'+Math.round(r.height))}
