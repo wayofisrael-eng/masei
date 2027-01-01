@@ -12,6 +12,7 @@ CSS='''.sdr{--gap:14px}.sdr [hidden]{display:none!important}.sdr .bx{background:
 .sdr .bar{position:sticky;top:53px;z-index:6;background:var(--sky);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:22px}.sdr .bar progress{flex:1;height:12px;accent-color:#ffd257;min-width:80px}.sdr .bar button{min-height:44px;padding:6px 14px}
 .sdr .s{scroll-margin-top:130px;background:var(--klaf);color:var(--ink);border-radius:22px;padding:18px;margin-top:16px}.sdr .s h3{font-size:clamp(25px,6.6vw,31px);font-weight:900}.sdr .s p{max-width:none;margin-top:8px}.sdr .s.dn{opacity:.72}.sdr .s.me{box-shadow:0 0 0 4px var(--oil)}
 .sdr .rd{display:inline-block;background:#16233f;color:#fff;border-radius:99px;padding:5px 14px;font-weight:600;font-size:16px;margin-bottom:8px}.sdr .s.me .rd{background:var(--oil);color:var(--ink)}
+.sdr.per>h1,.sdr.per>.lead,.sdr.per>.noprint{display:none}.sdr .pm{font-size:clamp(25px,7vw,34px)!important;line-height:1.5!important;white-space:pre-line}.sdr .pw{font-size:19px;white-space:pre-line}.sdr .pvw{border:2px dashed #16233f66;border-radius:18px;padding:16px;margin-top:16px;scroll-margin-top:70px}.sdr textarea{width:100%}.sdr #p_er{color:#8a1f11;font-weight:600}
 .sdr .ps{font:500 calc(clamp(22px,6vw,26px)*var(--z,1))/1.8 "Frank Ruhl Libre",David,serif;margin:12px 0}.sdr .ps sup{font:400 12px Rubik,Arial;color:#6a6250;margin-inline-end:3px;vertical-align:.5em;line-height:0}.sdr .ps .nm{background:#ffe9a8;border-radius:6px;padding:0 5px}
 .sdr .ot{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start}.sdr .ot>b{font:900 50px/1 "Frank Ruhl Libre",serif;color:#8a6a00;text-align:center;padding-top:10px}
 .sdr .kd{list-style:none;padding:0;margin:12px 0}.sdr .kd li{padding:8px 0;border-top:1px solid #16233f1c}.sdr .kd .ps{margin:0}.sdr .kd i{font:600 16px Rubik,Arial;font-style:normal;color:#0d6847;display:block}
@@ -31,7 +32,7 @@ FAQ=[
 ('נשים ובנות משתתפות?',f'<p>קוראות תהילים ומדליקות נר כמו כולם. על אמירת קדיש של בת על אביה או אמה יש דעות שונות, ולכן שואלים את הרב שלכם. {S("https://www.ynet.co.il/article/4231877","הרב שמואל שפירא, ynet")}</p>'),
 ('להביא ילדים?',f'<p>אין איסור. יש שנוהגים לא להביא ילדים קטנים לבית העלמין, וכדאי לחשוב אם זה יפחיד אותם. {S(Y+"?id=144168","אתר ישיבה")} ילד שנשאר בבית יכול לקרוא אות אחת משם, או לספר מה הוא זוכר.</p>'),
 ('כהן במשפחה',f'<p>כהן לא מתקרב לקבר פחות מארבע אמות, בערך שני מטרים, גם לא של הוריו, ולא עומד מתחת לעץ שמעל קבר. יש בתי עלמין עם שביל לכוהנים. אם אין, קורא מבחוץ או מהבית. בת כהן ואשת כהן נכנסות. {S(Y+"6663","אתר ישיבה")} {S(Y+"1608","ועוד תשובה")}</p>'),
-('לא כולם במשפחה מדברים',f'<p>זה קורה. הרב אריאל כותב שאין חובה לעלות יחד, ושכבוד הנפטר הוא שהמשפחה תתכנס כולה. {S(Y+"24756","אתר ישיבה")} אפשר להתחיל קטן: לשלוח גם להם את ההזמנה, עם חלק משלהם לקרוא. גם מרחוק.</p>'),
+('לא כולם במשפחה מדברים',f'<p>זה קורה. הרב אריאל כותב שאין חובה לעלות יחד, ושכבוד הנפטר הוא שהמשפחה תתכנס כולה. {S(Y+"24756","אתר ישיבה")} אפשר להתחיל קטן. מתחת לטופס למעלה יש ״הזמנה אישית״: קישור לאדם אחד, שנפתח בזיכרון טוב, ושכל תשובה עליו טובה.</p>'),
 ('קבורים שם שניים, למשל סבא וסבתא',f'<p>ראוי לקרוא כמה פרקי תהילים גם ליד השני, ולהניח אבן על כל קבר. {S(Y+"69920","אתר ישיבה")}</p>'),
 ('למה שמים אבן?',f'<p>״משום כבוד המת, להראות שהוא היה על קברו.״ {S("https://he.wikisource.org/wiki/שולחן_ערוך_אורח_חיים_רכד_יב","באר היטב, אורח חיים רכד")} פרחים? מי שרוצה לתת משהו לזכרו, נותן במקומם צדקה. {S(CH+"1935872","חב״ד")}</p>'),
 ('לא יודעים את שם האם או האב',f'<p>אצל רוב הספרדים מזכירים את שם האם, ואצל אשכנזים ויוצאי תימן את שם האב. אלה מנהגים, וזה לא מעכב. לא ידוע שם האם? נהוג לומר ״בן שרה״ או ״בת שרה״. {S(Y+"140877","אתר ישיבה")} {S(Y+"49456","ועוד תשובה")}</p>'),
@@ -61,7 +62,16 @@ def body(host):
 <div class="add"><input id="r" maxlength="20" aria-label="שם פרטי של משתתף" placeholder="שם פרטי, למשל: דנה"><button type="button" id="ra">להוסיף</button></div><div class="ppl" id="rs"></div>
 <ul class="who" id="wh"></ul>
 <div class="g2"><label>תאריך<input id="d" type="date"></label><label>שעה<input id="h" type="time"></label><label class="w">איפה נפגשים<input id="w" maxlength="60" placeholder="למשל: בית העלמין ירקון, שער 2"></label></div><p id="dw" role="status"></p>
-<div class="row"><a class="btn go" id="iv" target="_blank" rel="noopener">לשלוח למשפחה בוואטסאפ</a><button type="button" class="q" id="ic">להעתיק את הקישור</button></div><p class="src">השמות נמצאים רק בקישור ובטלפון שלכם. הם לא נשמרים אצלנו. מי שיש לו הקישור רואה אותם.</p></details></form>
+<div class="row"><a class="btn go" id="iv" target="_blank" rel="noopener">לשלוח למשפחה בוואטסאפ</a><button type="button" class="q" id="ic">להעתיק את הקישור</button></div><p class="src">השמות נמצאים רק בקישור ובטלפון שלכם. הם לא נשמרים אצלנו. מי שיש לו הקישור רואה אותם.</p></details>
+<details id="per"><summary>הזמנה אישית, למי שקשה לו לבוא</summary>
+<span class="nk">הצעה שלנו, לא חלק מהסדר</span><p>יש מי שמעדיף לבוא לבד, ויש מי שהתרחק. זה קישור לאדם אחד. הוא נפתח בזיכרון טוב, והתשובה יכולה להיות כל דבר: לבוא ביחד, לבוא לבד, לקרוא מהבית, לכתוב זיכרון, או לא הפעם.</p>
+<ol class="stq"><li><div>כותבים דבר אחד טוב שזכור לכם.</div></li><li><div>בוחרים משפט מוכן, או כותבים לבד.</div></li><li><div>רואים מה יופיע אצל מי שמקבל, ואז שולחים.</div></li></ol>
+<div class="g2"><label>למי<input id="p_to" maxlength="20" placeholder="שם פרטי"></label><label>הפנייה<select id="p_tg"><option value="z">לגבר</option><option value="n">לאישה</option></select></label><label>ממי<input id="p_fr" maxlength="20" placeholder="השם שלכם"></label><label>השולח או השולחת<select id="p_sg"><option value="z">גבר</option><option value="n">אישה</option></select></label>
+<label class="w"><span id="p_ml">דבר אחד טוב שזכור לכם</span><textarea id="p_me" rows="3" maxlength="220" placeholder="למשל: בכל יום שישי היה מתקשר לשאול אם אכלנו"></textarea></label></div>
+<h3>למה זה חשוב לי</h3><div class="qs" id="p_ch"></div><label>אפשר לשנות, או לכתוב לבד<textarea id="p_wy" rows="3" maxlength="260"></textarea></label>
+<p id="p_er" role="status"></p><div class="row"><button type="button" id="p_see">לראות מה יופיע</button><a class="btn go" id="p_go" href="#" target="_blank" rel="noopener">לשלוח בוואטסאפ</a><button type="button" class="q" id="p_cp">להעתיק את ההודעה</button></div>
+<p>כדאי לשלוח פעם אחת, בלי תזכורות, ועדיף שישלח מי שהקשר איתו הכי רגוע. התאריך והמקום נלקחים מ״להזמין את המשפחה״, אם מילאתם.</p><p class="src">מה שכתבתם נמצא רק בקישור ובטלפון שלכם, ולא נשמר אצלנו. לא תקבלו סימן שהקישור נפתח.</p>
+<div id="p_v" class="pvw" hidden></div></details></form>
 <div id="sd"></div>
 <div class="noprint"><div class="lt"><h2>הסדר בקצרה</h2><ol class="stq">{short}</ol></div>
 <h2>שאלות שכולם שואלים</h2>{''.join(f'<details><summary>{q}</summary>{a}</details>' for q,a in FAQ)}
