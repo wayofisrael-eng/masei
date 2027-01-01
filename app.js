@@ -13,7 +13,7 @@
   const okP = q => Array.isArray(q) && q.length >= 2 && q[0] != null && q[1] != null && isFinite(+q[0]) && isFinite(+q[1]) && Math.abs(+q[0]) <= 180 && Math.abs(+q[1]) <= 90;
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
   const TERMS = window.MASEI_TERMS || { v: 1, date: '', sections: [] }, TERMS_V = TERMS.v, GAP_M = 300, LIRI = '972535547113';
-  const APP_V = '0.49';
+  const APP_V = '0.50';
   const FRAMED = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();   // inside the Claude viewer: no GPS, no service worker, no saved map
   const CAR = !FRAMED && window.MaseiHost && window.MaseiHost.car === true ? window.MaseiHost : null;      // the car's own screen (Android Auto): this page draws the map alone, and the words go to the car (see "the car's screen")
   const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|musical_ly|TikTok/i.test(navigator.userAgent || '');          // a browser inside another app: it keeps little, and cannot be added to the home screen
@@ -478,7 +478,7 @@
     document.documentElement.style.setProperty('--bh', low ? lowH + 'px' : half ? (rt ? '56dvh' : '46dvh') : fitB ? sheet.style.getPropertyValue('--dh') || '190px' : '132px'); if (rt) rtTop();
   }
   function driveH() {                                // the drive's low board is exactly as tall as its numbers and buttons, with whatever line is above them
-    const e = view.querySelector('#navWaze:not([hidden])') || view.querySelector('.navacts'); if (!e) return;
+    const e = view.querySelector('#navWaze:not([hidden])') || view.querySelector('.navsee') || view.querySelector('.navacts'); if (!e) return;
     sheet.style.setProperty('--dh', Math.round(Math.min(innerHeight * 0.7, e.offsetTop + e.offsetHeight - view.offsetTop + 28 + 12)) + 'px');
   }
   new MutationObserver(() => { if (sheet.classList.contains('fit')) driveH(); }).observe(view, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
@@ -2961,7 +2961,7 @@
   async function rideSend(b) { rideRead(); const tr = state.trip; b.disabled = true; const q = await ridePack(tr, RFB); if (!q) { b.disabled = false; return toast('הנסיעה קצרה או מפותלת מדי לשליחה.', 3600); } tr.sh = { id: q.id, tok: q.tok }; tripKeep(tr); await rideQ(q); toast(LS.arr('masei.ridew').some(x => x.id === q.id) ? 'נשמר. יישלח לבד כשתהיה קליטה.' : 'נשלח. תודה.', 3600); tripView(tr, state.tripFrom); }
   async function rideDel() { const tr = state.trip; if (!tr || !tr.sh) return; LS.set('masei.ridew', LS.arr('masei.ridew').filter(x => x.id !== tr.sh.id)); try { await srvCall('/ride', { id: tr.sh.id, tok: tr.sh.tok, del: 1 }); } catch (e) { return toast('אין קליטה עכשיו. מנסים שוב מאוחר יותר.', 3600); } delete tr.sh; tripKeep(tr); toast('נמחק מהשרת.', 2600); rideFb(true); }
   // what a drive that ended leads to: telling the next driver, and the nonprofit's own trips and rescuers
-  function tripNext(tr) { const r = state.routes.find(x => x.id === tr.rid), S = r && passSubj({ r }); return `<h3>ומה הלאה?</h3><ul class="list">${S && SRV ? know2('passtrip', 'לספר למי שיבוא אחריכם', 'באיזה רכב עברתם ומה היה בדרך. ארבע לחיצות') : ''}${SRV ? know2('mis', 'מה עוד חסר במפה', 'מקומות באזור שעוד אין להם תמונה') : ''}${know2('goboard', 'לנסוע איתנו', 'הטיולים של העמותה ב-2027')}${SRV ? know2('rescues', 'להצטרף למחלצים', 'יש לכם 4X4 וזמן לעזור? ככה זה נראה') : ''}</ul>`; }
+  function tripNext(tr) { const r = state.routes.find(x => x.id === tr.rid), S = r && passSubj({ r }); return `<h3>ומה הלאה?</h3><ul class="list">${S && SRV ? know2('passtrip', 'לספר למי שיבוא אחריכם', 'באיזה רכב עברתם ומה היה בדרך. ארבע לחיצות') : ''}${SRV ? know2('mis', 'מה עוד חסר במפה', 'מקומות באזור שעוד אין להם תמונה') : ''}${know2('goboard', 'לנסוע איתנו', 'הטיולים של העמותה ב-2027')}${SRV ? know2('rescues', 'להצטרף למחלצים', 'יש לכם 4X4 וזמן לעזור? ככה זה נראה') : ''}${reviewRow()}</ul>`; }
   const know2 = (a, t, x) => `<li><button class="row" data-act="${a}"><span><b>${t}</b><small>${x}</small></span><span class="chev">‹</span></button></li>`;
   function tripLogView() {
     cur = tripLogView; const ts = tripList();
@@ -4883,10 +4883,53 @@
     e.innerHTML = `<button class="tb" data-act="tipopen" aria-expanded="false">${icon}<span><small>${small}</small><b>${esc(name)}</b>${note ? `<em>${esc(note)}</em>` : ''}</span></button><button class="tx" data-act="tipx" aria-label="סגירה">${XI}</button><u></u>`;
     { const b = $('#navTop').getBoundingClientRect(); if (b.height) e.style.top = Math.round(b.bottom + 8) + 'px'; } document.body.classList.add('tip'); document.body.style.setProperty('--tiph', e.offsetHeight + 'px'); tipT = setTimeout(tipHide, ms);
   }
+  // ---------- what there is to see on this way (0.50; Idan, 1.1.2027: on the way to a point he saw nothing of interest). Names on the map itself a few kilometres ahead, a short card before each of the better ones, all of them in one list, and one touch to share.
+  const SEEK = { waterfall: 9, view: 8, spring: 7, fort: 7, cave: 6, ruins: 6, well: 5, picnic: 4, memorial: 3 }, SEE_M = 1500; let seeMk = [];
+  const seeIcon = o => o.rs ? `<i class="ki seers"><svg viewBox="0 0 24 24">${G.hand || G.info}</svg></i>` : kindIcon(o.k === 'spot' ? 'point' : o.k);
+  const seeKind = o => o.rs ? 'חילצנו כאן באזור' : o.k === 'her' ? 'מקום מהמקרא' : o.k === 'spot' ? 'מקום שצילמנו' : KHE[o.k] || 'מקום ליד הדרך';
+  async function seeLoad(n) {
+    if (CAR || n.seeR === n.r || n.pre) return; const r = n.seeR = n.r; n.see = []; seeDraw(null); if (n.main || state.opts.wayPts === false) return;
+    await Promise.all([nsReady(), ensureRs(), ensureHer()].map(x => Promise.resolve(x).catch(() => 0))); if (state.nav !== n || n.r !== r) return;
+    const [[bw, bs], [be, bn]] = r.bbox, out = [], box = (p, m) => p[0] > bw - m && p[0] < be + m && p[1] > bs - m && p[1] < bn + m, shut = p => (zonesAt(p) || []).some(z => z.t === 'mil' || z.t === 'A' || z.t === 'B'), end = r.cum[r.cum.length - 1];
+    const add = (name, k, p, note, w, max, x) => { if (!name || !okP(p) || !box(p, 0.045) || shut(p)) return; const q = project(r, p); if (q.d > max || r.gapSeg[q.i] || r.dest && end - q.s < 60) return; if (out.some(o => hav(o.p, p) < 200 || o.name === name && hav(o.p, p) < 1500)) return; const side = waySide(r, q, p); out.push(Object.assign({ name: String(name).slice(0, 60), k, p, note: String(note || '').slice(0, 220), w, s: q.s, d: q.d, side: side === 'על הדרך' ? '' : side }, x)); };
+    for (const x of SP || []) add(x.n, 'spot', x.p, x.t, 12, SEE_M); for (const x of HER && state.opts.her !== false ? HER.list : []) if (herShown(x) && x.c > 0 && x.t !== 'r') add(x.h, 'her', x.p, x.r, 9, 4000, { her: x.id });
+    for (const x of RS ? RS.s : []) if (okP(x.p)) add('חילוץ: ' + x.t, 'rs', x.p, `${x.a}. ${x.x}`, 8, 4000, { rs: 1 });
+    if (IDX) for (const x of IDX.e) { const k = IDX.k[x[1]]; if (!SEEK[k] || !x[0] || !/[א-ת]/.test(x[0]) || NSPLAIN.test(x[0].trim()) || k === 'memorial' && /\d/.test(x[0]) || !box([x[2], x[3]], 0.02)) continue; const d = detOf({ name: x[0], kind: k, p: [x[2], x[3]] }); if (d && /^(private|no|military)$/.test(d.a || '')) continue; add(dn(x[0], k), k, [x[2], x[3]], d && d.d || '', SEEK[k] + (d && d.d ? 2 : 0), k === 'memorial' || k === 'picnic' ? 500 : SEE_M); }
+    const keep = []; for (const o of out.sort((a, b) => b.w - a.w || a.d - b.d)) if (keep.filter(q => Math.abs(q.s - o.s) < 1000).length < 2) keep.push(o);      // two in a kilometre are enough for someone who drives
+    n.see = keep.sort((a, b) => a.s - b.s); seeDraw(n); seeBtn(n);
+  }
+  const seeNext = n => (n.see || []).filter(o => o.s > n.s - 150);
+  function seeDraw(n) {
+    const L = n ? seeNext(n).filter(o => o.s - n.s < 7000).slice(0, 7) : []; seeMk = seeMk.filter(m => L.includes(m.o) || (m.m.remove(), false));
+    for (const o of L) { if (seeMk.some(m => m.o === o)) continue; const d = document.createElement('button'); d.className = 'seemk' + (o.rs ? ' rs' : ''); d.innerHTML = `<i></i><b>${esc(o.name.replace(/^חילוץ: /, ''))}</b>`; d.onclick = e => { e.stopPropagation(); seeCard(o); }; const m = mark(d, o.p, seeKind(o) + ': ' + o.name, { anchor: 'top', offset: [0, -7] }); d.setAttribute('role', 'button'); seeMk.push({ o, m }); }
+  }
+  function seeBtn(n) { const b = $('#seeN'); if (!b) return; const k = seeNext(n).length; b.textContent = k ? `מה בדרך · ${k}` : 'מה בדרך'; }
+  function seeCard(o, ms) { const n = state.nav, m = n ? o.s - n.s : 0, go = n && n.gps && !n.main && !o.rs && n.r.cat !== 'trail'; pinP = { p: o.p, name: o.name, k: o.k, note: o.note }; pinCard(`<small>${seeKind(o)} · ${m > 40 ? 'בעוד ' + fmtD(m / 1000) : 'ממש לידכם'}${o.side ? ', ' + o.side : ''}${o.d > 150 && !o.rs ? ', ' + fmtD(o.d / 1000) + ' מהדרך' : ''}</small><b>${esc(o.name)}</b>${o.note ? `<em>${esc(o.note)}</em>` : ''}<div class="pkb">${go ? '<button class="y" data-act="pingo">לנסוע לשם</button>' : ''}<button data-act="nslater">לפעם הבאה</button></div>`, ms || 14000); }
+  function seeAhead(n) {                             // one card at a time, never just before a turn; and at a stop, once in a drive, one thing that can be done with one touch
+    const now = Date.now(); if (CAR || !n.gps || now - (n.seeT || 0) < 2000) return; n.seeT = now; seeLoad(n); if (!n.see) return; seeDraw(n); seeBtn(n); if (n.main || state.opts.wayPts === false || state.strip || cur !== navBar || !$('#toast').hidden || !$('#navCard').hidden) return;
+    const v = state.spd || 0; if (v > 0.8) n.still = 0; else n.still = n.still || now; if (n.still && now - n.still > 5000 && now - n.t0 > 60000 && !n.hint && !LS.obj('masei.hints')[hintNow()]) { n.hint = 1; return hintShow(); }
+    if (now - n.t0 < 15000 || now - (n.seeAt || n.nsAt || 0) < 75000 || now - (n.nsAt || 0) < 60000) return; const turn = n.r.turns.find(t => t.s > n.s + 4); if (turn && turn.s - n.s < Math.max(150, turnNear() * 1.5)) return;
+    const o = seeNext(n).filter(q => !q.said && (q.d <= SEE_M || q.rs) && !(n.ns || []).some(z => z.said && hav(z.p, q.p) < 200) && q.s - n.s > Math.max(80, v * 6) && q.s - n.s < Math.max(700, v * 45)).sort((a, b) => b.w - a.w)[0]; if (!o) return;
+    o.said = 1; n.seeAt = now; seeCard(o, 11000); if (!o.her) sayAfter(`בעוד ${mSay(o.s - n.s)}${o.side ? ' ' + o.side : ''}, ${o.rs ? 'באזור הזה חילצנו' : (KHE[o.k] && !o.name.includes(KHE[o.k]) ? KHE[o.k] + ', ' : '') + o.name}.`, 2);      // a place from the Bible has a voice of its own, when it is beside the car
+  }
+  const HINTS = [['eta', 'מחכים לכם?', 'שולחים מתי תגיעו, בנגיעה אחת.', 'etashare', 'לשלוח'], ['rep', 'ראיתם משהו בדרך?', 'בור, שער או בוץ. מי שאחריכם יראה את זה.', 'report', 'דיווח'], ['near', 'מי עוד נוסע כאן?', 'רואים נהגים קרובים, רק אם שניכם הסכמתם.', 'near', 'לראות']], hintNow = () => (HINTS.find(h => !LS.obj('masei.hints')[h[0]] && (h[0] === 'eta' || SRV)) || [''])[0];
+  function hintShow() { const h = HINTS.find(x => x[0] === hintNow()); if (!h) return; const o = LS.obj('masei.hints'); o[h[0]] = Date.now(); LS.set('masei.hints', o); pinCard(`<small>בזמן שעומדים</small><b>${h[1]}</b><em>${h[2]}</em><div class="pkb"><button class="y" data-act="${h[3]}">${h[4]}</button></div>`, 12000); }
+  function seeView() {
+    const n = state.nav; if (!n) return home(); cur = seeView; const L = seeNext(n);
+    view.innerHTML = `${backTo()}<h2>מה בדרך</h2><p class="sub">${L.length ? 'לפי הסדר שבו תעברו לידם. נוגעים, והמקום נפתח במפה.' : n.see ? 'לא מצאנו מקום עם שם ליד הדרך הזאת.' : 'מחפש…'}</p><ul class="list">${L.slice(0, 30).map(o => `<li><button class="row" data-act="seeon" data-v="${n.see.indexOf(o)}">${seeIcon(o)}<span><b>${esc(o.name)}</b><small>${seeKind(o)} · ${o.s - n.s > 40 ? 'בעוד ' + fmtD((o.s - n.s) / 1000) : 'לידכם'}${o.side ? ', ' + o.side : ''}</small></span><span class="chev">‹</span></button></li>`).join('')}</ul><ul class="list">${know2('steps', 'כל הפניות והדרך', 'גם דלק, מעברי מים וקטעים קשים')}</ul>`; snap('half'); view.scrollTop = 0;
+  }
+  function seeOn(i) { const n = state.nav, o = n && (n.see || [])[+i]; if (!o) return; navBar(); n.free = true; n.freeT = Date.now(); navFabs(); map.flyTo({ center: o.p, zoom: 14.5, pitch: 0, duration: 900 }); seeCard(o, 20000); }
+  const etaText = n => { const m = etaMin(n), to = n.r.dest ? 'ל' + (n.r.dest.q || n.r.dest.name || n.r.name).replace(/^ל(?=[א-ת]{3})/, 'ל') : 'במסלול ' + n.r.name; return `אני בדרך${n.r.dest ? ' ' + to : ' ' + to}. ${n.off > 300 ? '' : `לפי מסעי, הגעה בערך ב-${HM(new Date(Date.now() + m * 60000))}. `}נשארו ${fmtKm(Math.max(0, (n.r.cum[n.r.cum.length - 1] - n.s) / 1000))} ק"מ.\n\nמסעי · ניווט השטח של עמותת ידיעת דרך ישראל\n${APP_URL}`; };
+  function etaShare() { const n = (state.nav && state.nav.gps) ? state.nav : null; tipHide(); if (!n) return; srvCount('share'); sendText('אני בדרך', etaText(n)); }
+  function joinView() {                              // everything that connects this drive to other people, in one place
+    const n = state.nav; if (!n) return home(); cur = joinView; const r = selRoute(), live = SRV && r && !r.temp && !r.dest && !REST.on, row = (a, t, x) => know2(a, t, x);
+    view.innerHTML = `${backTo()}<h2>שיתוף וחיבור</h2><p class="sub">בעצירה, או מי שיושב ליד הנהג.</p><ul class="list">${row('etashare', 'מתי אני מגיע', 'הודעה עם שעת ההגעה והמרחק שנשאר')}${row('here', 'איפה אני עכשיו', 'נ"צ וקישור, לשליחה')}${live ? row('live', liveOn() ? 'הבית רואה איפה אתם' : 'שיראו איפה אני על המפה', 'עד סוף הנסיעה, ורק מי שקיבל את הקישור') : ''}${SRV ? row('near', 'מי עוד נוסע לידי', 'רק מי שהסכים, ואפשר להגיד שלום') + row('grp', 'נסיעה עם חברים', 'כל הרכבים רואים זה את זה על המפה') + row('rescues', 'קריאות חילוץ עכשיו', 'אולי אתם קרובים ויכולים לעזור') : ''}${SRV && !misAlone() ? row('duel', 'למי שלא נוהג: משחק ומשימות', 'צילום מקומות שעוד אין להם תמונה') : ''}</ul>`; snap('half'); view.scrollTop = 0;
+  }
+  const REVIEW = 'https://search.google.com/local/writereview?placeid=ChIJlXEZO_8x0GARupD8ZWX1MfQ', reviewRow = () => FRAMED || CAR ? '' : `<li><a class="row" href="${REVIEW}" target="_blank" rel="noopener"><span><b>לכתוב על העמותה בגוגל</b><small>מכל מי שהכיר אותנו. כמה מילים עוזרות לאנשים תקועים למצוא אותנו</small></span><span class="chev">‹</span></a></li>`;
   const wayWhen = (n, o) => { const d = o.s - n.s; return (d > 40 ? `בעוד ${fmtD(d / 1000)}` : d > -60 ? 'כאן' : `לפני ${fmtD(-d / 1000)}`) + (o.side ? `, ${o.side}` : '') + (o.t === 'poi' && o.n ? ` · ${KHE[o.k] || ''}` : ''); };
   function wayShow(n, o, ms) { tipShow(wayIcon(o), wayWhen(n, o), wayName(o), wayNote(o), ms || 10000); }
   function wayAhead(n) {                             // one thing at a time: what matters for the driving first, then what is worth a look
-    const now = Date.now(); if (now - (n.wayT || 0) < 900) return; n.wayT = now; smartNote(n); nsAhead(n);
+    const now = Date.now(); if (now - (n.wayT || 0) < 900) return; n.wayT = now; smartNote(n); nsAhead(n); seeAhead(n);
     if (!n.way || !n.way.length || state.opts.wayPts === false || !$('#toast').hidden || !$('#navCard').hidden) return;
     const v = n.gps ? state.spd || 0 : 9, reach = Math.max(300, Math.min(700, v * 30)), c = n.way.filter(o => o.t !== 'grade' && !n.waySaid.has(o) && o.s - n.s > (o.t === 'poi' ? 25 : -60) && o.s - n.s < (o.t === 'poi' ? reach : 350)); if (!c.length) return;
     const hot = c.find(o => o.t !== 'poi'), poi = c.filter(o => o.t === 'poi').sort((a, b) => b.w - a.w)[0], o = hot || poi;
@@ -5225,9 +5268,9 @@
     cur = navBar;
     view.innerHTML = `${n.gps && liveOn() ? '<div class="livebar"><span>הבית רואה איפה אתם</span><button data-act="livestop">להפסיק</button></div>' : ''}${gBar()}<div id="navStrip" class="navstrip" hidden></div><div id="navHer" class="navher" hidden></div>${n.main && n.back ? `<div class="stage to"><b>${n.back === 'pt' ? 'אל הנקודה שסימנתם' : n.back === 'join' ? 'חזרה למסלול' : 'מעקף'}</b><span>ומשם ממשיכים: ${esc(n.main.name)}</span></div>` : n.main ? `<div class="stage to"><b>שלב 1 מתוך 2: אל המסלול</b><span>אחר כך: ${esc(n.main.name)}, ${fmtKm(n.main.km)} ק"מ</span></div>` : n.two ? `<div class="stage"><b>שלב 2 מתוך 2: המסלול</b><span>${esc(n.r.name)}</span></div>` : ''}<div class="navbar">${n.gps ? `<div class="eta"><div class="num" id="navEta">–</div><small id="navMin">הגעה</small></div>` : `<div><div class="num">פי 6</div><small>הדגמה מואצת</small></div>`}<div><div class="num" id="navLeft">${fmtKm((n.r.cum[n.r.cum.length - 1] - n.s) / 1000)}</div><small>${n.main ? 'ק"מ להתחלה' : 'ק"מ נשארו'}</small></div>
       <div id="altBox"${n.r.prof.some(p => p[1] != null) ? '' : ' hidden'}><div class="num" id="navAlt">–</div><small>מ' גובה</small></div></div>
-      <div class="navacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="nsos" data-act="rescue">${I.sos}<span>חילוץ</span></button><button class="stop" data-act="stop" aria-label="עצור: סיום הנסיעה">${XI}</button></div>
+      <div class="navacts"><button class="rep" data-act="report">${I.rep}<span>דיווח</span></button><button class="nsos" data-act="rescue">${I.sos}<span>חילוץ</span></button><button class="stop" data-act="stop" aria-label="עצור: סיום הנסיעה">${XI}</button></div>${n.gps && !CAR ? '<div class="navsee"><button data-act="see"><span id="seeN">מה בדרך</span></button><button data-act="join">שיתוף וחיבור</button></div>' : ''}
       ${n.gps && n.r.dest && !FRAMED ? `<a id="navWaze" class="btn2 navwaze" target="_blank" rel="noopener" href="${esc(wazeTo(n.r.dest.p, n.r.dest.q))}"${n.exitSaid ? '' : ' hidden'}>הגעתם לכביש: ממשיכים ב-Waze</a>` : ''}${rideHTML()}${n.gps && n.r.dest && !n.main && !FRAMED ? '<button class="btn2" data-act="altsnav" style="margin-top:12px">דרכים נוספות</button>' : ''}${n.gps ? '<div class="two" style="margin-top:12px"><button class="btn2" data-act="goback">חזרה באותה דרך</button><button class="btn2" data-act="here">איפה אני: נ"צ ושיתוף</button></div>' + (SRV && !CAR && !misAlone() ? '<button class="btn2" data-act="duel" style="margin-top:8px">למי שלא נוהג: משחק ומשימות</button>' : '') : ''}`;
-    snap('peek'); rideDraw(n); stripDraw(); navFabs(); etaDraw(n); wayLoad(n); if (n.gps && !n.r.tp) paceLine(n.r).then(() => { if (state.nav === n) etaDraw(n); }).catch(() => 0);
+    snap('peek'); rideDraw(n); stripDraw(); navFabs(); etaDraw(n); wayLoad(n); seeLoad(n); seeBtn(n); if (n.gps && !n.r.tp) paceLine(n.r).then(() => { if (state.nav === n) etaDraw(n); }).catch(() => 0);
   }
   function mkLive(n) {                               // which marking the vehicle is following right now, by the map
     const now = Date.now(), e = $('#navMk'); if (!e || now - (n.mkT || 0) < 2500) return; n.mkT = now; const at = n.gps ? state.pos : n.p; if (n.free || !at || map.getZoom() < 13.5) return;
@@ -5251,7 +5294,7 @@
     a.textContent = HM(new Date(Date.now() + m * 60000)); b.textContent = 'הגעה, עוד ' + (m < 1.5 ? 'דקה' : m < 60 ? Math.round(m) + " דק'" : durHM(m / 60) + " שע'");
   }
   function stopNav(done) {
-    const n = state.nav; if (!n) return; n.fin = !!done; camClose(); state.nav = null; if (CAR) carEnd(!!done); if (n.gps && liveOn()) { state.wasLive = 1; liveStop(); } state.noAuto = (n.main || n.r).id; LS.set('masei.navdraft', null); const inLeg = !!n.main; if (inLeg) { n.r = n.main; n.main = null; } setLeg(null); wayDraw(null); tipHide(); { const g = (n.trAll || []).concat(n.tr || []); state.trail = n.gps && g.length > 5 ? { id: 't' + n.t0, pts: g } : null; } setTimeout(restCheck, 400); stripSet(null); doneDraw(null); navFabs(); if (n.gps) gAfter(!!done);
+    const n = state.nav; if (!n) return; n.fin = !!done; camClose(); state.nav = null; if (CAR) carEnd(!!done); if (n.gps && liveOn()) { state.wasLive = 1; liveStop(); } state.noAuto = (n.main || n.r).id; LS.set('masei.navdraft', null); const inLeg = !!n.main; if (inLeg) { n.r = n.main; n.main = null; } setLeg(null); wayDraw(null); seeDraw(null); tipHide(); { const g = (n.trAll || []).concat(n.tr || []); state.trail = n.gps && g.length > 5 ? { id: 't' + n.t0, pts: g } : null; } setTimeout(restCheck, 400); stripSet(null); doneDraw(null); navFabs(); if (n.gps) gAfter(!!done);
     if (n.lost) clearInterval(n.lost);
     if (puck) puck.remove(); $('#navTop').hidden = true; $('#navTop').classList.remove('off'); $('#fabs').hidden = false; document.body.classList.remove('driving');
     if (!state.rec) awake(false);
@@ -5826,7 +5869,7 @@
       case 'rename': renameView(); break;
       case 'rensave': { const q = selR(), v = (($('#rnIn') || {}).value || '').trim().slice(0, 60); if (!q || !q.mine) break; if (!v) { toast('כותבים שם.'); break; } q.name = v; const k = saveMine(); refreshData(); openRoute(q.id, true); toast(k ? 'השם נשמר.' : 'במכשיר אין מקום לשמור.', 2400); break; }
       case 'goback': goBack(t); break;
-      case 'here': hereView(); break;
+      case 'here': hereView(); break; case 'see': seeView(); break; case 'seeon': seeOn(t.dataset.v); break; case 'join': joinView(); break; case 'etashare': etaShare(); break;
       case 'heresend': if (state.pos) sendText('המיקום שלי', hereTxt()); break;
       case 'herecopy': (navigator.clipboard && state.pos ? navigator.clipboard.writeText(hereTxt()) : Promise.reject()).then(() => toast('המיקום הועתק.', 2400), () => toast('ההעתקה חסומה כאן.')); break;
       case 'navresume': navResume(); break;
