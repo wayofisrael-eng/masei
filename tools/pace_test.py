@@ -21,9 +21,8 @@ async def main():
             await ev("ms => { window.__off += ms; }", (q[2] - last) * 1500); last = q[2]; await c.set_geolocation({'latitude': q[1], 'longitude': q[0], 'accuracy': 6}); await g.wait_for_timeout(170)
             if i == len(pts) // 2: mid = [await mins(), round((pts[-1][2] - q[2]) / 60, 1)]
         ok('in the middle of a slow drive what is left is told longer than the map says', isinstance(mid[0], int) and mid[0] > mid[1] * 1.05, mid)
-        await ev("document.querySelector('[data-act=navstop], [data-act=navend], [data-act=navx]').click()"); await g.wait_for_timeout(1500); P = await ev("localStorage.getItem('masei.pace')"); 
-        if not P: await ev("[...document.querySelectorAll('#view button')].filter(b => /סיום|לסיים|לעצור/.test(b.innerText))[0]?.click()"); await g.wait_for_timeout(1500); P = await ev("localStorage.getItem('masei.pace')")
+        end = await ev(f"{S}.nav.r.flat[{S}.nav.r.flat.length - 1]"); await ev("() => { window.__off += 40000; }"); await c.set_geolocation({'latitude': end[1], 'longitude': end[0], 'accuracy': 6}); await g.wait_for_timeout(4000); P = await ev("localStorage.getItem('masei.pace')")
         J = json.loads(P or '{}'); k = J.get('k', {}); r = sum(v[1] for v in k.values()) / max(1, sum(v[0] for v in k.values())); ok('what it took is kept: about one and a half of what was expected', 1.25 < r < 1.75 and len(J.get('log', [])) == 1, (P, r))
-        q = await ev("localStorage.getItem('masei.rideq')"); post = await go(False); mm = lambda t: int(''.join(ch for ch in t if ch.isdigit())); ok('the next drive to the same place is told longer, and not wildly so', mm(pre) < mm(post) <= mm(pre) * 1.4, (pre, post))
+        q = await ev("localStorage.getItem('masei.rideq')"); _ = await c.set_geolocation({'latitude': 31.9405, 'longitude': 34.8305, 'accuracy': 8}); post = await go(False); mm = lambda t: int(''.join(ch for ch in t if ch.isdigit())); ok('the next drive to the same place is told longer, and not wildly so', mm(pre) < mm(post) <= mm(pre) * 1.4, (pre, post))
         ok('no error in the page', not er, er); await b.close(); print('RESULT', 'FAILED: ' + '; '.join(bad) if bad else 'all passed')
 asyncio.run(main())
